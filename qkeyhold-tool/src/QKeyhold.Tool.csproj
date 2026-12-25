@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>QKeyhold.Tool</RootNamespace>
+    <AssemblyName>qkeyhold-tool</AssemblyName>
+    <OutputType>Exe</OutputType>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="QKeyhold.Tool.Tests" />
+    <InternalsVisibleTo Include="QKeyhold.Launcher.Tests" />
+    <ProjectReference Include="../../qkeyhold-kdbx/src/QKeyhold.Kdbx.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../src/QKeyhold.Tool.csproj" />
+    <None
+      Include="../../qkeyhold-kdbx/test/data/keepass-41-aes-argon2id-*.kdbx;../../qkeyhold-kdbx/test/data/keepass-31-aes-aeskdf-password.kdbx;../../qkeyhold-kdbx/test/data/key-xml2.keyx"
+      LinkBase="data"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+  </ItemGroup>
+</Project>

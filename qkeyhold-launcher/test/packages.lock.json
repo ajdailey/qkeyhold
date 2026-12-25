@@ -351,6 +351,12 @@
           "QKeyhold.Ui.Avalonia": "[0.1.0-SNAPSHOT, )"
         }
       },
+      "qkeyhold-tool": {
+        "type": "Project",
+        "dependencies": {
+          "QKeyhold.Kdbx": "[0.1.0-SNAPSHOT, )"
+        }
+      },
       "qkeyhold.app": {
         "type": "Project",
         "dependencies": {
@@ -361,6 +367,13 @@
         "type": "Project",
         "dependencies": {
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.16, )"
+        }
+      },
+      "qkeyhold.kdbx": {
+        "type": "Project",
+        "dependencies": {
+          "BouncyCastle.Cryptography": "[2.7.0, )",
+          "QKeyhold.Core": "[0.1.0-SNAPSHOT, )"
         }
       },
       "qkeyhold.ui.avalonia": {
@@ -428,6 +441,12 @@
         "dependencies": {
           "Avalonia": "12.2.2"
         }
+      },
+      "BouncyCastle.Cryptography": {
+        "type": "CentralTransitive",
+        "requested": "[2.7.0, )",
+        "resolved": "2.7.0",
+        "contentHash": "U+12df8UEWHgBi04YVf/Lgi2dy3SItlIYvHjjEVa/BngCQIzDCDRBk50DDByCfDvSbe5pRNFr3b7UrVK2kMcLw=="
       },
       "Microsoft.Extensions.Logging.Abstractions": {
         "type": "CentralTransitive",

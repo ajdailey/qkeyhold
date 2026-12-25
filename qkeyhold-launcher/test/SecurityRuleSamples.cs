@@ -4,6 +4,7 @@ using System.Linq.Expressions;
 using System.Net.Security;
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using System.Security.Cryptography.X509Certificates;
 
 namespace QKeyhold.Launcher.Tests;
@@ -72,6 +73,14 @@ internal static class SecurityRuleSamples
     internal static nint NativeMemory(int size) => Marshal.AllocHGlobal(size);
 
     internal static nint NativeLibraryByName(string name) => NativeLibrary.Load(name);
+
+    internal static ref byte NativeReference(ReadOnlySpan<byte> bytes) =>
+        ref MemoryMarshal.GetReference(bytes);
+
+    internal static Vector128<byte> NativeVector(ref byte first) => Vector128.LoadUnsafe(ref first);
+
+    internal static void NativeVectorTarget(Vector128<byte> value, ref byte first) =>
+        value.StoreUnsafe(ref first);
 
     internal static object? DynamicType(string name) =>
         Activator.CreateInstance(Type.GetType(name)!);

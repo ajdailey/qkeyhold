@@ -1,0 +1,190 @@
+using System.Buffers;
+using System.Buffers.Text;
+using System.Security.Cryptography;
+using System.Xml;
+using QKeyhold.Core.Databases;
+using QKeyhold.Core.Security;
+using QKeyhold.Kdbx.IO;
+using QKeyhold.Kdbx.Xml;
+
+namespace QKeyhold.Kdbx.Crypto;
+
+/// <summary>
+/// Takes the key out of a key file: XML 1.x and 2.x, 32 bytes, 64 hexadecimal digits, or the SHA-256
+/// of any other file. <c>docs/format.md</c> lists the edge cases.
+/// </summary>
+internal static class KeyFile
+{
+    private const int KeyBytes = 32;
+
+    /// <summary>The start of the SHA-256 of the key that a 2.x file carries.</summary>
+    private const int CheckBytes = 4;
+
+    /// <summary>Returns the key.</summary>
+    /// <param name="file">The content of the file.</param>
+    /// <exception cref="KdbxException">
+    /// <see cref="DatabaseError.DamagedKeyFile"/>: it is a KeePass key file without a usable key.
+    /// </exception>
+    internal static SecretBytes ReadKey(SecretBytes file) =>
+        file.Length == KeyBytes
+            ? new SecretBytes(file.Span)
+            : (file.Length == 2 * KeyBytes ? TryReadHex(file.Span) : null)
+                ?? TryReadXml(file)
+                ?? Hash(file);
+
+    private static SecretBytes Hash(SecretBytes file)
+    {
+        var hash = new SecretBytes(SHA256.HashSizeInBytes);
+        SHA256.HashData(file.Span, hash.Span);
+        return hash;
+    }
+
+    /// <summary>Decodes hexadecimal digits, or returns null when there is something else.</summary>
+    private static SecretBytes? TryReadHex(ReadOnlySpan<byte> digits)
+    {
+        if (digits.Length == 0 || digits.Length % 2 != 0)
+        {
+            return null;
+        }
+        var key = new SecretBytes(digits.Length / 2);
+        if (Convert.FromHexString(digits, key.Span, out _, out _) == OperationStatus.Done)
+        {
+            return key;
+        }
+        key.Dispose();
+        return null;
+    }
+
+    /// <summary>Returns null when the file is no XML or has another root element.</summary>
+    private static SecretBytes? TryReadXml(SecretBytes file)
+    {
+        // XML starts with a mark or a tag; this spares the parser the arbitrary files.
+        var start = file.Span.IndexOfAnyExcept(" \t\r\n"u8);
+        if (start < 0 || file.Span[start] is not ((byte)'<' or 0xEF or 0xFE or 0xFF))
+        {
+            return null;
+        }
+        using var data = new SecretBuffer();
+        using var stream = new SecretStream(file);
+        using var reader = XmlReader.Create(stream, XmlCursor.Settings);
+        try
+        {
+            if (reader.MoveToContent() != XmlNodeType.Element || reader.Name != "KeyFile")
+            {
+                return null;
+            }
+            var (version, check) = ReadElements(reader, data);
+            return Decode(version, check, data);
+        }
+        catch (XmlException)
+        {
+            // Both clients take the hash of a file that is not well-formed.
+            return null;
+        }
+        catch (KdbxException)
+        {
+            // An element where the key should be.
+            throw new KdbxException(DatabaseError.DamagedKeyFile);
+        }
+    }
+
+    private static (string Version, string? Check) ReadElements(XmlReader reader, SecretBuffer data)
+    {
+        var version = "";
+        string? check = null;
+        var parent = "";
+        // To the end, because a file broken after the key is no XML.
+        while (reader.Read())
+        {
+            if (reader.NodeType != XmlNodeType.Element)
+            {
+                continue;
+            }
+            if (reader is { Depth: 1 })
+            {
+                parent = reader.Name;
+            }
+            else if (reader is { Depth: 2, Name: "Version" } && parent == "Meta")
+            {
+                using var content = reader.ReadSubtree();
+                content.Read();
+                version = content.ReadElementContentAsString();
+            }
+            else if (reader is { Depth: 2, Name: "Data" } && parent == "Key" && data.Length == 0)
+            {
+                check = reader.GetAttribute("Hash");
+                using var content = reader.ReadSubtree();
+                content.Read();
+                XmlCursor.ReadText(content, data, XmlCursor.NewPart());
+            }
+        }
+        return (version, check);
+    }
+
+    private static SecretBytes Decode(string version, string? check, SecretBuffer data)
+    {
+        var text = data.Span;
+        var length = 0;
+        foreach (var each in text)
+        {
+            if (each is not ((byte)' ' or (byte)'\t' or (byte)'\r' or (byte)'\n'))
+            {
+                text[length] = each;
+                length++;
+            }
+        }
+        text = text[..length];
+        var key = version switch
+        {
+            ['1', '.', ..] => TryReadBase64(text),
+            ['2', '.', ..] => TryReadHex(text),
+            _ => null,
+        };
+        if (key is null || (version[0] == '2' && !Matches(key, check)))
+        {
+            key?.Dispose();
+            throw new KdbxException(DatabaseError.DamagedKeyFile);
+        }
+        return key;
+    }
+
+    private static SecretBytes? TryReadBase64(ReadOnlySpan<byte> text)
+    {
+        using var decoded = new SecretBytes(Base64.GetMaxDecodedFromUtf8Length(text.Length));
+        return
+            text.Length > 0
+            && Base64.DecodeFromUtf8(text, decoded.Span, out _, out var written)
+                == OperationStatus.Done
+            ? new SecretBytes(decoded.Span[..written])
+            : null;
+    }
+
+    /// <summary>A 2.x file without the check is accepted, as KeePass does.</summary>
+    private static bool Matches(SecretBytes key, string? check)
+    {
+        if (check is null)
+        {
+            return true;
+        }
+        Span<byte> hash = stackalloc byte[SHA256.HashSizeInBytes];
+        SHA256.HashData(key.Span, hash);
+        Span<byte> expected = stackalloc byte[CheckBytes];
+        return check.Length == 2 * CheckBytes
+            && Convert.FromHexString(check, expected, out _, out _) == OperationStatus.Done
+            && CryptographicOperations.FixedTimeEquals(expected, hash[..CheckBytes]);
+    }
+
+    /// <summary>Reads secret bytes without a copy of the whole.</summary>
+    private sealed class SecretStream(SecretBytes bytes) : ReadOnlyStream
+    {
+        private int _position;
+
+        public override int Read(Span<byte> buffer)
+        {
+            var count = Math.Min(buffer.Length, bytes.Length - _position);
+            bytes.Span.Slice(_position, count).CopyTo(buffer);
+            _position += count;
+            return count;
+        }
+    }
+}

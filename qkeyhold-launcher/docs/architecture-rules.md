@@ -1,17 +1,19 @@
 # Architecture rules
 
-`ArchitectureTests` and `CallRules` check the shipped assemblies. Do not delete or
+`ArchitectureTests` and `CallRules` check the shipped assemblies and the developer tool. Do not delete or
 loosen a rule to pass a build.
 
 | Rule | Why |
 |---|---|
 | `qkeyhold-core` and `qkeyhold-app` reference no Avalonia assembly | Models and controllers are tested without a toolkit, and the view stays replaceable |
 | `qkeyhold-core` depends on no other module | Layering |
-| `qkeyhold-app` does not depend on the view or the launcher | Layering |
+| `qkeyhold-app` does not depend on the reader, the view or the launcher | Layering |
 | The view does not depend on `QKeyhold.App.Controller` | A view raises events; the launcher connects the controller |
 | `OperatingSystem` and `RuntimeInformation` only in `QKeyhold.Core.Util.Os` | Platform differences go through a class chosen once |
+| `qkeyhold-kdbx` references `qkeyhold-core` and BouncyCastle, and `qkeyhold-tool` those two modules | The reader works without the program |
+| BouncyCastle only in `qkeyhold-kdbx`, and in none of its public signatures | The library can be replaced in one module |
 | Native calls (P/Invoke) only in `QKeyhold.Core.Util.Os` and namespaces ending in `.Platform` | A native call sits behind an interface with one class per platform, chosen once |
-| `Task.Run`, `StartNew`, threads, the thread pool and timers, `PeriodicTimer` included, only in `Workers` | A task outside `Workers` is not canceled at exit and its failure is lost |
+| `Task.Run`, `StartNew`, threads, the thread pool and timers, `PeriodicTimer` included, only in `Workers`. `Argon2` gives BouncyCastle a task factory, whose call waits for every task | A task outside `Workers` is not canceled at exit and its failure is lost |
 | No `Wait`, `Result` or `GetResult` on a task or value task, `Process.WaitForExit`, `Thread.Sleep` or `Join`, and no blocking wait for a semaphore, wait handle, event, countdown, barrier or monitor, except in `Gui` after the UI loop has ended and in the held-file retry of `WindowsTraits` | A blocked UI thread freezes every window |
 | `async void` only in event handlers | Its failure reaches no caller |
 | Files are moved, replaced and deleted only through `OsTraits.MoveFile` and `DeleteFile` | On Windows a file another program holds open fails all three, so the seam tries again |
@@ -26,8 +28,18 @@ prove that it finds them.
 | Nothing is created with default permissions: no `File.WriteAllText`, `File.Create`, `File.Copy` or the like. Files come from `OsTraits.OpenOwnerOnly` and folders from `OsTraits`; only those classes pass `FileStreamOptions` to a `FileStream` or `StreamWriter` | Settings and logs belong to one account from the start |
 | Processes start only in namespaces ending in `.Platform`, never with a command string or `UseShellExecute` | A shell would run text as a command |
 | No own check of a TLS certificate | The system's check stays in force |
-| `Marshal`, `NativeLibrary` and other native memory only in `QKeyhold.Core.Util.Os` and namespaces ending in `.Platform` | Lengths are checked in one place |
+| `Marshal`, `NativeLibrary`, `Unsafe`, vector loads and stores without a bounds check, and other native memory only in `QKeyhold.Core.Util.Os` and namespaces ending in `.Platform` | Lengths are checked in one place |
 | No code loaded, created or called by name | A name from data could choose it, and a native build cannot run it |
+
+`SecretRules` reads names and types, fields of `async` bodies and lambdas included.
+Samples break each rule.
+
+| Rule | Why |
+|---|---|
+| No field, parameter, property or result with `password`, `passphrase` or `secret` in its name is a `string` | A string cannot be cleared |
+| `qkeyhold-kdbx` makes a string only in the methods the rule lists; a new one is added after a review | No value of a field, attachment or key becomes a string |
+
+The first rule goes by names, so a secret in a variable called `text` passes it.
 
 `NetworkRules` reads the types each compiled module names. Its samples name one in a
 property, a parameter, a call, an `async` body and an `async` lambda.

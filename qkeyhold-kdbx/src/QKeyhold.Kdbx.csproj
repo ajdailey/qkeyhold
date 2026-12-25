@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>QKeyhold.Kdbx</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="QKeyhold.Kdbx.Tests" />
+    <PackageReference Include="BouncyCastle.Cryptography" />
+    <ProjectReference Include="../../qkeyhold-core/src/QKeyhold.Core.csproj" />
+  </ItemGroup>
+</Project>

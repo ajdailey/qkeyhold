@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text;
 using QKeyhold.Core.Util;
 
 namespace QKeyhold.Core.Tests.Util;
@@ -12,8 +14,34 @@ public sealed class HostTextTests
     [InlineData("one\r\ntwo\tthree", "one two three")]
     [InlineData("\u6587\u5b57", "\u6587\u5b57")]
     [InlineData("a\u3164\u2800\u115f\u1160\uffa0\u034f\u17b4\u17b5b", "ab")]
+    [InlineData("a\ufe00\ufe0f\U000e0100\U000e01ef\u180b\u180d\u180fb", "ab")]
     public void Unsafe_characters_go_from_a_text_for_a_window(string text, string expected) =>
         Assert.Equal(expected, HostText.Clean(text, new(100)));
+
+    /// <summary>
+    /// None stays, those that join letters or emoji included: a text loses its look at most, and two
+    /// names that differ cannot look the same.
+    /// </summary>
+    [Fact]
+    public void No_format_character_stays()
+    {
+        var found = new HashSet<int>();
+        for (var i = 0; i <= 0x10FFFF; i++)
+        {
+            if (
+                Rune.TryCreate(i, out var rune)
+                && Rune.GetUnicodeCategory(rune) == UnicodeCategory.Format
+            )
+            {
+                found.Add(i);
+                Assert.Equal("ab", HostText.Clean($"a{rune}b", new(100)));
+                Assert.Equal("a_b", HostText.Clean($"a{rune}b", new(100, Replacement: '_')));
+            }
+        }
+        // So that an older table of the system does not make this test say nothing.
+        int[] known = [0xAD, 0x61C, 0x200B, 0x200C, 0x200D, 0x2060, 0x2064, 0xFEFF, 0xFFF9, 0xFFFB];
+        Assert.Subset(found, known.ToHashSet());
+    }
 
     [Fact]
     public void Lines_stay_on_request_without_runs_of_blank_ones() =>
@@ -35,6 +63,8 @@ public sealed class HostTextTests
     [InlineData("\u202eevil\u202c\u2066\u200e\u061c", true, "_evil____")]
     [InlineData("\udb40\udc41 \U0001F600", true, "_ \U0001F600")]
     [InlineData("  a  ", false, "  a  ")]
+    [InlineData("\u2764\ufe0f\U000e0100", false, "\u2764__")]
+    [InlineData("\u2764\ufe0f\U000e0100", true, "\u2764\ufe0f\U000e0100")]
     public void A_replacement_takes_the_place_of_each_unsafe_character(
         string text,
         bool lines,

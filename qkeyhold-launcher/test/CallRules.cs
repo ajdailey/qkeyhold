@@ -11,7 +11,7 @@ namespace QKeyhold.Launcher.Tests;
 public sealed class CallRules
 {
     private const string _background =
-        @"^System\.(Threading\.(Tasks\.Task::Run|Tasks\.TaskFactory::StartNew|Thread::Start|ThreadPool::|(Periodic)?Timer::\.ctor)|Timers\.)";
+        @"^System\.(Threading\.(Tasks\.Task::Run|Tasks\.TaskFactory(`1)?::(StartNew|\.ctor)|Thread::Start|ThreadPool::|(Periodic)?Timer::\.ctor)|Timers\.)";
 
     private const string _blocking =
         @"^System\.(Threading\.Tasks\.(Value)?Task(`1)?(<.*>)?::(Wait|WaitAll|WaitAny|get_Result)|Threading\.(Thread::(Sleep|Join)|SemaphoreSlim::Wait|WaitHandle::(WaitOne|WaitAny|WaitAll|SignalAndWait)|ManualResetEventSlim::Wait|CountdownEvent::Wait|Barrier::SignalAndWait|Monitor::Wait)|Diagnostics\.Process::WaitForExit|Runtime\.CompilerServices\.[^:]*Awaiter[^:]*::GetResult)$";
@@ -23,7 +23,15 @@ public sealed class CallRules
 
     [Fact]
     public void Only_the_workers_start_background_work() =>
-        Assert.Empty(Find(Shipped.All, _background, typeof(Core.Concurrency.Workers)));
+        Assert.Empty(
+            Find(
+                Shipped.All,
+                _background,
+                typeof(Core.Concurrency.Workers),
+                // It hands a factory to the library, whose call waits for every task.
+                Shipped.Kdbx.GetType("QKeyhold.Kdbx.Crypto.Argon2")!
+            )
+        );
 
     [Fact]
     public void Nothing_blocks_on_a_task_but_the_exit() =>

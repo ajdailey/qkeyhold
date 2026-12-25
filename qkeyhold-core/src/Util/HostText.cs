@@ -20,7 +20,9 @@ public readonly record struct HostTextOptions(
 /// <summary>
 /// Makes untrusted text safe to show and log. Unsafe are control and format characters, the ones
 /// that change text direction among them, line and paragraph separators, unpaired surrogates,
-/// U+FFFD, letters and marks that show nothing, and characters without a meaning in Unicode.
+/// U+FFFD, letters and marks that show nothing, and characters without a meaning in Unicode. The
+/// joiners U+200C and U+200D, which some scripts and emoji use, are no exception: two names could
+/// differ in them alone, and without them a text still reads.
 /// </summary>
 public static class HostText
 {
@@ -38,7 +40,8 @@ public static class HostText
         var safe = options.Lines ? text.ReplaceLineEnds() : text;
         foreach (var rune in safe.EnumerateRunes())
         {
-            var stays = IsSafe(rune) || (options.Lines && rune.Value is '\n' or '\t');
+            var stays =
+                IsSafe(rune, options.Lines) || (options.Lines && rune.Value is '\n' or '\t');
             if (clean.Length + (stays ? rune.Utf16SequenceLength : 1) > options.Length)
             {
                 break;
@@ -72,7 +75,7 @@ public static class HostText
             {
                 clean.Append(' ');
             }
-            else if (IsSafe(rune))
+            else if (IsSafe(rune, options.Lines))
             {
                 clean.Append(rune.ToString());
             }
@@ -90,9 +93,10 @@ public static class HostText
     private static string ReplaceLineEnds(this string text) =>
         text.Replace("\r\n", "\n", StringComparison.Ordinal);
 
-    private static bool IsSafe(Rune rune) =>
+    private static bool IsSafe(Rune rune, bool lines) =>
         rune != Rune.ReplacementChar
         && !ShowsNothing(rune.Value)
+        && (lines || !SelectsForm(rune.Value))
         && Rune.GetUnicodeCategory(rune)
             is not (
                 UnicodeCategory.Control
@@ -117,6 +121,17 @@ public static class HostText
                 or 0x17B4
                 or 0x17B5 // Khmer inherent vowels.
                 or 0x2800; // Braille pattern without dots.
+
+    /// <summary>
+    /// Finds the characters that choose the form of the one before. Two names could differ in them
+    /// alone, so only text of several lines keeps them.
+    /// </summary>
+    private static bool SelectsForm(int character) =>
+        character
+            is (>= 0xFE00 and <= 0xFE0F)
+                or (>= 0xE0100 and <= 0xE01EF)
+                or (>= 0x180B and <= 0x180D)
+                or 0x180F; // Mongolian.
 
     private static void TrimBlanks(StringBuilder text)
     {

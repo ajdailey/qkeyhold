@@ -1,0 +1,48 @@
+using QKeyhold.Core.Databases;
+using QKeyhold.Kdbx.Model;
+
+namespace QKeyhold.Kdbx.Xml;
+
+/// <summary>The child elements of an element. After <see cref="Next"/> the caller reads the child.</summary>
+/// <param name="cursor">The document.</param>
+/// <param name="node">Receives what has no place in the model.</param>
+/// <param name="depth">The depth of the parent; -1 when it is empty.</param>
+internal sealed class XmlChildren(XmlCursor cursor, KdbxNode node, int depth)
+{
+    private int _index = -1;
+
+    /// <summary>The name of the child.</summary>
+    internal string Name => cursor.Name;
+
+    /// <summary>Moves to the next child, or behind the parent when there is none.</summary>
+    internal bool Next()
+    {
+        _index++;
+        return depth >= 0 && cursor.MoveToChild(depth);
+    }
+
+    /// <summary>Reads a value; one that breaks its form is kept as unknown.</summary>
+    /// <param name="parse">Returns null for a text in another form.</param>
+    internal T? Value<T>(Func<string, T?> parse)
+        where T : struct
+    {
+        var name = Name;
+        var text = cursor.ReadString();
+        var value = parse(text);
+        if (value is null)
+        {
+            node.AddUnknown(cursor.Keep(_index, name, text));
+        }
+        return value;
+    }
+
+    /// <summary>Reads a free text.</summary>
+    internal string Text() => cursor.ReadString();
+
+    /// <summary>Keeps the child, which is unknown or there for the second time.</summary>
+    internal void Unknown()
+    {
+        cursor.Note(ReadOnlyReason.UnknownContent);
+        node.AddUnknown(cursor.ReadUnknown(_index));
+    }
+}

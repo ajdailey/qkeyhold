@@ -27,7 +27,7 @@ public sealed class SecurityRules
         @"^System\.Net\..*(CertificateValidationCallback|CertificateCustomValidationCallback|DangerousAcceptAny|ServicePointManager)|X509ChainPolicy::set_(VerificationFlags|TrustMode)";
 
     private const string _native =
-        @"^System\.Runtime\.(InteropServices\.(Marshal|NativeLibrary|NativeMemory|GCHandle)|CompilerServices\.Unsafe)::";
+        @"^System\.Runtime\.(InteropServices\.((Marshal|NativeLibrary|NativeMemory|GCHandle)::|MemoryMarshal::(Get\w*Reference|Create\w*Span))|CompilerServices\.Unsafe::|Intrinsics\.\w+::(Load|Store))";
 
     private const string _dynamicCode =
         @"^System\.(Activator::CreateInstance\((System\.Type|System\.String)|Type::(GetType\(System\.String|InvokeMember)|Reflection\.(Assembly::(Load|UnsafeLoad)|Emit\.|MethodBase::Invoke|ConstructorInfo::Invoke)|Runtime\.Loader\.|Linq\.Expressions\..*::Compile)";
@@ -44,6 +44,8 @@ public sealed class SecurityRules
         "QKeyhold.Core.Util.Os.UnixTraits",
         "QKeyhold.Core.Util.Os.WindowsAccess",
         "QKeyhold.Core.Util.Os.WindowsTraits",
+        "QKeyhold.Tool.ConsolePassword",
+        "QKeyhold.Tool.Tool",
         "QKeyhold.App.Config.SettingsStore",
         "QKeyhold.Ui.Platform.Desktop",
     ];

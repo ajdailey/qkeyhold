@@ -70,7 +70,9 @@ Each bundle carries the .NET runtime, so it needs no installed .NET.
 
 | Path | Contents |
 |---|---|
-| `qkeyhold-core/` | Settings folder rules, operating system seam, background workers, safe files and paths, logs; no Avalonia |
+| `qkeyhold-core/` | Settings folder rules, operating system seam, background workers, safe files and paths, logs, secrets, the interface for reading a database; no Avalonia |
+| `qkeyhold-kdbx/` | Reads `.kdbx` databases; not connected to the program yet |
+| `qkeyhold-tool/` | Developer tool that checks whether a database can be read; in no bundle |
 | `qkeyhold-app/` | Command line, commands and shortcuts, settings, controllers, view contracts, user-facing text; no Avalonia |
 | `qkeyhold-ui-avalonia/` | Avalonia views and the UI thread dispatcher |
 | `qkeyhold-launcher/` | Entry point, composition, architecture tests |
@@ -87,6 +89,7 @@ Each bundle carries the .NET runtime, so it needs no installed .NET.
 | [`docs/user-guide.md`](docs/user-guide.md) | Options, shortcuts, themes, settings folder, logs, reporting an issue |
 | `<module>/README.md` | The module's contents and contracts |
 | [`qkeyhold-launcher/docs/architecture-rules.md`](qkeyhold-launcher/docs/architecture-rules.md) | The architecture rules and their reasons |
+| [`qkeyhold-kdbx/docs/format.md`](qkeyhold-kdbx/docs/format.md) | What the published KDBX format leaves open, and how each gap was settled |
 | [`docs/building.md`](docs/building.md) | Build commands, formatting, coverage, bundles, container build |
 | [`docs/ci.md`](docs/ci.md) | CI jobs and targets, coverage badge |
 | [`SECURITY.md`](SECURITY.md) | Reporting a security problem privately |

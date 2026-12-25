@@ -39,4 +39,4 @@ dotnet test QKeyhold.slnx --no-build -c Release \
     --collect "XPlat Code Coverage" --results-directory dist/coverage/raw
 dotnet reportgenerator "-reports:dist/coverage/raw/*/coverage.cobertura.xml" \
     -targetdir:dist/coverage "-reporttypes:Html;Cobertura" \
-    "-assemblyfilters:+QKeyhold.*;+qkeyhold;-*.Tests"
+    "-assemblyfilters:+QKeyhold.*;+qkeyhold;+qkeyhold-tool;-*.Tests"

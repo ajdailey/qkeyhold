@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
 using Mono.Cecil;
+using Mono.Cecil.Cil;
 
 namespace QKeyhold.Launcher.Tests;
 
@@ -44,12 +45,26 @@ internal static partial class CompiledCode
         ];
     }
 
+    /// <summary>
+    /// Names what an instruction calls. <c>ToString</c> on a structure is a call of
+    /// <c>System.Object</c> behind a prefix with the type.
+    /// </summary>
+    private static string Target(Instruction instruction)
+    {
+        var target = (MethodReference)instruction.Operand;
+        var type =
+            target.DeclaringType.FullName == "System.Object"
+            && instruction.Previous is { OpCode.Code: Code.Constrained, Operand: TypeReference own }
+                ? own
+                : target.DeclaringType;
+        return $"{type.FullName}::{target.Name}";
+    }
+
     private static List<string> Targets(MethodDefinition method)
     {
         var targets = method
-            .Body.Instructions.Select(instruction => instruction.Operand)
-            .OfType<MethodReference>()
-            .Select(target => $"{target.DeclaringType.FullName}::{target.Name}")
+            .Body.Instructions.Where(instruction => instruction.Operand is MethodReference)
+            .Select(Target)
             .ToList();
         if (IsAsyncBody(method))
         {

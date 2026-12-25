@@ -10,7 +10,8 @@ Types with no user interface and no Avalonia reference.
 | `Concurrency` | `Workers`: starts, cancels and awaits every background task |
 | `Logging` | `LogHub` (the logger factory), `RecentLog`, `LogFile`, `CrashLog` |
 | `IO` | `AtomicFile`: replaces a file as a whole, for this account only. `SafePath`, `ConfiguredPath`: see [Paths](#paths) |
-| `Security` | `SecretText`: a password or another secret whose characters are cleared |
+| `Security` | `SecretText`, `SecretBytes`: a password, a key or another secret that is cleared |
+| `Databases` | `IDatabaseReader` and `IOpenDatabase`: reading a database, whatever its format. `qkeyhold-kdbx` implements them |
 
 ## Settings folder
 
@@ -65,8 +66,20 @@ gives no warning.
 
 ## Secrets
 
-`SecretText` holds its characters in memory the garbage collector does not move and
-clears them on `Dispose`. Whoever receives the text disposes it.
+`SecretText` holds characters and `SecretBytes` bytes in memory the garbage collector
+does not move, and clears them on `Dispose`. Whoever receives one disposes it.
+`DatabaseCredentials` disposes the password and the key file it holds.
+
+## Reading a database
+
+| Result of `IDatabaseReader.Open` | Means |
+|---|---|
+| `Opened` | The caller disposes the database, which clears its values. `ReadOnlyReasons` is empty only when a save may write everything back |
+| `OverLimit` | The file asks for a costlier key derivation than `KeyDerivationLimits` allows; it carries the cost asked for. Nothing was derived |
+| `Refused` | A `DatabaseError`. `WrongKey` is certain; `WrongKeyOrDamaged` is all KDBX 3.1 can tell |
+
+`Open` blocks for as long as the key derivation takes: call it through `Workers`. An
+`IOException` of the stream and a cancel pass through as exceptions.
 
 ## Logs
 
@@ -96,7 +109,9 @@ at the cut.
 
 `HostText.Clean` treats control, format, direction, private-use and unassigned
 characters, line and paragraph separators, unpaired surrogates and letters that show
-nothing, such as U+3164, as unsafe.
+nothing, such as U+3164, as unsafe. The joiners U+200C and U+200D go too, so some
+scripts and emoji lose their joined look: two names could differ in them alone.
+Variation selectors go for the same reason, but stay in text of several lines.
 
 | `HostTextOptions` | Unsafe characters | Cut | For |
 |---|---|---|---|

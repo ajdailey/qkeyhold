@@ -27,4 +27,6 @@ desktop.ini
 !/qkeyhold-app/docs/help-and-logs.md
 !/qkeyhold-*/README.md
 !/qkeyhold-*/TESTING.md
+!/qkeyhold-kdbx/docs/fixtures.md
+!/qkeyhold-kdbx/docs/format.md
 !/qkeyhold-launcher/docs/architecture-rules.md

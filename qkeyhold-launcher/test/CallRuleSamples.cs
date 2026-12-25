@@ -18,6 +18,8 @@ internal static class CallRuleSamples
     internal static async Task StartsFactoryTask() => await Task.Factory.StartNew(() => { });
 #pragma warning restore CA2008
 
+    internal static TaskFactory StartsByFactory() => new(CancellationToken.None);
+
     internal static async Task StartsThread()
     {
         await Task.Yield();
