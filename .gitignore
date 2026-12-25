@@ -1,0 +1,30 @@
+# .NET
+bin/
+obj/
+TestResults/
+
+# Packaging output
+/dist/
+
+# Editors
+.idea/
+.vs/
+.vscode/
+*.user
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Markdown is local working material unless listed below.
+*.md
+!/README.md
+!/SECURITY.md
+!/docs/building.md
+!/docs/ci.md
+!/docs/user-guide.md
+!/qkeyhold-app/docs/help-and-logs.md
+!/qkeyhold-*/README.md
+!/qkeyhold-*/TESTING.md
+!/qkeyhold-launcher/docs/architecture-rules.md

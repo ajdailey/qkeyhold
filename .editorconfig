@@ -1,0 +1,56 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 4
+
+[*.{bat,cmd}]
+end_of_line = crlf
+
+[*.{yml,yaml,json,csproj,props,targets,slnx,axaml,resx,config}]
+indent_size = 2
+
+[*.cs]
+max_line_length = 100
+csharp_style_namespace_declarations = file_scoped:warning
+csharp_using_directive_placement = outside_namespace:warning
+dotnet_sort_system_directives_first = true
+csharp_prefer_braces = true:warning
+dotnet_style_require_accessibility_modifiers = for_non_interface_members:warning
+dotnet_style_readonly_field = true:warning
+dotnet_diagnostic.IDE0005.severity = warning
+# CSharpier owns the layout.
+dotnet_diagnostic.IDE0055.severity = none
+# A task nobody awaits loses its failure.
+dotnet_diagnostic.CS4014.severity = error
+# The log is not on a hot path; plain calls read better than generated delegates.
+dotnet_diagnostic.CA1848.severity = none
+dotnet_diagnostic.CA1873.severity = none
+# Only a library called from another synchronization context needs ConfigureAwait.
+dotnet_diagnostic.CA2007.severity = none
+
+# Private fields are _camelCase.
+dotnet_naming_rule.private_fields.symbols = private_fields
+dotnet_naming_rule.private_fields.style = underscore_camel
+dotnet_naming_rule.private_fields.severity = warning
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+dotnet_naming_style.underscore_camel.required_prefix = _
+dotnet_naming_style.underscore_camel.capitalization = camel_case
+
+[qkeyhold-*/test/**.cs]
+# The search for a key or certificate written in the code follows three calls by default, which
+# takes over ten minutes on the lists of test vectors.
+dotnet_code_quality.CA5390.max_interprocedural_method_call_chain = 1
+dotnet_code_quality.CA5403.max_interprocedural_method_call_chain = 1
+
+# Fixtures are byte-exact.
+[**/test/data/**]
+charset = unset
+end_of_line = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset
