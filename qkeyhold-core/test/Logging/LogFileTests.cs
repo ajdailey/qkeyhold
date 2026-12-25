@@ -24,6 +24,21 @@ public sealed class LogFileTests : IDisposable
         Assert.Equal(["one", "two"], File.ReadAllLines(path));
     }
 
+    /// <summary>An open for writing waits for a reader otherwise.</summary>
+    [Fact]
+    public async Task A_pipe_with_the_name_of_the_log_holds_nothing_up()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has no such files.");
+        var pipe = _folder.File("qkeyhold.log");
+        await SpecialFile.MakeAsync(SpecialKind.Pipe, pipe);
+        var file = Create();
+
+        var path = await Task.Run(file.Open, TestContext.Current.CancellationToken).Bounded();
+
+        file.Close();
+        Assert.NotEqual(pipe, path);
+    }
+
     [Fact]
     public void A_full_file_moves_aside()
     {

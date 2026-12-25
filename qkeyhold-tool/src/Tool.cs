@@ -73,9 +73,11 @@ internal sealed class Tool(
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // Only messages of the tool itself: another one can hold a path.
+            // Only messages known to hold no path.
             error.WriteLine(
-                e is ToolException ? e.Message : $"Cannot read or write a file: {e.GetType().Name}"
+                e is ToolException or NotAFileException
+                    ? e.Message
+                    : $"Cannot read or write a file: {e.GetType().Name}"
             );
             return Failure;
         }
@@ -275,13 +277,10 @@ internal sealed class Tool(
     }
 
     private static FileStream Open(string path, string folder) =>
-        new(
+        OsTraits.Current.OpenExisting(
             ConfiguredPath.Resolve(path, folder, PathKind.File, OsTraits.Current),
-            FileMode.Open,
             FileAccess.Read,
-            FileShare.ReadWrite | FileShare.Delete,
-            // The reader asks for blocks; a buffer would keep part of a key file.
-            bufferSize: 0
+            FileShare.ReadWrite | FileShare.Delete
         );
 
     private int Refuse(DatabaseError reason)

@@ -136,7 +136,8 @@ internal static class KeyFile
                 check = reader.GetAttribute("Hash");
                 using var content = reader.ReadSubtree();
                 content.Read();
-                XmlCursor.ReadText(content, data, XmlCursor.NewPart());
+                using var part = XmlCursor.NewPart();
+                XmlCursor.ReadText(content, data, part);
             }
         }
         return (version, check);

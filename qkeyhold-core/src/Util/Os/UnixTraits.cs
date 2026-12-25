@@ -1,4 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.InteropServices;
+using Microsoft.Win32.SafeHandles;
+using QKeyhold.Core.IO;
 
 namespace QKeyhold.Core.Util.Os;
 
@@ -11,6 +14,7 @@ namespace QKeyhold.Core.Util.Os;
 public abstract class UnixTraits : OsTraits
 {
     private const UnixFileMode _file = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+    private const UnixFileMode _folder = _file | UnixFileMode.UserExecute;
 
     /// <inheritdoc/>
     public override bool IsFileName(string name) =>
@@ -22,6 +26,200 @@ public abstract class UnixTraits : OsTraits
     /// </summary>
     public override FileShare SingleWriter => FileShare.None;
 
+    /// <summary>Read: .NET takes a shared advisory lock for it, which no other program notices.</summary>
+    public override FileShare Reader => FileShare.Read;
+
+    /// <summary>
+    /// Locks, a busy file, and one that another computer replaced. Everything else, such as a fault of the
+    /// drive or missing rights, stays.
+    /// </summary>
+    /// <param name="failure">What the operation threw.</param>
+    public override bool CanBeHeld(Exception failure) =>
+        failure
+            is IOException
+            {
+                HResult: UnixCalls.LinuxHeld
+                    or UnixCalls.MacHeld
+                    or UnixCalls.Busy
+                    or UnixCalls.RunningProgram
+                    or UnixCalls.LinuxReplaced
+                    or UnixCalls.MacReplaced
+            };
+
+    /// <summary>.NET passes the number of the system on: no space, and the quota on Linux and macOS.</summary>
+    /// <param name="failure">What the write threw.</param>
+    public override bool IsDiskFull(Exception failure) =>
+        failure is IOException { HResult: 28 or 122 or 69 };
+
+    /// <inheritdoc/>
+    public override bool IsTaken(Exception failure) =>
+        failure is IOException { HResult: UnixCalls.IsThere };
+
+    /// <inheritdoc/>
+    public override void ReplaceFile(string source, string target, TimeSpan patience) =>
+        MoveFile(source, target, patience);
+
+    /// <inheritdoc/>
+    public override void MoveNewFile(string source, string target, TimeSpan patience)
+    {
+        switch (Files.MoveNew(source, target))
+        {
+            case NewName.Linked:
+                DeleteOldName(source);
+                break;
+            case NewName.Unsupported:
+                ClaimAndMove(source, target);
+                break;
+        }
+    }
+
+    /// <summary>The file has its new name, so a failure here is none of the move.</summary>
+    private static void DeleteOldName(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (Exception e) when (IsOfDrive(e))
+        {
+            // The caller deletes the old name as well, and reports it when that fails too.
+        }
+    }
+
+    /// <summary>
+    /// Takes the name with an empty file, which the system creates only when nothing has the name, and
+    /// replaces that file. Another program can put a file there or write into this one between the last
+    /// check and the rename, which nothing here can exclude.
+    /// </summary>
+    private void ClaimAndMove(string source, string target)
+    {
+        UnixStatus? claim = null;
+        try
+        {
+            SafeFileHandle kept;
+            using (
+                var made = OpenOwnerOnly(
+                    target,
+                    new FileStreamOptions
+                    {
+                        Mode = FileMode.CreateNew,
+                        Access = FileAccess.Write,
+                        Share = FileShare.ReadWrite | FileShare.Delete,
+                        BufferSize = 0,
+                    }
+                )
+            )
+            {
+                claim = Files.Status(made.SafeFileHandle);
+                claim = Files.StatusAt(made.SafeFileHandle, target);
+                kept = Files.Keep(target);
+            }
+            // Both are closed before the rename: a mounted drive can write a file back when it is closed, or
+            // keep one that is replaced while open under another name.
+            using (kept)
+            {
+                if (
+                    (claim.Value.Node is { } node && Files.Status(kept).Node != node)
+                    || !Files.IsEmptyAt(target, claim.Value)
+                )
+                {
+                    throw new IOException("Another file has the name.", UnixCalls.IsThere);
+                }
+            }
+            File.Move(source, target, overwrite: true);
+        }
+        catch (Exception e) when (claim is not null && IsOfDrive(e))
+        {
+            RemoveClaim(target, claim.Value);
+            throw;
+        }
+    }
+
+    /// <summary>Deletes the empty file, unless the name leads to another one or it has content.</summary>
+    private void RemoveClaim(string path, UnixStatus claim)
+    {
+        try
+        {
+            if (Files.IsEmptyAt(path, claim))
+            {
+                File.Delete(path);
+            }
+        }
+        catch (Exception e) when (IsOfDrive(e))
+        {
+            // The caller hears of the first failure. The empty file stays.
+        }
+    }
+
+    private static bool IsOfDrive(Exception e) => e is IOException or UnauthorizedAccessException;
+
+    /// <inheritdoc/>
+    public override void FlushFolder(string folder) => Files.FlushFolder(folder);
+
+    /// <inheritdoc/>
+    protected override string? RealName(string path) => Files.RealName(path);
+
+    /// <inheritdoc/>
+    public override string? FolderId(string folder) => Files.FolderId(folder);
+
+    /// <summary>Never disposed: a registration nobody holds would end with the next collection.</summary>
+    private static PosixSignalRegistration? _sizeLimit;
+
+    /// <inheritdoc/>
+    public override void SurviveSizeLimit()
+    {
+        // SIGXFSZ, which has no name in .NET.
+        const PosixSignal sizeLimit = (PosixSignal)25;
+        _sizeLimit ??= PosixSignalRegistration.Create(sizeLimit, signal => signal.Cancel = true);
+    }
+
+    /// <inheritdoc/>
+    public override void CopyAccess(string source, string target) =>
+        Files.CopyAccess(source, target);
+
+    /// <summary>The calls of the system that .NET does not have; Linux unless overridden.</summary>
+    private protected virtual UnixFile Files { get; } = new LinuxFile();
+
+    /// <inheritdoc/>
+    public override FileStream OpenExisting(string path, FileAccess access, FileShare share) =>
+        Files.Open(path, access, share);
+
+    /// <summary>Asks by opening the file for writing, which covers access lists and changes nothing.</summary>
+    /// <param name="path">An existing file.</param>
+    public override bool CanWrite(string path)
+    {
+        try
+        {
+            using var file = OpenExisting(
+                path,
+                FileAccess.Write,
+                FileShare.ReadWrite | FileShare.Delete
+            );
+            return true;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // The answer asked for.
+            return false;
+        }
+        catch (IOException e) when (e is not NotAFileException && !IsMissing(e))
+        {
+            // 30: the file system is mounted for reading only.
+            return e.HResult != 30;
+        }
+    }
+
+    /// <inheritdoc/>
+    public override string DriveOf(string path) =>
+        DriveInfo
+            .GetDrives()
+            .Select(drive => drive.Name)
+            .Where(root =>
+                root == "/" || path == root || path.StartsWith(root + "/", StringComparison.Ordinal)
+            )
+            .MaxBy(root => root.Length)
+        ?? "/";
+
     /// <inheritdoc/>
     public override void MoveFile(string source, string target, TimeSpan patience) =>
         File.Move(source, target, overwrite: true);
@@ -30,13 +228,56 @@ public abstract class UnixTraits : OsTraits
     public override void DeleteFile(string path, TimeSpan patience) => File.Delete(path);
 
     /// <inheritdoc/>
-    public override void CreateOwnerOnlyFolder(string path) =>
-        Directory.CreateDirectory(path, _file | UnixFileMode.UserExecute);
+    public override void CreateOwnerOnlyFolder(string path)
+    {
+        var missing = new Stack<string>();
+        for (var part = path; !Directory.Exists(part); part = Path.GetDirectoryName(part)!)
+        {
+            missing.Push(part);
+        }
+        // One call for all would give the mode to the last one only.
+        foreach (var part in missing)
+        {
+            CreateFolder(part);
+        }
+    }
+
+    /// <summary>Creates one folder in an existing one.</summary>
+    /// <param name="path">The folder.</param>
+    private protected virtual void CreateFolder(string path) =>
+        Directory.CreateDirectory(path, _folder);
+
+    /// <inheritdoc/>
+    public override void MakeOwnerOnly(string path)
+    {
+        if ((File.GetUnixFileMode(path) & ~_folder) != 0)
+        {
+            File.SetUnixFileMode(path, _folder);
+        }
+    }
 
     /// <inheritdoc/>
     public override FileStream OpenOwnerOnly(string path, FileStreamOptions options)
     {
+        if (options.Mode != FileMode.CreateNew)
+        {
+            RefuseOther(path);
+        }
         options.UnixCreateMode = _file;
         return new FileStream(path, options);
+    }
+
+    /// <summary>The open by .NET waits for the other end of a pipe.</summary>
+    /// <exception cref="NotAFileException">Something else than a file has the name.</exception>
+    private void RefuseOther(string path)
+    {
+        try
+        {
+            Files.Open(path, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete).Dispose();
+        }
+        catch (Exception e) when (IsMissing(e) || e is UnauthorizedAccessException)
+        {
+            // A new file, or one for writing only.
+        }
     }
 }

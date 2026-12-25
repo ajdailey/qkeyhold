@@ -34,8 +34,10 @@ fi
 dotnet test qkeyhold-launcher/test/QKeyhold.Launcher.Tests.csproj --no-build -c Release \
     --filter "FullyQualifiedName~ArchitectureTests|FullyQualifiedName~Rules"
 rm -rf dist/coverage
+# The filter ignores case, so it names the project: a test elsewhere may have
+# "rules" in its name.
 dotnet test QKeyhold.slnx --no-build -c Release \
-    --filter "FullyQualifiedName!~ArchitectureTests&FullyQualifiedName!~Rules" \
+    --filter "FullyQualifiedName!~Launcher.Tests|(FullyQualifiedName!~ArchitectureTests&FullyQualifiedName!~Rules)" \
     --collect "XPlat Code Coverage" --results-directory dist/coverage/raw
 dotnet reportgenerator "-reports:dist/coverage/raw/*/coverage.cobertura.xml" \
     -targetdir:dist/coverage "-reporttypes:Html;Cobertura" \

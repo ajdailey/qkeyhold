@@ -113,8 +113,12 @@ public sealed class WriterTests
     }
 
     /// <summary>Lengths around the parts in which text, Base64, content and blocks are written.</summary>
-    [Fact]
-    public void Values_of_any_length_are_written()
+    [Theory]
+    [InlineData(DatabaseCipher.Aes256, false)]
+    [InlineData(DatabaseCipher.Aes256, true)]
+    [InlineData(DatabaseCipher.ChaCha20, false)]
+    [InlineData(DatabaseCipher.ChaCha20, true)]
+    public void Values_of_any_length_are_written(DatabaseCipher cipher, bool isCompressed)
     {
         using var database = Mock.New();
         var editor = Mock.Editor(database);
@@ -133,25 +137,10 @@ public sealed class WriterTests
             }
         }
 
-        foreach (var cipher in Enum.GetValues<DatabaseCipher>())
-        {
-            foreach (var isCompressed in (bool[])[false, true])
-            {
-                database.MarkSaved(
-                    database.Header with
-                    {
-                        Cipher = cipher,
-                        IsCompressed = isCompressed,
-                    }
-                );
-                using var again = Saved.Reopened(database);
-                Assert.Empty(ModelComparison.Differences(database, again));
-                Assert.Equal(
-                    (cipher, isCompressed),
-                    (again.Header.Cipher, again.Header.IsCompressed)
-                );
-            }
-        }
+        database.MarkSaved(database.Header with { Cipher = cipher, IsCompressed = isCompressed });
+        using var again = Saved.Reopened(database);
+        Assert.Empty(ModelComparison.Differences(database, again));
+        Assert.Equal((cipher, isCompressed), (again.Header.Cipher, again.Header.IsCompressed));
     }
 
     [Fact]

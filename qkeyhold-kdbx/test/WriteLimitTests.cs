@@ -93,10 +93,55 @@ public sealed class WriteLimitTests
     /// For each limit the least value under which the writer accepts is one under which the reader opens
     /// the file. Versions share their texts in memory, and in the file each has its own.
     /// </summary>
-    [Fact]
-    public void Written_means_that_the_reader_takes_it_under_the_same_limits()
+    [Theory]
+    [MemberData(nameof(DatabasesAndLimits))]
+    public void Written_means_that_the_reader_takes_it_under_the_same_limits(
+        string name,
+        string limit
+    )
     {
-        using var many = Mock.New();
+        using var database = name switch
+        {
+            "versions" => ManyVersions(),
+            "full" => MockDocument.Open(FullDocument.File("")),
+            _ => Fixture.Open("keepass-41-aes-aeskdf-password.kdbx", Fixture.Password),
+        };
+        var (enough, limits) = _limits[limit];
+        Least(database, enough, limits);
+    }
+
+    /// <summary>A test for each pair: one for all takes too long on a busy computer.</summary>
+    public static TheoryData<string, string> DatabasesAndLimits()
+    {
+        var data = new TheoryData<string, string>();
+        foreach (var name in (string[])["versions", "full", "client"])
+        {
+            foreach (var limit in _limits.Keys)
+            {
+                data.Add(name, limit);
+            }
+        }
+        return data;
+    }
+
+    private static readonly Dictionary<
+        string,
+        (long Enough, Func<long, KdbxLimits> Limits)
+    > _limits = new()
+    {
+        ["retained"] = (4_000_000, most => new KdbxLimits { RetainedBytes = most }),
+        ["expanded"] = (4_000_000, most => new KdbxLimits { ExpandedBytes = most }),
+        ["header bytes"] = (100_000, most => new KdbxLimits { HeaderBytes = (int)most }),
+        ["header fields"] = (100, most => new KdbxLimits { HeaderFields = (int)most }),
+        ["dictionary"] = (100, most => new KdbxLimits { DictionaryItems = (int)most }),
+        ["elements"] = (10_000, most => new KdbxLimits { Elements = (int)most }),
+        ["depth"] = (256, most => new KdbxLimits { Depth = (int)most }),
+        ["objects"] = (10_000, most => new KdbxLimits { Objects = (int)most }),
+    };
+
+    private static KdbxDatabase ManyVersions()
+    {
+        var many = Mock.New();
         var editor = Mock.Editor(many);
         var entry = editor.AddEntry(many.Root.Group, draft =>
         {
@@ -109,20 +154,7 @@ public sealed class WriteLimitTests
         {
             Mock.Set(editor, entry, "Title", $"{i}");
         }
-        var file = FullDocument.File("");
-        using var full = MockDocument.Open(file);
-        using var client = Fixture.Open("keepass-41-aes-aeskdf-password.kdbx", Fixture.Password);
-        foreach (var database in (KdbxDatabase[])[many, full, client])
-        {
-            Least(database, 4_000_000, most => new KdbxLimits { RetainedBytes = most });
-            Least(database, 4_000_000, most => new KdbxLimits { ExpandedBytes = most });
-            Least(database, 100_000, most => new KdbxLimits { HeaderBytes = (int)most });
-            Least(database, 100, most => new KdbxLimits { HeaderFields = (int)most });
-            Least(database, 100, most => new KdbxLimits { DictionaryItems = (int)most });
-            Least(database, 10_000, most => new KdbxLimits { Elements = (int)most });
-            Least(database, 256, most => new KdbxLimits { Depth = (int)most });
-            Least(database, 10_000, most => new KdbxLimits { Objects = (int)most });
-        }
+        return many;
     }
 
     /// <summary>

@@ -76,7 +76,7 @@ public sealed class AtomicFileTests : IDisposable
     [Fact]
     public void On_Unix_folder_and_file_belong_to_the_owner_only()
     {
-        Assert.SkipWhen(Path.DirectorySeparatorChar == '\\', "Windows uses access lists");
+        UnixMode.SkipUnlessKept(_folder.Path);
         var path = _folder.File("new", "a.conf");
 
         AtomicFile.Write(path, "one", OsTraits.Current);

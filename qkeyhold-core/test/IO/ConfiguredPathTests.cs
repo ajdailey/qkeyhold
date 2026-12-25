@@ -48,7 +48,9 @@ public sealed class ConfiguredPathTests : IDisposable
 
         Assert.Equal(missing, Resolve("missing", PathKind.FileOrMissing));
         Assert.Equal(missing, Resolve("missing", PathKind.FolderOrMissing));
-        Assert.Throws<FileNotFoundException>(() => Resolve("missing", PathKind.File));
+        var failure = Assert.Throws<FileNotFoundException>(() => Resolve("missing", PathKind.File));
+        // The path is private, and a log prints the whole exception.
+        Assert.DoesNotContain(missing, failure.ToString(), StringComparison.Ordinal);
         Assert.Throws<DirectoryNotFoundException>(() => Resolve("missing", PathKind.Folder));
     }
 

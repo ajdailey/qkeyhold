@@ -21,9 +21,18 @@ public sealed class SecretBytes : IDisposable
     private readonly Lock _gate = new();
     private volatile bool _disposed;
 
+    /// <summary>
+    /// Gives each new array to a test, which later checks that it was cleared; null in the program.
+    /// </summary>
+    internal static AsyncLocal<Action<byte[]>?> Made { get; } = new();
+
     /// <summary>Creates zeros to be filled in through <see cref="Span"/>.</summary>
     /// <param name="length">The number of bytes.</param>
-    public SecretBytes(int length) => _bytes = GC.AllocateArray<byte>(length, pinned: true);
+    public SecretBytes(int length)
+    {
+        _bytes = GC.AllocateArray<byte>(length, pinned: true);
+        Made.Value?.Invoke(_bytes);
+    }
 
     /// <summary>Copies bytes; the caller clears its own.</summary>
     /// <param name="bytes">The bytes.</param>
@@ -39,6 +48,20 @@ public sealed class SecretBytes : IDisposable
     /// <summary>The bytes, until the object is disposed.</summary>
     /// <exception cref="ObjectDisposedException">They were cleared.</exception>
     public Span<byte> Span
+    {
+        get
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            return _bytes;
+        }
+    }
+
+    /// <summary>
+    /// The bytes for asynchronous code. The check is made here only, not when the memory is used: the
+    /// owner disposes the object after the last read into it has ended, a canceled one included.
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">They were cleared.</exception>
+    public Memory<byte> Memory
     {
         get
         {

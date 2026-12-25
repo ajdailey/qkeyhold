@@ -35,6 +35,11 @@ public static class AtomicFile
             }
             os.MoveFile(temporary, path, OsTraits.Patience);
         }
+        catch (ArgumentOutOfRangeException)
+        {
+            // What .NET throws when the system limits the size of a file.
+            throw new IOException("The file is larger than the system allows.");
+        }
         finally
         {
             os.DeleteFile(temporary, OsTraits.Patience);

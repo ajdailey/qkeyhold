@@ -46,6 +46,37 @@ public sealed class KeyTests
         Assert.Equal([1, 2], Key(Encoding.UTF8.GetBytes(Xml("1.00", "<Data>AQI=</Data>"))));
     }
 
+    /// <summary>
+    /// The text of a key goes through a buffer for characters. The parser stops in the middle of it when
+    /// the file is not well-formed or the user cancels.
+    /// </summary>
+    [Theory]
+    [InlineData("</Data>", false)]
+    [InlineData("<Inner/></Data>", false)]
+    [InlineData("&mock;</Data>", false)]
+    [InlineData("</Data>", true)]
+    public void The_characters_of_a_key_are_cleared(string end, bool cancels)
+    {
+        // The parser asks for more than one part of the file.
+        var data = $"<Data>{new string('A', cancels ? 20_000 : 64)}{end}";
+        using var file = new SecretBytes(Encoding.UTF8.GetBytes(Xml("1.00", data)));
+        using var cancel = new CancellationTokenSource();
+        var made = new List<char[]>();
+        SecretCharacters.Made.Value = array =>
+        {
+            made.Add(array);
+            if (cancels)
+            {
+                cancel.Cancel();
+            }
+        };
+
+        var failure = Record.Exception(() => KeyFile.ReadKey(file, cancel.Token).Dispose());
+
+        Assert.Equal(cancels, failure is OperationCanceledException);
+        Assert.False(Assert.Single(made).AsSpan().ContainsAnyExcept('\0'));
+    }
+
     [Fact]
     public void Any_other_file_gives_its_hash() =>
         Assert.All(

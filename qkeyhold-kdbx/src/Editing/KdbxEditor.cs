@@ -381,7 +381,7 @@ public sealed class KdbxEditor(KdbxDatabase database, TimeProvider clock)
     /// <param name="edit">Checks and prepares everything before it changes the model.</param>
     private T Edit<T>(Func<DateTime, T> edit)
     {
-        using var use = database.Use();
+        using var use = database.UseForEdit();
         ObjectDisposedException.ThrowIf(database.IsClosed, database);
         if (database.ReadOnlyReasons.Count > 0)
         {
@@ -390,9 +390,20 @@ public sealed class KdbxEditor(KdbxDatabase database, TimeProvider clock)
         var mark = database.Pool.Start();
         try
         {
-            return edit(Clock.Seconds(clock.GetUtcNow()));
+            var result = edit(Clock.Seconds(clock.GetUtcNow()));
+            if (result is not false)
+            {
+                database.NoteEdit();
+            }
+            return result;
         }
-        catch (Exception e) when (e is not OutOfMemoryException)
+        catch (OutOfMemoryException)
+        {
+            // The first change can have been made.
+            database.NoteEdit();
+            throw;
+        }
+        catch (Exception e)
         {
             // The checks come before the first change, so nothing refers to a value of this edit. Only a
             // lack of memory can end one later: then the values stay.

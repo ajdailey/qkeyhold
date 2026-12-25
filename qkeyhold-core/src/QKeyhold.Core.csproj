@@ -4,6 +4,8 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="QKeyhold.Core.Tests" />
+    <InternalsVisibleTo Include="QKeyhold.Kdbx.Tests" />
+    <InternalsVisibleTo Include="QKeyhold.Tool.Tests" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
 </Project>

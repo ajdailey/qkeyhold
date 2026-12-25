@@ -52,9 +52,11 @@ public static class CrashLog
             }
             return path;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        catch (Exception e)
+            when (e is IOException or UnauthorizedAccessException or ArgumentOutOfRangeException)
         {
-            // The program is ending on another error, which matters more.
+            // The program is ending on another error, which matters more. The last kind is what .NET throws
+            // when the system limits the size of a file.
             return null;
         }
     }

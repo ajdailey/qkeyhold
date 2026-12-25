@@ -271,7 +271,11 @@ public sealed class WriteSettingsTests
             new KdbxWriter().Create(Mock.Settings with { Header = header })
         );
         using var key = Saved.Key(header.KeyDerivation);
-        using var again = MockDocument.Open(Saved.Write(database, key).File);
+        // By the key: a second derivation at this cost takes seconds.
+        using var file = new MemoryStream(Saved.Write(database, key).File);
+        using var again = Fixture.Opened(
+            new KdbxReader().Open(file, key, TestContext.Current.CancellationToken)
+        );
         Assert.Equal(header, again.Header);
     }
 }

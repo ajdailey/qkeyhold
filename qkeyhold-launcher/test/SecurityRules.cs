@@ -16,7 +16,7 @@ public sealed class SecurityRules
 
     /// <summary>Calls that create something every account may read, whatever the caller wants.</summary>
     private const string _openCreations =
-        @"^System\.IO\.(File::(WriteAll|AppendAll|AppendText|Create|Copy|OpenWrite|OpenHandle|Open\()|Directory(Info)?::Create|FileInfo::(Append|Copy|Create|Open)|Compression\.ZipFile\w*::(Extract|Create))|^System\.IO\.(StreamWriter::\.ctor\(System\.String|FileStream::\.ctor\(System\.String,System\.IO\.FileStreamOptions)";
+        @"^System\.IO\.(File::(WriteAll|AppendAll|AppendText|Create|Copy|OpenWrite|OpenHandle|Open\()|Directory(Info)?::Create|FileInfo::(Append|Copy|Create|Open)|Compression\.ZipFile\w*::(Extract|Create))|^System\.IO\.(StreamWriter::\.ctor\(System\.String|FileStream::\.ctor\(System\.String)";
 
     private const string _processes = @"^System\.Diagnostics\.Process(::Start|StartInfo::\.ctor)";
 
@@ -38,15 +38,23 @@ public sealed class SecurityRules
         "QKeyhold.Core.IO.AtomicFile",
         "QKeyhold.Core.IO.ConfiguredPath",
         "QKeyhold.Core.IO.SafePath",
+        "QKeyhold.Core.IO.SteadyFile",
+        "QKeyhold.Core.Storage.DatabaseBackups",
+        "QKeyhold.Core.Storage.LocalSave",
+        "QKeyhold.Core.Storage.TemporaryFile",
         "QKeyhold.Core.Config.SettingsLocation",
         "QKeyhold.Core.Logging.CrashLog",
         "QKeyhold.Core.Logging.LogFile",
+        "QKeyhold.Core.Util.Os.LinuxFile",
+        // It wraps a file that UnixFile has opened and gets no path.
+        "QKeyhold.Core.Util.Os.LockedFile",
+        "QKeyhold.Core.Util.Os.MacTraits",
+        "QKeyhold.Core.Util.Os.UnixFile",
         "QKeyhold.Core.Util.Os.UnixTraits",
         "QKeyhold.Core.Util.Os.WindowsAccess",
         "QKeyhold.Core.Util.Os.WindowsTraits",
         "QKeyhold.Tool.ConsolePassword",
         "QKeyhold.Tool.Tool",
-        "QKeyhold.App.Config.SettingsStore",
         "QKeyhold.Ui.Platform.Desktop",
     ];
 
@@ -67,6 +75,8 @@ public sealed class SecurityRules
                     "QKeyhold.Core.Util.Os.UnixTraits"
                     or "QKeyhold.Core.Util.Os.WindowsAccess"
                     or "QKeyhold.Core.Util.Os.WindowsTraits"
+                    // It opens /dev/fd for reading, which OsTraits refuses because it is no file.
+                    or "QKeyhold.Tool.ConsolePassword"
                 )
         );
 
@@ -144,7 +154,7 @@ public sealed class SecurityRules
                             .OfType<MethodReference>()
                             .Select(target => new Call(
                                 Outermost(method.DeclaringType).FullName,
-                                method.Name,
+                                NameOf(method),
                                 Describe(target)
                             ))
                     )
@@ -152,6 +162,15 @@ public sealed class SecurityRules
             );
         }
         return calls;
+    }
+
+    /// <summary>The method in the source: the compiler puts an async body into a type of its own.</summary>
+    private static string NameOf(MethodDefinition method)
+    {
+        var type = method.DeclaringType.Name;
+        return method.Name == "MoveNext" && type.StartsWith('<')
+            ? type[1..type.IndexOf('>', StringComparison.Ordinal)]
+            : method.Name;
     }
 
     private static string Describe(MethodReference target)

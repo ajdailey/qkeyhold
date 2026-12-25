@@ -3,6 +3,7 @@ using System.Buffers.Text;
 using System.Text;
 using System.Xml;
 using QKeyhold.Core.Databases;
+using QKeyhold.Core.Security;
 using QKeyhold.Kdbx.Crypto;
 using QKeyhold.Kdbx.IO;
 using QKeyhold.Kdbx.Memory;
@@ -32,7 +33,7 @@ internal sealed class XmlCursor(
     private readonly SecretBuffer _value = new();
 
     /// <summary>Parts of a text, one array for the whole document.</summary>
-    private readonly char[] _characters = NewPart();
+    private readonly SecretCharacters _characters = NewPart();
 
     private int _unknown;
 
@@ -313,13 +314,13 @@ internal sealed class XmlCursor(
     /// </summary>
     /// <param name="reader">The document, at the element.</param>
     /// <param name="target">Receives the text.</param>
-    /// <param name="part">An array of <see cref="NewPart"/>, cleared on return.</param>
+    /// <param name="part">A buffer of <see cref="NewPart"/>, which the caller disposes.</param>
     /// <param name="budget">Learns of each part, or null for a key file.</param>
     /// <param name="most">The most bytes of the text.</param>
     internal static void ReadText(
         XmlReader reader,
         SecretBuffer target,
-        char[] part,
+        SecretCharacters part,
         Budget? budget = null,
         int most = int.MaxValue
     )
@@ -341,13 +342,13 @@ internal sealed class XmlCursor(
         Move(reader);
     }
 
-    /// <summary>A pinned array for the parts of a text.</summary>
-    internal static char[] NewPart() => GC.AllocateArray<char>(PartLength, pinned: true);
+    /// <summary>A buffer for the parts of a text; the receiver disposes it.</summary>
+    internal static SecretCharacters NewPart() => new(PartLength);
 
     public void Dispose()
     {
         _value.Dispose();
-        Array.Clear(_characters);
+        _characters.Dispose();
     }
 
     /// <summary>
@@ -366,7 +367,7 @@ internal sealed class XmlCursor(
     private static void AppendNode(
         XmlReader reader,
         SecretBuffer target,
-        char[] part,
+        SecretCharacters part,
         Budget? budget,
         int most
     )
@@ -385,15 +386,15 @@ internal sealed class XmlCursor(
             do
             {
                 budget?.StartStep();
-                count = reader.ReadValueChunk(part, 0, part.Length);
+                count = reader.ReadValueChunk(part.Array, 0, PartLength);
                 var room = target.GetSpan(Encoding.UTF8.GetMaxByteCount(count));
-                target.Advance(encoder.GetBytes(part.AsSpan(0, count), room, flush: count == 0));
+                target.Advance(encoder.GetBytes(part.Span[..count], room, flush: count == 0));
                 if (target.Length > most)
                 {
                     throw new KdbxException(DatabaseError.TooLarge);
                 }
             } while (count > 0);
-            Array.Clear(part);
+            part.Clear();
         }
         Move(reader);
     }

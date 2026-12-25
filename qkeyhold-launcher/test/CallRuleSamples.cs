@@ -131,6 +131,14 @@ internal static class CallRuleSamples
         return stream.Name;
     }
 
+    internal static void ClearsCharacters(char[] text) => Array.Clear(text);
+
+    internal static async Task ClearsPartInAsync(char[] text)
+    {
+        await Task.Yield();
+        Array.Clear(text, 0, 1);
+    }
+
     internal static async Task<int> AllowedAwaits(Task task, Task<int> value, Process process)
     {
         await task;

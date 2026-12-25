@@ -16,6 +16,9 @@ internal sealed class ModelCounter(KdbxDatabase database)
     /// </summary>
     private ModelCount? _most;
 
+    /// <summary>Set on any thread, also while an edit counts.</summary>
+    private volatile bool _isStale;
+
     /// <summary>The most elements a move adds: the times, one of them and the previous group.</summary>
     internal static ModelCount Moved { get; } = ModelCount.OfElements(3);
 
@@ -32,6 +35,11 @@ internal sealed class ModelCounter(KdbxDatabase database)
     /// <param name="difference">What it adds, without what it removes.</param>
     internal void Check(ModelCount difference)
     {
+        if (_isStale)
+        {
+            _isStale = false;
+            _most = null;
+        }
         if (_most is not { } most || !Fits(most, difference))
         {
             most = ModelCount.Of(database);
@@ -51,7 +59,7 @@ internal sealed class ModelCounter(KdbxDatabase database)
     }
 
     /// <summary>Has the model counted again, after a change nobody checked.</summary>
-    internal void Forget() => _most = null;
+    internal void Forget() => _isStale = true;
 
     private bool Fits(ModelCount most, ModelCount difference)
     {

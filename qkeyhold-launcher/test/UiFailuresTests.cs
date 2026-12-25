@@ -30,13 +30,4 @@ public sealed class UiFailuresTests
     }
 
     private bool Fail() => _failures.Continue(new InvalidOperationException());
-
-    private sealed class ManualClock : TimeProvider
-    {
-        internal TimeSpan Now { get; set; }
-
-        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
-
-        public override long GetTimestamp() => Now.Ticks;
-    }
 }

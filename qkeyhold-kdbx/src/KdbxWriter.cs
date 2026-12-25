@@ -52,7 +52,10 @@ public sealed class KdbxWriter : IDatabaseWriter
             return new DeriveResult.Derived(
                 KeyDerivationRunner.Run(
                     composite,
-                    cost,
+                    // As it is read back: AES-KDF stores nothing but the passes.
+                    cost.Function == KeyDerivationFunction.AesKdf
+                        ? new KeyDerivationCost(cost.Function, cost.Passes, 0, 1)
+                        : cost,
                     RandomNumberGenerator.GetBytes(SaltBytes),
                     cancel
                 )

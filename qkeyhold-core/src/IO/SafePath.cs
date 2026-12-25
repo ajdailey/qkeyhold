@@ -48,7 +48,9 @@ public static class SafePath
     /// Replaces every link in a full path by its target, as the system does when it opens the path.
     /// .NET itself follows a link only at the end of a path. A part that is missing stays as it is.
     /// </summary>
-    private static string FollowLinks(string path)
+    /// <param name="path">A full path without <c>..</c>.</param>
+    /// <exception cref="IOException">There are too many links, which can lead in a circle.</exception>
+    public static string FollowLinks(string path)
     {
         var current = Path.GetPathRoot(path)!;
         var rest = new Stack<string>();

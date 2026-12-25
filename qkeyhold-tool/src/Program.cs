@@ -1,3 +1,4 @@
+using QKeyhold.Core.Util.Os;
 using QKeyhold.Kdbx;
 
 namespace QKeyhold.Tool;
@@ -14,6 +15,7 @@ internal static class Program
             Console.Out,
             Console.Error
         );
+        OsTraits.Current.SurviveSizeLimit();
         using var cancel = new CancellationTokenSource();
         Console.CancelKeyPress += Stop;
         try

@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using QKeyhold.Core.IO;
 
 namespace QKeyhold.Core.Util.Os;
 
@@ -48,6 +49,39 @@ public abstract class OsTraits
     /// </summary>
     public abstract FileShare SingleWriter { get; }
 
+    /// <summary>
+    /// The sharing with which a reader lets other programs write, and still finds a file held that
+    /// <see cref="SingleWriter"/> keeps for one writer alone.
+    /// </summary>
+    public abstract FileShare Reader { get; }
+
+    /// <summary>
+    /// Opens an existing file, without a buffer: one would keep a part of a key file. A pipe, a socket or
+    /// a device is refused at once, by what was opened and not by a look at the path before.
+    /// </summary>
+    /// <param name="path">The full path; a link is followed.</param>
+    /// <param name="access">Reading, writing or both.</param>
+    /// <param name="share">What others may do meanwhile.</param>
+    /// <exception cref="NotAFileException">The path leads to something else.</exception>
+    /// <exception cref="IOException">It is missing, held or cannot be opened.</exception>
+    /// <exception cref="UnauthorizedAccessException">The account may not, or it is a folder.</exception>
+    public abstract FileStream OpenExisting(string path, FileAccess access, FileShare share);
+
+    /// <summary>
+    /// Tells whether a failure can come from a file that another program holds, so that another try can
+    /// succeed. A missing file is never held, nor is a pipe or a device.
+    /// </summary>
+    /// <param name="failure">What the operation threw.</param>
+    public abstract bool CanBeHeld(Exception failure);
+
+    /// <summary>Tells whether a write failed for want of space on the drive or in a quota.</summary>
+    /// <param name="failure">What the write threw.</param>
+    public abstract bool IsDiskFull(Exception failure);
+
+    /// <summary>Tells whether <see cref="MoveNewFile"/> did nothing because the name is taken.</summary>
+    /// <param name="failure">What it threw.</param>
+    public abstract bool IsTaken(Exception failure);
+
     /// <summary>The time a move or delete off the UI thread may wait for a held file.</summary>
     public static readonly TimeSpan Patience = TimeSpan.FromSeconds(2);
 
@@ -62,6 +96,108 @@ public abstract class OsTraits
     /// <exception cref="UnauthorizedAccessException">The account may not, or it is held.</exception>
     public abstract void MoveFile(string source, string target, TimeSpan patience);
 
+    /// <summary>
+    /// Puts a new file in the place of an existing one in the same folder, in one step: at each moment
+    /// the old or the new file stands whole under the name. The new file keeps its own access rights.
+    /// </summary>
+    /// <param name="source">The new file.</param>
+    /// <param name="target">The existing file.</param>
+    /// <param name="patience">The longest wait for a held file; zero on the UI thread.</param>
+    /// <exception cref="IOException">It failed. Which file is there has to be looked up.</exception>
+    /// <exception cref="UnauthorizedAccessException">The account may not, or a file is held.</exception>
+    public abstract void ReplaceFile(string source, string target, TimeSpan patience);
+
+    /// <summary>Renames a file as <see cref="MoveFile"/> does, but never over an existing one.</summary>
+    /// <param name="source">The file.</param>
+    /// <param name="target">The new name.</param>
+    /// <param name="patience">The longest wait for a held file; zero on the UI thread.</param>
+    /// <exception cref="IOException">The target exists, or the file could not be moved.</exception>
+    /// <exception cref="UnauthorizedAccessException">The account may not, or it is held.</exception>
+    public abstract void MoveNewFile(string source, string target, TimeSpan patience);
+
+    /// <summary>
+    /// Flushes the names in a folder to the drive, so that a rename lasts through a power failure. Windows
+    /// has no call for that, and a file system that cannot do it is no failure.
+    /// </summary>
+    /// <param name="folder">An existing folder.</param>
+    /// <exception cref="IOException">The drive is at fault.</exception>
+    public virtual void FlushFolder(string folder) { }
+
+    /// <summary>
+    /// The path in the spelling of the system, with links resolved, or as given where the system does not
+    /// tell. Two spellings of one file give one path. The part that does not exist stays as it is.
+    /// </summary>
+    /// <param name="path">A full path without <c>..</c>.</param>
+    public string RealPath(string path)
+    {
+        var missing = new Stack<string>();
+        for (var part = path; ; )
+        {
+            try
+            {
+                if (RealName(part) is { } name)
+                {
+                    return missing.Aggregate(name, Path.Join);
+                }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // The folder above can answer.
+            }
+            if (Path.GetDirectoryName(part) is not { } parent)
+            {
+                return path;
+            }
+            missing.Push(Path.GetFileName(part));
+            part = parent;
+        }
+    }
+
+    /// <summary>The path the system has for an existing file or folder, or null.</summary>
+    /// <param name="path">The full path.</param>
+    /// <exception cref="IOException">It is missing or cannot be opened.</exception>
+    /// <exception cref="UnauthorizedAccessException">The account may not open it.</exception>
+    protected abstract string? RealName(string path);
+
+    /// <summary>
+    /// Tells a folder from every other one while its drive is mounted: a drive that is gone leaves no
+    /// folder, or an empty one, at the same path.
+    /// </summary>
+    /// <param name="folder">The full path.</param>
+    /// <returns>Null when there is no folder; empty when there is one and the system tells no more.</returns>
+    public abstract string? FolderId(string folder);
+
+    /// <summary>
+    /// Keeps the program running when it reaches the size the account allows for a file: the write fails
+    /// instead. Linux and macOS end a program otherwise, with a copy of its memory on the drive. It lasts
+    /// until the process ends, as the signal of the last write can arrive late.
+    /// </summary>
+    public virtual void SurviveSizeLimit() { }
+
+    /// <summary>Gives a file the access rights of another one.</summary>
+    /// <remarks>
+    /// Windows: the access list. Linux and macOS: mode, group and access list; when the account may not give
+    /// the group or the list, only the account has rights. The owner is always the account, and extended
+    /// attributes are not copied.
+    /// </remarks>
+    /// <param name="source">The file with the rights.</param>
+    /// <param name="target">The file that gets them.</param>
+    /// <exception cref="IOException">They could not be read or set.</exception>
+    /// <exception cref="UnauthorizedAccessException">The account may not.</exception>
+    public abstract void CopyAccess(string source, string target);
+
+    /// <summary>
+    /// Tells whether the user lets this account change the content of a file. A move over a file does
+    /// not ask for that. True when the answer is not known, because a program holds the file.
+    /// </summary>
+    /// <param name="path">An existing file.</param>
+    /// <exception cref="IOException">The file is missing.</exception>
+    public abstract bool CanWrite(string path);
+
+    /// <summary>The root of the drive or mounted file system that holds a path.</summary>
+    /// <param name="path">A full path; it need not exist.</param>
+    public abstract string DriveOf(string path);
+
     /// <summary>Deletes a file, waiting as <see cref="MoveFile"/> does; a missing one is fine.</summary>
     /// <param name="path">The file.</param>
     /// <param name="patience">The longest wait; zero on the UI thread.</param>
@@ -72,6 +208,14 @@ public abstract class OsTraits
     /// <summary>Creates a missing folder, and its missing parents, for this account only.</summary>
     /// <param name="path">The folder; an existing one keeps its permissions.</param>
     public abstract void CreateOwnerOnlyFolder(string path);
+
+    /// <summary>
+    /// Takes the rights of everybody else from a folder that holds data of this program alone.
+    /// </summary>
+    /// <param name="path">An existing folder.</param>
+    /// <exception cref="IOException">They could not be read or set.</exception>
+    /// <exception cref="UnauthorizedAccessException">The account may not.</exception>
+    public abstract void MakeOwnerOnly(string path);
 
     /// <summary>
     /// Opens a file. One it creates is for this account only; an existing one keeps its
@@ -89,6 +233,11 @@ public abstract class OsTraits
     /// </summary>
     /// <param name="folder">A full path; the folder need not exist.</param>
     public virtual bool StoresAccess(string folder) => true;
+
+    /// <summary>Whether an operation failed because there is no such file or folder.</summary>
+    /// <param name="failure">What the operation threw.</param>
+    public static bool IsMissing(Exception failure) =>
+        failure is FileNotFoundException or DirectoryNotFoundException;
 
     private static OsTraits Detect()
     {

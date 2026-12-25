@@ -131,6 +131,89 @@ public sealed class WindowsAccessTests : IDisposable
         Assert.Equal(before, Text(File(shared, "existing.txt")));
     }
 
+    /// <summary>A save gives the new version the list of the old one, inherited rights included.</summary>
+    [Fact]
+    public void On_Windows_the_list_of_another_file_is_taken_over()
+    {
+        SkipElsewhere();
+        var shared = Shared();
+        var (old, replacement) = (
+            Path.Combine(shared.FullName, "old"),
+            Path.Combine(shared.FullName, "new")
+        );
+        System.IO.File.WriteAllText(old, "old");
+        var security = File(shared, "old");
+        security.AddAccessRule(
+            new FileSystemAccessRule(
+                new SecurityIdentifier(WellKnownSidType.BuiltinGuestsSid, null),
+                FileSystemRights.Read,
+                AccessControlType.Deny
+            )
+        );
+        new FileInfo(old).SetAccessControl(security);
+        OsTraits
+            .Current.OpenOwnerOnly(
+                replacement,
+                new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write }
+            )
+            .Dispose();
+
+        OsTraits.Current.CopyAccess(old, replacement);
+        Assert.Equal(Text(File(shared, "old")), Text(File(shared, "new")));
+
+        OsTraits.Current.ReplaceFile(replacement, old, TimeSpan.Zero);
+        Assert.Contains("(D;;", Text(File(shared, "old")), StringComparison.Ordinal);
+        Assert.False(File(shared, "old").AreAccessRulesProtected);
+    }
+
+    /// <summary>
+    /// A file that was moved into a shared folder keeps the rights of its earlier folder. A save must not
+    /// open it to the readers of the shared one.
+    /// </summary>
+    [Fact]
+    public void On_Windows_a_moved_file_keeps_its_rights()
+    {
+        SkipElsewhere();
+        var shared = Shared();
+        var home = Directory.CreateDirectory(_folder.File("private"));
+        var old = Path.Combine(shared.FullName, "old");
+        System.IO.File.WriteAllText(Path.Combine(home.FullName, "old"), "old");
+        System.IO.File.Move(Path.Combine(home.FullName, "old"), old);
+        var copy = Path.Combine(shared.FullName, "new");
+        System.IO.File.WriteAllText(copy, "new");
+        var before = Rules(old);
+        Assert.NotEqual(before, Rules(copy));
+
+        OsTraits.Current.CopyAccess(old, copy);
+
+        Assert.Equal(before, Rules(copy));
+
+        static string[] Rules(string path) =>
+            [
+                .. new FileInfo(path)
+                    .GetAccessControl()
+                    .GetAccessRules(true, true, typeof(SecurityIdentifier))
+                    .Cast<FileSystemAccessRule>()
+                    .Select(rule =>
+                        $"{rule.IdentityReference} {rule.FileSystemRights} {rule.AccessControlType}"
+                    )
+                    .Order(StringComparer.Ordinal),
+            ];
+    }
+
+    [Fact]
+    public void On_Windows_a_folder_that_is_open_to_others_is_closed()
+    {
+        SkipElsewhere();
+        var shared = Shared();
+
+        OsTraits.Current.MakeOwnerOnly(shared.FullName);
+
+        var security = shared.GetAccessControl();
+        Assert.True(security.AreAccessRulesProtected);
+        Assert.DoesNotContain(";BU)", Text(security), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void On_Windows_the_drive_of_the_system_stores_access_lists()
     {

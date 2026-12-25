@@ -32,7 +32,7 @@ public interface IDatabaseWriter
 
     /// <summary>
     /// Writes a database with new random values around the key. A <see cref="WriteResult.Written"/>
-    /// means that <see cref="IDatabaseReader.Open"/> takes the file under the limits of this program. After
+    /// means that <see cref="IDatabaseReader.Open(Stream, DatabaseCredentials, KeyDerivationLimits, CancellationToken)"/> takes the file under the limits of this program. After
     /// anything else, an exception included, the caller discards the target: it can hold nothing, a part,
     /// or a whole file whose last step failed.
     /// </summary>

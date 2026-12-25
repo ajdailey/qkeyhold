@@ -53,29 +53,14 @@ public sealed class CrashLogTests : IDisposable
     }
 
     /// <summary>A system on which another program holds every file.</summary>
-    private sealed class HeldFiles : OsTraits
+    private sealed class HeldFiles : PassThroughTraits
     {
         internal int Refused { get; private set; }
-
-        public override FileShare SingleWriter => Current.SingleWriter;
-
-        public override string UserSettings(Func<string, string?> environment, string home) => home;
-
-        public override bool IsFileName(string name) => Current.IsFileName(name);
-
-        public override void MoveFile(string source, string target, TimeSpan patience) =>
-            Current.MoveFile(source, target, patience);
 
         public override void DeleteFile(string path, TimeSpan patience)
         {
             Refused++;
             throw new IOException("mock held file");
         }
-
-        public override void CreateOwnerOnlyFolder(string path) =>
-            Current.CreateOwnerOnlyFolder(path);
-
-        public override FileStream OpenOwnerOnly(string path, FileStreamOptions options) =>
-            Current.OpenOwnerOnly(path, options);
     }
 }

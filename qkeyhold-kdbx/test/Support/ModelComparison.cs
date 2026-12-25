@@ -16,6 +16,9 @@ internal static class ModelComparison
         new HashSet<string>
         {
             "KdbxDatabase.Header",
+            // The time in the settings, which is compared.
+            "KdbxDatabase.KeyChanged",
+            "KdbxDatabase.Revision",
             // Counted from the lists, which are compared.
             "KdbxDatabase.Contents",
             "KdbxDatabase.InnerCipher",
@@ -31,8 +34,17 @@ internal static class ModelComparison
     {
         var found = new List<string>();
         new Pair(expected, actual, found).Compare("", expected, actual);
+        // What a save compares with finds no difference where there is none.
+        if (found.Count == 0 && !IsSame(expected, actual))
+        {
+            found.Add(nameof(KdbxDatabase.HasSameContent));
+        }
         return found;
     }
+
+    /// <summary>Compares two databases as a save does.</summary>
+    internal static bool IsSame(KdbxDatabase expected, KdbxDatabase actual) =>
+        expected.HasSameContent(actual, TestContext.Current.CancellationToken);
 
     /// <summary>Compares a part of one database with a part of another.</summary>
     internal static IReadOnlyList<string> Differences(

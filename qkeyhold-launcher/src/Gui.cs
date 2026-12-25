@@ -24,6 +24,7 @@ internal static class Gui
     internal static int Run(CommandLine commandLine)
     {
         var os = OsTraits.Current;
+        os.SurviveSizeLimit();
         SettingsLocation location;
         try
         {

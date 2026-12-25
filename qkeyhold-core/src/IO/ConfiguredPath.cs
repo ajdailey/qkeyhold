@@ -11,8 +11,8 @@ public static class ConfiguredPath
     /// <summary>Resolves the path and checks what it leads to.</summary>
     /// <remarks>
     /// The user may name any place, also through links and on a network share. A missing variable
-    /// or <c>~</c> is not expanded. On Linux and macOS a pipe, socket or device passes as a file,
-    /// because .NET does not tell them apart. What the path leads to can change after the call.
+    /// or <c>~</c> is not expanded. On Linux and macOS a pipe, socket or device passes as a file;
+    /// <see cref="OsTraits.OpenExisting"/> refuses it. What the path leads to can change after the call.
     /// </remarks>
     /// <param name="value">The path as written.</param>
     /// <param name="folder">The full path a relative value starts from.</param>
@@ -58,7 +58,7 @@ public static class ConfiguredPath
             case PathKind.Folder or PathKind.FolderOrMissing when isFile:
                 throw new IOException("The path leads to a file, not a folder.");
             case PathKind.File when !isFile:
-                throw new FileNotFoundException("The file does not exist.", path);
+                throw new FileNotFoundException("The file does not exist.");
             case PathKind.Folder when !isFolder:
                 throw new DirectoryNotFoundException("The folder does not exist.");
         }

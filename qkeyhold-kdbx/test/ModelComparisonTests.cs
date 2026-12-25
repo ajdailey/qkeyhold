@@ -36,6 +36,15 @@ public sealed class ModelComparisonTests
             Assert.Contains(ModelComparison.Differences(expected, actual), place =>
                 place.Contains(name, StringComparison.Ordinal)
             );
+            // A part that is always there has no difference of its own.
+            if (property.GetValue(owner) is not null || CanBeNull(property))
+            {
+                // Unknown elements keep their order, and their place among known ones says nothing.
+                Assert.Equal(
+                    name == "UnknownElement.Index",
+                    ModelComparison.IsSame(expected, actual)
+                );
+            }
             undo();
             Assert.Empty(ModelComparison.Differences(expected, actual));
             planted.Add(name);
@@ -50,6 +59,9 @@ public sealed class ModelComparisonTests
             planted.Order(StringComparer.Ordinal)
         );
     }
+
+    private static bool CanBeNull(PropertyInfo property) =>
+        new NullabilityInfoContext().Create(property).ReadState == NullabilityState.Nullable;
 
     /// <summary>A null value would hide that the writer leaves the property out.</summary>
     [Fact]

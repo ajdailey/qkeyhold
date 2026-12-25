@@ -1,5 +1,7 @@
 using System.Buffers;
 using System.Globalization;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text.Unicode;
 using QKeyhold.Core.Security;
 
@@ -59,7 +61,7 @@ internal sealed class ConsolePassword : IPasswordSource
     /// </exception>
     internal static SecretText ReadKeys(Func<ConsoleKeyInfo> next)
     {
-        using var typed = new SecretCharacters();
+        using var typed = new TypedCharacters();
         string? failure = null;
         while (true)
         {
@@ -109,46 +111,39 @@ internal sealed class ConsolePassword : IPasswordSource
         {
             length--;
         }
-        var characters = GC.AllocateArray<char>(Longest, pinned: true);
-        try
+        using var characters = new SecretCharacters(Longest);
+        // Not replaced by a mark: the password would be another one.
+        if (
+            Utf8.ToUtf16(
+                bytes.Span[..length],
+                characters.Span,
+                out _,
+                out var count,
+                replaceInvalidSequences: false
+            ) != OperationStatus.Done
+        )
         {
-            // Not replaced by a mark: the password would be another one.
-            if (
-                Utf8.ToUtf16(
-                    bytes.Span[..length],
-                    characters,
-                    out _,
-                    out var count,
-                    replaceInvalidSequences: false
-                ) != OperationStatus.Done
-            )
-            {
-                throw new ToolException("The password is no valid UTF-8.");
-            }
-            return new SecretText(characters.AsSpan(0, count));
+            throw new ToolException("The password is no valid UTF-8.");
         }
-        finally
-        {
-            Array.Clear(characters);
-        }
+        return new SecretText(characters.Span[..count]);
     }
 
     /// <summary>Characters typed so far, cleared on <see cref="Dispose"/>.</summary>
-    private sealed class SecretCharacters : IDisposable
+    private sealed class TypedCharacters : IDisposable
     {
-        private readonly char[] _characters = GC.AllocateArray<char>(Longest, pinned: true);
+        private readonly SecretCharacters _characters = new(Longest);
         private int _length;
 
-        internal ReadOnlySpan<char> Span => _characters.AsSpan(0, _length);
+        internal ReadOnlySpan<char> Span => _characters.Span[.._length];
 
         /// <summary>Adds a character, or returns false when there is no room.</summary>
         internal bool TryAdd(char character)
         {
-            if (_length == _characters.Length)
+            if (_length == Longest)
             {
                 return false;
             }
-            _characters[_length] = character;
+            _characters.Span[_length] = character;
             _length++;
             return true;
         }
@@ -156,14 +151,16 @@ internal sealed class ConsolePassword : IPasswordSource
         internal void RemoveLast()
         {
             var count = Math.Min(_length, 1);
-            if (_length > 1 && char.IsLowSurrogate(_characters[_length - 1]))
+            if (_length > 1 && char.IsLowSurrogate(_characters.Span[_length - 1]))
             {
                 count = 2;
             }
             _length -= count;
-            Array.Clear(_characters, _length, count);
+            CryptographicOperations.ZeroMemory(
+                MemoryMarshal.AsBytes(_characters.Span.Slice(_length, count))
+            );
         }
 
-        public void Dispose() => Array.Clear(_characters);
+        public void Dispose() => _characters.Dispose();
     }
 }

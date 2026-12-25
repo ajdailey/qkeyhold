@@ -15,6 +15,8 @@ dotnet run --project qkeyhold-tool/src -- rewrite FILE TARGET [options]
 | `check` | Opens the database and counts groups, entries, history and attachments. `Read only` names why a save would lose or change something |
 | `rewrite` | Opens the database, writes it to a new file and shows the settings and what needs KDBX 4.1. For mock databases only |
 
+A path to a pipe, a socket or a device is refused.
+
 `rewrite` replaces no file: `TARGET` must not exist. The new file belongs to the account
 alone.
 

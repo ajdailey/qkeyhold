@@ -41,6 +41,9 @@ public sealed class KdbxReader : IDatabaseReader
     }
 
     /// <inheritdoc/>
+    public bool IsDatabase(ReadOnlySpan<byte> file) => HeaderReader.IsDatabase(file);
+
+    /// <inheritdoc/>
     public OpenResult Open(
         Stream file,
         DatabaseCredentials credentials,
@@ -48,20 +51,81 @@ public sealed class KdbxReader : IDatabaseReader
         CancellationToken cancel
     )
     {
+        KeyDerivationCost? tooHigh = null;
+        var result = Open(
+            file,
+            header =>
+            {
+                using var composite = CompositeKey.Create(credentials, cancel);
+                var cost = header.Header.Summary.KeyDerivation;
+                // Before the caller is asked to accept a cost that nothing here can pay.
+                KeyDerivationRunner.Check(cost);
+                if (!limits.Allow(cost))
+                {
+                    tooHigh = cost;
+                    return null;
+                }
+                return KeyDerivationRunner.Run(composite, cost, header.Salt, cancel);
+            },
+            cancel
+        );
+        return result ?? new OpenResult.OverLimit(tooHigh!, limits);
+    }
+
+    /// <inheritdoc/>
+    public OpenResult Open(Stream file, DerivedKey key, CancellationToken cancel) =>
+        Open(
+            file,
+            header =>
+                header.Header.Summary.KeyDerivation == key.Cost
+                && header.Salt.Span.SequenceEqual(key.Salt.Span)
+                    ? new DerivedKey(key.Key.Copy(), key.Cost, key.Salt)
+                    : throw new KdbxException(DatabaseError.WrongKey),
+            cancel
+        )!;
+
+    /// <inheritdoc/>
+    public DatabaseError? Check(
+        DatabaseCredentials credentials,
+        DerivedKey key,
+        CancellationToken cancel
+    )
+    {
+        try
+        {
+            using var composite = CompositeKey.Create(credentials, cancel);
+            using var again = KeyDerivationRunner.Run(composite, key.Cost, key.Salt, cancel);
+            return CryptographicOperations.FixedTimeEquals(again.Key.Span, key.Key.Span)
+                ? null
+                : DatabaseError.WrongKey;
+        }
+        catch (KdbxException e)
+        {
+            return e.Error;
+        }
+        catch (OutOfMemoryException)
+        {
+            // What the key derivation of the file asks for.
+            return DatabaseError.NotEnoughMemory;
+        }
+    }
+
+    /// <summary>Opens a database with the key a function derives; null when it returns none.</summary>
+    private OpenResult? Open(
+        Stream file,
+        Func<FileHeader, DerivedKey?> derive,
+        CancellationToken cancel
+    )
+    {
         try
         {
             var findings = new Findings();
             var header = new HeaderReader(_limits, findings, cancel).Read(file);
-            using var composite = CompositeKey.Create(credentials, cancel);
-            var cost = header.Header.Summary.KeyDerivation;
-            // Before the caller is asked to accept a cost that nothing here can pay.
-            KeyDerivationRunner.Check(cost);
-            if (!limits.Allow(cost))
-            {
-                return new OpenResult.OverLimit(cost, limits);
-            }
 #pragma warning disable CA2000 // The receiver of the result disposes both; a failure disposes the key.
-            var derived = KeyDerivationRunner.Run(composite, cost, header.Salt, cancel);
+            if (derive(header) is not { } derived)
+            {
+                return null;
+            }
             try
             {
                 using var keys = new DatabaseKeys(header.MasterSeed, derived.Key);

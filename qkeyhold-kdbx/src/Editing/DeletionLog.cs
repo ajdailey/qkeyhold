@@ -22,8 +22,9 @@ internal sealed class DeletionLog(KdbxDatabase database)
         ];
         var notes = (database.Root.DeletedObjects ??= new()).ItemList;
         var dropped = Oldest(notes, notes.Count + added.Length - budget.MostObjects);
-        notes.RemoveAll(dropped.Contains);
+        // First the one that can fail for want of memory, so that no old note is gone without a new one.
         notes.AddRange(added);
+        notes.RemoveAll(dropped.Contains);
         // The unknown elements of a dropped note stay counted: the pool still has their texts.
         budget.RetainAlways(
             added.Sum(each => ModelSize.Of(each)) - dropped.Sum(each => ModelSize.Of(each))

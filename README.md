@@ -22,8 +22,7 @@ yet.
   programs.
 - It makes no network connection and has no telemetry.
 
-Do not rely on it for real passwords until a release says that you can. No
-independent person has audited the code.
+Do not rely on it for real passwords until a release says that you can.
 
 ## Command line
 
@@ -70,7 +69,7 @@ Each bundle carries the .NET runtime, so it needs no installed .NET.
 
 | Path | Contents |
 |---|---|
-| `qkeyhold-core/` | Settings folder rules, operating system seam, background workers, safe files and paths, logs, secrets, the interfaces for reading and writing a database; no Avalonia |
+| `qkeyhold-core/` | Settings folder rules, operating system seam, background workers, safe files and paths, logs, secrets, saving with backups, the interfaces for reading and writing a database; no Avalonia |
 | `qkeyhold-kdbx/` | Reads, changes and writes `.kdbx` databases; not connected to the program yet |
 | `qkeyhold-tool/` | Developer tool that checks whether a database can be read and written; in no bundle |
 | `qkeyhold-app/` | Command line, commands and shortcuts, settings, controllers, view contracts, user-facing text; no Avalonia |

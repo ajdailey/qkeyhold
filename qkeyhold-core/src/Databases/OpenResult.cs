@@ -1,6 +1,6 @@
 namespace QKeyhold.Core.Databases;
 
-/// <summary>The outcome of <see cref="IDatabaseReader.Open"/>.</summary>
+/// <summary>The outcome of <see cref="IDatabaseReader.Open(Stream, DatabaseCredentials, KeyDerivationLimits, CancellationToken)"/>.</summary>
 public abstract record OpenResult
 {
     private OpenResult() { }

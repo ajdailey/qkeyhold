@@ -21,7 +21,17 @@ internal static class SecurityRuleSamples
 
     internal static FileInfo FilesDescribed(string path) => new(path);
 
-    internal static FileStream FilesOpened(string path) => new(path, FileMode.Open);
+    internal static FileStream CreatesByMode(string path) => new(path, FileMode.Create);
+
+    internal static async Task CreatesInAsync(string path)
+    {
+        await using var file = new FileStream(
+            path,
+            FileMode.CreateNew,
+            FileAccess.Write,
+            FileShare.None
+        );
+    }
 
     internal static FileStream CreatesWithOptions(string path, FileStreamOptions options) =>
         new(path, options);

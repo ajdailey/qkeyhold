@@ -16,7 +16,8 @@ loosen a rule to pass a build.
 | `Task.Run`, `StartNew`, threads, the thread pool and timers, `PeriodicTimer` included, only in `Workers`. `Argon2` gives BouncyCastle a task factory, whose call waits for every task | A task outside `Workers` is not canceled at exit and its failure is lost |
 | No `Wait`, `Result` or `GetResult` on a task or value task, `Process.WaitForExit`, `Thread.Sleep` or `Join`, and no blocking wait for a semaphore, wait handle, event, countdown, barrier or monitor, except in `Gui` after the UI loop has ended and in the held-file retry of `WindowsTraits` | A blocked UI thread freezes every window |
 | `async void` only in event handlers | Its failure reaches no caller |
-| Files are moved, replaced and deleted only through `OsTraits.MoveFile` and `DeleteFile` | On Windows a file another program holds open fails all three, so the seam tries again |
+| Files are moved, replaced and deleted only through `OsTraits` | On Windows a file another program holds open fails all three, so the seam tries again |
+| No `Array.Clear`: `CryptographicOperations.ZeroMemory` clears | The compiler may leave out a clearing nobody reads after. No rule sees which array holds a secret, so it covers all. It does not see `Span.Clear`, `Array.Fill` or a loop |
 | Nothing reads `FileStream.Name` | A stream made from a handle, as `OsTraits.OpenOwnerOnly` returns on Windows, has no path there |
 | Avalonia's `Dispatcher` only in `AvaloniaUiDispatcher` | One route onto the UI thread |
 
@@ -26,7 +27,7 @@ prove that it finds them.
 | Rule | Why |
 |---|---|
 | Files are opened only by the types the rule lists; a new one is added after a review | Every place that takes a path is known |
-| Nothing is created with default permissions: no `File.WriteAllText`, `File.Create`, `File.Copy` or the like. Files come from `OsTraits.OpenOwnerOnly` and folders from `OsTraits`; only those classes pass `FileStreamOptions` to a `FileStream` or `StreamWriter` | Settings and logs belong to one account from the start |
+| Nothing is created with default permissions: no `File.WriteAllText`, `File.Create`, `File.Copy` or the like. Files come from `OsTraits.OpenOwnerOnly` and folders from `OsTraits`; only those classes give a path to a `FileStream` or `StreamWriter`. `ConsolePassword` does too, for `/dev/fd`, which it reads | Settings and logs belong to one account from the start |
 | Processes start only in namespaces ending in `.Platform`, never with a command string or `UseShellExecute` | A shell would run text as a command |
 | No own check of a TLS certificate | The system's check stays in force |
 | `Marshal`, `NativeLibrary`, `Unsafe`, vector loads and stores without a bounds check, and other native memory only in `QKeyhold.Core.Util.Os` and namespaces ending in `.Platform` | Lengths are checked in one place |
@@ -61,12 +62,13 @@ What the rule does not see:
 The text the compiler writes for a record counts only where it has a member made of
 characters.
 
-`NetworkRules` reads the types each compiled module names. Its samples name one in a
+`TypeRules` reads the types each compiled module names. Its samples name one in a
 property, a parameter, a call, an `async` body and an `async` lambda.
 
 | Rule | Why |
 |---|---|
 | No shipped module uses a type of `System.Net` | The program makes no network connection. A type without a connection, such as `WebUtility`, is refused too |
+| No shipped module uses `SecureString` | It is not encrypted on Linux and macOS, and each use of its text makes a copy to clear. `SecretText` and `SecretBytes` hold secrets |
 
 ## Rules on calls
 

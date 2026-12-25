@@ -1,11 +1,15 @@
 using System.Buffers;
 using System.Diagnostics;
+using QKeyhold.Core.IO;
 
 namespace QKeyhold.Core.Util.Os;
 
 /// <summary>Windows: the roaming application data folder.</summary>
 public sealed class WindowsTraits : OsTraits
 {
+    /// <summary>The error 231, which only a pipe gives, when another program is connected to it.</summary>
+    private const int _allPipesBusy = unchecked((int)0x800700E7);
+
     private static readonly SearchValues<char> _notInNames = SearchValues.Create("<>:\"/\\|?*");
 
     /// <inheritdoc/>
@@ -45,6 +49,94 @@ public sealed class WindowsTraits : OsTraits
     /// <inheritdoc/>
     public override FileShare SingleWriter => FileShare.Read;
 
+    /// <summary>All: a lock is mandatory here, and less would make another program's write fail.</summary>
+    public override FileShare Reader => FileShare.ReadWrite | FileShare.Delete;
+
+    /// <summary>
+    /// The errors 32 and 33 for a file another program has open or locked, 303 for one that goes when its
+    /// last holder closes it, and 1224 for one that is mapped into memory. Access denied is what a deletion
+    /// that waits for a holder gives as well. Every other error, such as a taken name, stays.
+    /// </summary>
+    /// <param name="failure">What the operation threw.</param>
+    public override bool CanBeHeld(Exception failure) =>
+        failure is UnauthorizedAccessException
+        || failure is IOException
+            && (uint)failure.HResult is 0x80070020 or 0x80070021 or 0x8007012F or 0x800704C8;
+
+    /// <summary>
+    /// An open waits for nothing here. .NET refuses a device itself or opens it, as it does a pipe, as a
+    /// stream without a position.
+    /// </summary>
+    /// <param name="path">The full path.</param>
+    /// <param name="access">Reading, writing or both.</param>
+    /// <param name="share">What others may do meanwhile.</param>
+    public override FileStream OpenExisting(string path, FileAccess access, FileShare share)
+    {
+        try
+        {
+            var file = new FileStream(path, FileMode.Open, access, share, bufferSize: 0);
+            if (file.CanSeek)
+            {
+                return file;
+            }
+            file.Dispose();
+        }
+        catch (Exception e)
+            when (e is NotSupportedException or IOException { HResult: _allPipesBusy })
+        {
+            // The exception below says it.
+        }
+        throw new NotAFileException();
+    }
+
+    /// <summary>The errors 39, 112 and 1295: two for a full drive, one for the quota.</summary>
+    /// <param name="failure">What the write threw.</param>
+    public override bool IsDiskFull(Exception failure) =>
+        failure is IOException && (uint)failure.HResult is 0x80070027 or 0x80070070 or 0x8007050F;
+
+    /// <summary>The errors 80 and 183.</summary>
+    /// <param name="failure">What the move threw.</param>
+    public override bool IsTaken(Exception failure) =>
+        failure is IOException && (uint)failure.HResult is 0x80070050 or 0x800700B7;
+
+    /// <summary>
+    /// By a move, which is one step. <c>ReplaceFile</c> of Windows is several, between which no file has the
+    /// name.
+    /// </summary>
+    /// <param name="source">The new file.</param>
+    /// <param name="target">The existing file.</param>
+    /// <param name="patience">The longest wait for a held file.</param>
+    public override void ReplaceFile(string source, string target, TimeSpan patience) =>
+        MoveFile(source, target, patience);
+
+    /// <inheritdoc/>
+    public override void MoveNewFile(string source, string target, TimeSpan patience) =>
+        Retry(() => File.Move(source, target, overwrite: false), patience);
+
+    /// <inheritdoc/>
+    public override void CopyAccess(string source, string target)
+    {
+        if (WindowsAccess.IsStored(Path.GetDirectoryName(target)!))
+        {
+            WindowsAccess.Copy(source, target);
+        }
+        const FileAttributes hidden = FileAttributes.Hidden;
+        File.SetAttributes(
+            target,
+            File.GetAttributes(target) | (File.GetAttributes(source) & hidden)
+        );
+    }
+
+    /// <summary>
+    /// Asks for the mark "read-only". A list that forbids to write shows when the file is replaced.
+    /// </summary>
+    /// <param name="path">An existing file.</param>
+    public override bool CanWrite(string path) =>
+        !File.GetAttributes(path).HasFlag(FileAttributes.ReadOnly);
+
+    /// <inheritdoc/>
+    public override string DriveOf(string path) => Path.GetPathRoot(path)!;
+
     /// <inheritdoc/>
     public override void MoveFile(string source, string target, TimeSpan patience) =>
         Retry(() => File.Move(source, target, overwrite: true), patience);
@@ -57,6 +149,21 @@ public sealed class WindowsTraits : OsTraits
     public override void CreateOwnerOnlyFolder(string path) => WindowsAccess.CreateFolder(path);
 
     /// <inheritdoc/>
+    public override void MakeOwnerOnly(string path)
+    {
+        if (WindowsAccess.IsStored(path))
+        {
+            WindowsAccess.MakeOwnerOnly(path);
+        }
+    }
+
+    /// <inheritdoc/>
+    protected override string? RealName(string path) => WindowsAccess.RealName(path);
+
+    /// <inheritdoc/>
+    public override string? FolderId(string folder) => WindowsAccess.FolderId(folder);
+
+    /// <inheritdoc/>
     public override FileStream OpenOwnerOnly(string path, FileStreamOptions options) =>
         WindowsAccess.Open(path, options);
 
@@ -67,7 +174,7 @@ public sealed class WindowsTraits : OsTraits
     /// Repeats an operation that a scanner, an indexer or a program about to end can block by
     /// holding the file. A held file reports either exception; a missing one does not come back.
     /// </summary>
-    private static void Retry(Action operation, TimeSpan patience)
+    private void Retry(Action operation, TimeSpan patience)
     {
         var start = Stopwatch.GetTimestamp();
         while (true)
@@ -77,11 +184,7 @@ public sealed class WindowsTraits : OsTraits
                 operation();
                 return;
             }
-            catch (Exception e)
-                when (e is IOException or UnauthorizedAccessException
-                    && e is not (FileNotFoundException or DirectoryNotFoundException)
-                    && Stopwatch.GetElapsedTime(start) < patience
-                )
+            catch (Exception e) when (CanBeHeld(e) && Stopwatch.GetElapsedTime(start) < patience)
             {
                 Thread.Sleep(20);
             }

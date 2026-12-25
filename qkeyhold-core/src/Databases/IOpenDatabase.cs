@@ -1,7 +1,7 @@
 namespace QKeyhold.Core.Databases;
 
 /// <summary>
-/// An open database, used by one thread at a time, so nothing changes it during a write. Any thread
+/// An open database, used by one thread at a time. An edit fails while something else uses it. Any thread
 /// may dispose it, which clears its protected values, entry fields and attachments; a read of a value
 /// that is running still sees the whole value, and a later one fails with
 /// <see cref="ObjectDisposedException"/>.
@@ -17,6 +17,34 @@ public interface IOpenDatabase : IDisposable
     /// </summary>
     /// <param name="header">The header of <see cref="WriteResult.Written"/>.</param>
     void MarkSaved(DatabaseHeader header);
+
+    /// <summary>
+    /// Counts the edits. One that fails or changes nothing leaves it; so does <see cref="KeyChanged"/>,
+    /// which belongs to a save.
+    /// </summary>
+    long Revision { get; }
+
+    /// <summary>
+    /// Refuses edits with <see cref="InvalidOperationException"/> until the result is disposed, so that a
+    /// file can be written and compared with the same content.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">An edit runs, or someone else holds it.</exception>
+    IDisposable Hold();
+
+    /// <summary>
+    /// When the password, the key file or both changed last, in UTC, or null. Set it before the save that
+    /// changes the key. It is stored in whole seconds.
+    /// </summary>
+    DateTime? KeyChanged { get; set; }
+
+    /// <summary>
+    /// Compares everything a save has to keep, protected values included, with another database. Left out
+    /// is what a save changes on purpose, such as the name of the program that wrote the file.
+    /// </summary>
+    /// <param name="other">A database of the same format, such as one read back after a write.</param>
+    /// <param name="cancel">Ends the work.</param>
+    /// <exception cref="ObjectDisposedException">One of the two was disposed.</exception>
+    bool HasSameContent(IOpenDatabase other, CancellationToken cancel);
 
     /// <summary>
     /// Why the database must not be saved, each reason once: a save would lose or change something. What

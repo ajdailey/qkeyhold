@@ -66,6 +66,15 @@ internal sealed class HeaderReader(KdbxLimits limits, Findings findings, Cancell
         return Interpret(major, minor, bytes, hmac);
     }
 
+    /// <summary>Whether a file has the signature of KDBX, of its preliminary form or of KDB.</summary>
+    internal static bool IsDatabase(ReadOnlySpan<byte> file) =>
+        file.Length >= 8
+        && BinaryPrimitives.ReadUInt32LittleEndian(file) == FirstSignature
+        && BinaryPrimitives.ReadUInt32LittleEndian(file[4..])
+            is 0xB54BFB65
+                or 0xB54BFB66
+                or 0xB54BFB67;
+
     private (int Major, int Minor) ReadVersion(ByteReader source)
     {
         Span<byte> start = stackalloc byte[8];

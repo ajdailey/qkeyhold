@@ -135,7 +135,7 @@ public sealed class SettingsStore(string folder, OsTraits os, ILogger log)
 
     private string ReadText()
     {
-        using var file = new FileStream(_path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var file = os.OpenExisting(_path, FileAccess.Read, FileShare.Read);
         // One byte more than the file says, so a device or a growing file ends the read too.
         var bytes = new byte[Math.Min(file.Length, _maxBytes) + 1];
         var length = file.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false);

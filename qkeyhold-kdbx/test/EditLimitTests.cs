@@ -320,11 +320,15 @@ public sealed class EditLimitTests : EditTest
     }
 
     /// <summary>A file can nest deeper than an edit may. An edit that a save would refuse is refused.</summary>
-    [Fact]
-    public void An_edit_too_deep_for_a_save_is_refused()
+    /// <param name="first">The first of seven depths.</param>
+    /// <param name="expected">How many edits are refused at them.</param>
+    [Theory]
+    [InlineData(240, 0)]
+    [InlineData(247, 12)]
+    public void An_edit_too_deep_for_a_save_is_refused(int first, int expected)
     {
         var refused = 0;
-        for (var levels = 240; levels <= 253; levels++)
+        for (var levels = first; levels < first + 7; levels++)
         {
             using var database = Nested(levels, "<Times/>");
             var editor = Mock.Editor(database);
@@ -370,7 +374,7 @@ public sealed class EditLimitTests : EditTest
                 Assert.Empty(ModelComparison.Differences(database, again));
             }
         }
-        Assert.InRange(refused, 10, 60);
+        Assert.Equal(expected, refused);
     }
 
     /// <summary>Unknown elements can be as deep as the document, and an entry takes them along.</summary>

@@ -310,7 +310,10 @@ public sealed class ToolTests : IDisposable
         using var tooLong = new MemoryStream(new byte[ConsolePassword.Longest + 1]);
         Assert.Throws<ToolException>(() => ConsolePassword.ReadLine(tooLong));
         using var invalid = new MemoryStream([0x61, 0xFF]);
+        var made = new List<char[]>();
+        SecretCharacters.Made.Value = made.Add;
         Assert.Throws<ToolException>(() => ConsolePassword.ReadLine(invalid));
+        Assert.False(Assert.Single(made).AsSpan().ContainsAnyExcept('\0'));
         var keys = new Queue<ConsoleKeyInfo>(
             Enumerable
                 .Repeat(Key('a'), ConsolePassword.Longest + 2)
@@ -318,6 +321,43 @@ public sealed class ToolTests : IDisposable
         );
         Assert.Throws<ToolException>(() => ConsolePassword.ReadKeys(keys.Dequeue));
         Assert.Empty(keys);
+    }
+
+    /// <summary>The path of the database and that of the key file.</summary>
+    [Theory]
+    [InlineData(SpecialKind.Pipe, false)]
+    [InlineData(SpecialKind.Pipe, true)]
+    [InlineData(SpecialKind.Socket, false)]
+    [InlineData(SpecialKind.Device, false)]
+    [InlineData(SpecialKind.Device, true)]
+    public async Task A_pipe_a_socket_and_a_device_are_refused_at_once(
+        SpecialKind kind,
+        bool isKeyFile
+    )
+    {
+        using var folder = new TemporaryFolder();
+        var path = folder.File("special");
+        await SpecialFile.MakeAsync(kind, path);
+        var database = folder.File("mock.kdbx");
+        File.WriteAllText(database, "");
+        string[] arguments = isKeyFile ? ["check", database, "--key-file", path] : ["info", path];
+        try
+        {
+            Assert.Equal(
+                1,
+                await Task.Run(() => Run(arguments), TestContext.Current.CancellationToken)
+                    .Bounded()
+            );
+        }
+        finally
+        {
+            SpecialFile.Release(kind, path);
+        }
+        Assert.Contains(
+            "a pipe, a socket or a device",
+            _error.ToString(),
+            StringComparison.Ordinal
+        );
     }
 
     [Fact]
@@ -441,5 +481,16 @@ public sealed class ToolTests : IDisposable
             Allowed.Add(limits.Allow(_cost));
             return new OpenResult.OverLimit(_cost, limits);
         }
+
+        public bool IsDatabase(ReadOnlySpan<byte> file) => throw new NotSupportedException();
+
+        public OpenResult Open(Stream file, DerivedKey key, CancellationToken cancel) =>
+            throw new NotSupportedException();
+
+        public DatabaseError? Check(
+            DatabaseCredentials credentials,
+            DerivedKey key,
+            CancellationToken cancel
+        ) => throw new NotSupportedException();
     }
 }

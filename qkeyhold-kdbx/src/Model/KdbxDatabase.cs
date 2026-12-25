@@ -9,8 +9,16 @@ public sealed class KdbxDatabase : KdbxNode, IOpenDatabase
 {
     private readonly SecretPool _pool;
 
-    /// <summary>1 while an operation uses the database.</summary>
-    private int _uses;
+    /// <summary>Guards the two below.</summary>
+    private readonly Lock _gate = new();
+
+    /// <summary>Whether an operation uses the database.</summary>
+    private bool _isUsed;
+
+    /// <summary>Whether a save keeps edits out.</summary>
+    private bool _isHeld;
+
+    private long _revision;
 
     /// <summary>The header of the last save.</summary>
     private DatabaseHeader? _saved;
@@ -44,6 +52,38 @@ public sealed class KdbxDatabase : KdbxNode, IOpenDatabase
 
     /// <inheritdoc/>
     public required IReadOnlyList<ReadOnlyReason> ReadOnlyReasons { get; init; }
+
+    /// <inheritdoc/>
+    public long Revision => Interlocked.Read(ref _revision);
+
+    /// <inheritdoc/>
+    public DateTime? KeyChanged
+    {
+        get => Meta.MasterKeyChanged;
+        set
+        {
+            Meta.MasterKeyChanged = value is { } time
+                ? Clock.Seconds(new DateTimeOffset(time.ToUniversalTime()))
+                : null;
+            // It can be an element more than before.
+            Counter.Forget();
+        }
+    }
+
+    /// <inheritdoc/>
+    /// <exception cref="ArgumentException">The other is no KDBX database.</exception>
+    /// <exception cref="InvalidOperationException">Another operation uses one of the two.</exception>
+    public bool HasSameContent(IOpenDatabase other, CancellationToken cancel)
+    {
+        if (other is not KdbxDatabase database)
+        {
+            throw new ArgumentException("No KDBX database.", nameof(other));
+        }
+        using var use = Use();
+        using var otherUse = database.Use();
+        using var comparison = new ContentComparison(cancel);
+        return comparison.AreSame(this, database);
+    }
 
     /// <inheritdoc/>
     public DatabaseContents Contents
@@ -90,15 +130,72 @@ public sealed class KdbxDatabase : KdbxNode, IOpenDatabase
     /// </summary>
     /// <returns>Ends the use when it is disposed.</returns>
     /// <exception cref="InvalidOperationException">Another operation uses the database.</exception>
-    internal Usage Use() =>
-        Interlocked.Exchange(ref _uses, 1) == 0
-            ? new Usage(this)
-            : throw new InvalidOperationException("Another operation uses the database.");
+    internal Usage Use() => Use(isEdit: false);
+
+    /// <summary>Takes the database for one edit, which a <see cref="Hold"/> refuses too.</summary>
+    /// <returns>Ends the use when it is disposed.</returns>
+    /// <exception cref="InvalidOperationException">Another operation uses the database.</exception>
+    internal Usage UseForEdit() => Use(isEdit: true);
+
+    /// <summary>Counts an edit that changed something, during its use.</summary>
+    internal void NoteEdit() => Interlocked.Increment(ref _revision);
+
+    /// <inheritdoc/>
+    public IDisposable Hold()
+    {
+        lock (_gate)
+        {
+            if (_isUsed || _isHeld)
+            {
+                throw InUse();
+            }
+            _isHeld = true;
+        }
+        return new Holding(this);
+    }
+
+    private Usage Use(bool isEdit)
+    {
+        lock (_gate)
+        {
+            if (_isUsed || (isEdit && _isHeld))
+            {
+                throw InUse();
+            }
+            _isUsed = true;
+        }
+        return new Usage(this);
+    }
+
+    private static InvalidOperationException InUse() => new("Another operation uses the database.");
 
     /// <summary>One use of the database.</summary>
     internal readonly struct Usage(KdbxDatabase database) : IDisposable
     {
-        public void Dispose() => Volatile.Write(ref database._uses, 0);
+        public void Dispose()
+        {
+            lock (database._gate)
+            {
+                database._isUsed = false;
+            }
+        }
+    }
+
+    /// <summary>One hold. A second dispose must not end the hold of the next save.</summary>
+    private sealed class Holding(KdbxDatabase database) : IDisposable
+    {
+        private KdbxDatabase? _database = database;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _database, null) is { } held)
+            {
+                lock (held._gate)
+                {
+                    held._isHeld = false;
+                }
+            }
+        }
     }
 }
 

@@ -174,6 +174,9 @@ content after the function has returned. A draft used later throws
   until the database is disposed and count against the memory limit. `Delete`,
   `EmptyBin` and `DeleteVersion` work at that limit too, but only a save and a new
   `Open` make room. They also work at the limits of the counts, and make room there.
+- At exactly 32,000,000 elements, removing an icon can add one: the element
+  `DeletedObjects` itself, when the file has none yet. A save is then `TooLarge` until an
+  entry or a version is deleted.
 - `DeletedObjects` holds 1,000,000 notes at most. When it is full, a deletion drops the
   oldest ones, those without a time first, and is never refused. A merge can then bring
   back what a dropped note named. Dropped notes give their memory back, but not that of
@@ -208,8 +211,9 @@ returned, so that no key derivation runs, or a new one of `DeriveKey` with a new
   last step failed the file can be whole.
 - After `Written`, `Open` takes the file under the same `KdbxLimits`: the writer counts
   content, elements, objects, depth, header and memory as the reader does, and refuses
-  the rest as `TooLarge`. Before it replaces a file, a caller still opens the new one:
-  that finds a fault of the disk too.
+  the rest as `TooLarge`. Before it replaces a file, `DatabaseSession` still opens the new
+  one and compares it by `IOpenDatabase.HasSameContent`. The bytes can come from the cache
+  of the system, so that does not prove what the drive holds.
 - A new key needs a cost that other programs take: 1 to 2^31 - 2 rounds or passes, and
   Argon2 in the range of its RFC. `DeriveKey` refuses another as
   `UnsupportedKeyDerivation`. `Write` throws `ArgumentException` for a cipher, function,
@@ -229,10 +233,20 @@ the garbage collector reuses the memory.
 | BouncyCastle, Argon2 | The first hash of the composite key and the state of its Blake2b. The memory blocks are cleared after a normal end, not after a cancel |
 | BouncyCastle, `KeyParameter` | The key of the ChaCha20 or Salsa20 stream |
 | `Aes`, `HMACSHA256`, `IncrementalHash` of .NET | Keys in native memory; .NET clears them on `Dispose` |
-| `CryptoStream`, `DeflateStream` | A few KiB of decrypted content |
-| `GZipStream`, in a write | The last 32 KiB of the content and tables over them, in native memory |
+| `CryptoStream`, `DeflateStream` | A few KiB of decrypted content, still compressed when the database is |
+| `GZipStream` | In native memory, up to 64 KiB of the content after a write and 32 KiB after a read |
 | `XmlReader` | Its text buffers: every value that is not protected, and protected ones as Base64 of the encrypted bytes. For an XML key file: the text of the file, with the key |
 | `KdbxHeader`, the inner key of KDBX 3.1 | The key of the protected values, which that format stores unencrypted |
+
+A search of the memory of a Linux process, for a mock database with a password and a key
+file, found after a save, a canceled save, a new key and `Dispose`:
+
+| Searched | Found after `Dispose` |
+|---|---|
+| Password as UTF-8 and UTF-16, its hash, the composite key, the derived key, the key in the key file | Nothing |
+| Protected fields | Nothing |
+| Text of an XML key file | One or two copies, in `XmlReader` |
+| Titles | 107 to 199 of 300, in the native memory of `GZipStream` and in `XmlReader` |
 
 These are strings and are not cleared, because the program shows, sorts and compares
 them: names of groups, fields, attachments, icons and the database; notes of groups;
