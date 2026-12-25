@@ -18,10 +18,15 @@ public sealed class KdbxHeader
     public IReadOnlyList<UnknownField> UnknownFields { get; init; } = [];
 }
 
-/// <summary>A field of the header or the inner header that this program does not know.</summary>
+/// <summary>A field of the header that this program does not know.</summary>
 /// <param name="Id">Its number.</param>
 /// <param name="Value">Its bytes.</param>
 public sealed record UnknownField(byte Id, ReadOnlyMemory<byte> Value);
+
+/// <summary>A field of the inner header that this program does not know. Its value was encrypted.</summary>
+/// <param name="Id">Its number.</param>
+/// <param name="Value">Its bytes.</param>
+public sealed record UnknownInnerField(byte Id, SecretValue Value);
 
 /// <summary>A key derivation as the file sets it.</summary>
 /// <param name="Cost">The function and what it costs.</param>

@@ -22,7 +22,6 @@ public sealed class IntegrityTests
         var file = MockFile.Version4().Build();
 
         Assert.Equal(DatabaseError.WrongKey, Fixture.Refusal(file, "other"));
-        Assert.Equal(DatabaseError.WrongKey, Fixture.Refusal(file, null));
         file[^50] ^= 1;
         Assert.Equal(DatabaseError.DamagedContent, Fixture.Refusal(file));
     }
@@ -248,7 +247,7 @@ public sealed class IntegrityTests
         var file = MockFile.Version3(
             MockFile.Wrap(
                 "",
-                $"<Binaries><Binary ID=\"0\" Compressed=\"True\">{bomb}</Binary></Binaries>"
+                $"<HeaderHash>{{hash}}</HeaderHash><Binaries><Binary ID=\"0\" Compressed=\"True\">{bomb}</Binary></Binaries>"
             )
         );
 
@@ -258,25 +257,18 @@ public sealed class IntegrityTests
         );
     }
 
-    /// <summary>
-    /// The end mark, the CRC and the length may miss: the blocks have checksums of their own and
-    /// the document must end. A cut in the document is an error.
-    /// </summary>
+    /// <summary>The checksum and the length at the end count too.</summary>
     [Fact]
     public void Compressed_content_that_is_cut_or_no_gzip_is_refused()
     {
-        foreach (var cut in (int[])[40, 60, 100])
+        foreach (var cut in (int[])[1, 8, 9, 40, 60, 100])
         {
             var file = new MockFile
             {
                 IsCompressed = true,
                 ChangeContent = content => content[..^cut],
             }.WithFields4();
-            Assert.True(
-                Fixture.Refusal(file.Build())
-                    is DatabaseError.InvalidContent
-                        or DatabaseError.Truncated
-            );
+            Assert.Equal(DatabaseError.InvalidContent, Fixture.Refusal(file.Build()));
         }
         Assert.Equal(
             DatabaseError.InvalidContent,
@@ -300,7 +292,7 @@ public sealed class IntegrityTests
             var file = MockFile.Version3(
                 MockFile.Wrap(
                     "",
-                    "<Binaries><Binary ID=\"0\" Compressed=\"True\">"
+                    "<HeaderHash>{hash}</HeaderHash><Binaries><Binary ID=\"0\" Compressed=\"True\">"
                         + $"{Convert.ToBase64String(whole[..length])}</Binary></Binaries>"
                 )
             );

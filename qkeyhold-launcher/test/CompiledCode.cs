@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using Mono.Cecil;
@@ -12,7 +13,20 @@ namespace QKeyhold.Launcher.Tests;
 /// <c>async</c> body.
 /// </param>
 /// <param name="Target">What it calls, as <c>Namespace.Type::Method</c>.</param>
-internal sealed record CompiledCall(string Type, string Method, string Target)
+/// <param name="Result">
+/// The full names of what the call returns and of its parameters by reference, with the type arguments
+/// in place. Of the constructors, only those of a string return something.
+/// </param>
+/// <param name="IsOwn">Whether the target is in the same assembly.</param>
+/// <param name="IsGenerated">Whether the compiler wrote the calling method, as for a record.</param>
+internal sealed record CompiledCall(
+    string Type,
+    string Method,
+    string Target,
+    string Result,
+    bool IsOwn,
+    bool IsGenerated
+)
 {
     /// <summary>The caller without the program's namespace, as <c>App.Log.UiActivity#Run</c>.</summary>
     internal string Site => $"{Type["QKeyhold.".Length..]}#{Method}";
@@ -22,7 +36,8 @@ internal sealed record CompiledCall(string Type, string Method, string Target)
 internal static partial class CompiledCode
 {
     /// <summary>
-    /// Returns every call, object creation and method reference. Left out is the <c>GetResult</c>
+    /// Returns every call, object creation and method reference, and each cast to a string as
+    /// <c>System.String::cast</c>. Left out is the <c>GetResult</c>
     /// each <c>await</c> becomes, which runs once the task is complete.
     /// </summary>
     internal static IReadOnlyList<CompiledCall> Calls(Assembly assembly)
@@ -39,7 +54,12 @@ internal static partial class CompiledCode
                         .Select(target => new CompiledCall(
                             Outermost(method.DeclaringType).FullName,
                             Named(method),
-                            target
+                            target.Name,
+                            target.Result,
+                            target.IsOwn,
+                            method.CustomAttributes.Any(attribute =>
+                                attribute.AttributeType.Name == "CompilerGeneratedAttribute"
+                            )
                         ))
                 ),
         ];
@@ -49,30 +69,76 @@ internal static partial class CompiledCode
     /// Names what an instruction calls. <c>ToString</c> on a structure is a call of
     /// <c>System.Object</c> behind a prefix with the type.
     /// </summary>
-    private static string Target(Instruction instruction)
+    private static (string Name, string Result, bool IsOwn) Target(Instruction instruction)
     {
-        var target = (MethodReference)instruction.Operand;
+        if (instruction.Operand is not MethodReference target)
+        {
+            return ("System.String::cast", "System.String", false);
+        }
         var type =
             target.DeclaringType.FullName == "System.Object"
             && instruction.Previous is { OpCode.Code: Code.Constrained, Operand: TypeReference own }
                 ? own
                 : target.DeclaringType;
-        return $"{type.FullName}::{target.Name}";
+        return (
+            $"{type.FullName}::{target.Name}",
+            Result(target),
+            target.DeclaringType.GetElementType().Scope is ModuleDefinition
+        );
     }
 
-    private static List<string> Targets(MethodDefinition method)
+    /// <summary>
+    /// Names the type a call returns. A generic one names its parameters <c>!0</c> for the type and
+    /// <c>!!0</c> for the method.
+    /// </summary>
+    private static string Result(MethodReference target)
+    {
+        if (target.Name == ".ctor")
+        {
+            return target.DeclaringType.FullName == "System.String" ? "System.String" : "";
+        }
+        var method = target.GetElementMethod();
+        var results = method
+            .Parameters.Select(parameter => parameter.ParameterType)
+            // An "in" parameter is by reference too and gives nothing back.
+            .Where(type => type is ByReferenceType)
+            .Prepend(method.ReturnType)
+            .Select(type => type.FullName);
+        var ofMethod = (target as GenericInstanceMethod)?.GenericArguments;
+        var ofType = (target.DeclaringType as GenericInstanceType)?.GenericArguments;
+        return Parameter()
+            .Replace(string.Join(" ", results), match =>
+            {
+                var arguments = match.Groups[1].Length == 2 ? ofMethod : ofType;
+                var index = int.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture);
+                return arguments is null ? match.Value : arguments[index].FullName;
+            });
+    }
+
+    private static bool IsCastToString(Instruction instruction) =>
+        instruction
+            is {
+                OpCode.Code: Code.Castclass or Code.Isinst,
+                Operand: TypeReference { FullName: "System.String" }
+            };
+
+    private static List<(string Name, string Result, bool IsOwn)> Targets(MethodDefinition method)
     {
         var targets = method
-            .Body.Instructions.Where(instruction => instruction.Operand is MethodReference)
+            .Body.Instructions.Where(instruction =>
+                instruction.Operand is MethodReference || IsCastToString(instruction)
+            )
             .Select(Target)
             .ToList();
         if (IsAsyncBody(method))
         {
             // An await asks IsCompleted once before its GetResult; a call that blocks does not.
-            var awaits = targets.Count(target => AwaiterMember(target) == "get_IsCompleted");
+            var awaits = targets.Count(target => AwaiterMember(target.Name) == "get_IsCompleted");
             for (; awaits > 0; awaits--)
             {
-                targets.RemoveAt(targets.FindIndex(target => AwaiterMember(target) == "GetResult"));
+                targets.RemoveAt(
+                    targets.FindIndex(target => AwaiterMember(target.Name) == "GetResult")
+                );
             }
         }
         return targets;
@@ -100,6 +166,9 @@ internal static partial class CompiledCode
 
     private static TypeDefinition Outermost(TypeDefinition type) =>
         type.DeclaringType is null ? type : Outermost(type.DeclaringType);
+
+    [GeneratedRegex(@"(!!?)(\d+)")]
+    private static partial Regex Parameter();
 
     [GeneratedRegex(@"^System\.Runtime\.CompilerServices\.[^:]*Awaiter[^:]*::(\w+)$")]
     private static partial Regex Awaiter();

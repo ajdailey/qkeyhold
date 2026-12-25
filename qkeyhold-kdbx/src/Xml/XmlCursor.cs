@@ -1,5 +1,5 @@
-using System.Buffers.Binary;
-using System.IO.Compression;
+using System.Buffers;
+using System.Buffers.Text;
 using System.Text;
 using System.Xml;
 using QKeyhold.Core.Databases;
@@ -17,7 +17,7 @@ namespace QKeyhold.Kdbx.Xml;
 /// <param name="reader">The document.</param>
 /// <param name="cipher">The key stream of the protected values.</param>
 /// <param name="pool">Keeps the values.</param>
-/// <param name="budget">Bounds elements and depth.</param>
+/// <param name="budget">Bounds elements, depth and memory.</param>
 /// <param name="findings">Learns of what this program does not know.</param>
 internal sealed class XmlCursor(
     XmlReader reader,
@@ -36,30 +36,50 @@ internal sealed class XmlCursor(
 
     private int _unknown;
 
-    private readonly byte[] _bytes = GC.AllocateArray<byte>(PartLength, pinned: true);
-
     /// <summary>
     /// No document type, no address is followed, and blanks stay, because a value can consist of
-    /// them.
+    /// them. Comments and processing instructions stay to be refused by <see cref="Move"/>.
     /// </summary>
-    internal static XmlReaderSettings Settings { get; } =
-        new()
-        {
-            DtdProcessing = DtdProcessing.Prohibit,
-            XmlResolver = null,
-            IgnoreComments = true,
-            IgnoreProcessingInstructions = true,
-            CloseInput = false,
-        };
+    private static readonly XmlReaderSettings _settings = new()
+    {
+        DtdProcessing = DtdProcessing.Prohibit,
+        XmlResolver = null,
+        CloseInput = false,
+    };
+
+    /// <summary>
+    /// Opens a document in UTF-8. Bytes that are none end it with an <see cref="XmlException"/>, and so
+    /// does UTF-16, which the parser would detect by itself.
+    /// </summary>
+    internal static XmlReader CreateReader(Stream document) =>
+        XmlReader.Create(
+            document,
+            _settings,
+            new XmlParserContext(null, null, null, XmlSpace.None, new UTF8Encoding(true, true))
+        );
 
     /// <summary>The name of the element, or empty when it is in a namespace.</summary>
     internal string Name => reader.NamespaceURI.Length == 0 ? reader.LocalName : "";
 
-    /// <summary>Moves to the root element, which must have the name.</summary>
+    /// <summary>
+    /// Moves to the root element, which must have the name. A document that declares another
+    /// encoding than UTF-8 is refused: its text would be read wrong.
+    /// </summary>
     internal void MoveToRoot(string name)
     {
         budget.StartStep();
-        if (reader.MoveToContent() != XmlNodeType.Element || Name != name)
+        while (Move(reader) && reader.NodeType != XmlNodeType.Element)
+        {
+            if (
+                reader.NodeType == XmlNodeType.XmlDeclaration
+                && reader.GetAttribute("encoding") is { } encoding
+                && !encoding.Equals("utf-8", StringComparison.OrdinalIgnoreCase)
+            )
+            {
+                throw new KdbxException(DatabaseError.InvalidContent);
+            }
+        }
+        if (reader.NodeType != XmlNodeType.Element || Name != name)
         {
             throw new KdbxException(DatabaseError.InvalidContent);
         }
@@ -68,7 +88,10 @@ internal sealed class XmlCursor(
     /// <summary>Reads to the end of the document.</summary>
     internal void MoveToEnd()
     {
-        while (reader.Read()) { }
+        while (Move(reader))
+        {
+            budget.StartStep();
+        }
     }
 
     /// <summary>Enters the element to read its children.</summary>
@@ -76,9 +99,10 @@ internal sealed class XmlCursor(
     internal XmlChildren Enter(KdbxNode node)
     {
         Count();
+        budget.Retain(ModelSize.Of(node));
         CheckAttributes([]);
         var depth = reader.IsEmptyElement ? -1 : reader.Depth;
-        reader.Read();
+        Move(reader);
         return new XmlChildren(this, node, depth);
     }
 
@@ -93,7 +117,7 @@ internal sealed class XmlCursor(
                 case XmlNodeType.Element:
                     return true;
                 case XmlNodeType.EndElement when reader.Depth == depth:
-                    reader.Read();
+                    Move(reader);
                     return false;
                 case XmlNodeType.Text or XmlNodeType.CDATA:
                     findings.Add(ReadOnlyReason.UnknownContent);
@@ -101,16 +125,27 @@ internal sealed class XmlCursor(
             }
             budget.StartStep();
             // The reader itself refuses a document that ends inside an element.
-            reader.Read();
+            Move(reader);
         }
     }
 
-    /// <summary>Reads a text that is no secret.</summary>
+    /// <summary>Reads a text that is no secret and that the model keeps.</summary>
     internal string ReadString()
+    {
+        var text = ReadForm();
+        budget.Retain(ModelSize.Of(text));
+        return text;
+    }
+
+    /// <summary>Reads a text of which the model keeps the number, time or the like it stands for.</summary>
+    internal string ReadForm()
     {
         Count();
         CheckAttributes([]);
-        return reader.ReadElementContentAsString();
+        ReadText(reader, _value, _characters, budget, budget.TextBytes);
+        var text = Encoding.UTF8.GetString(_value.Span);
+        _value.Clear();
+        return text;
     }
 
     /// <summary>Reads a value that can be protected.</summary>
@@ -151,10 +186,11 @@ internal sealed class XmlCursor(
     }
 
     /// <summary>Reads the content of an attachment, which can be compressed.</summary>
-    internal SecretValue ReadAttachment()
+    /// <param name="number">The attribute with the number of the content.</param>
+    internal SecretValue ReadAttachment(string number)
     {
         Count();
-        CheckAttributes(["ID", "Ref", "Compressed", "Protected"]);
+        CheckAttributes([number, "Compressed", "Protected"]);
         var isProtected = IsMarked("Protected");
         var isCompressed = IsMarked("Compressed");
         ReadBase64();
@@ -169,21 +205,12 @@ internal sealed class XmlCursor(
         }
         using var expanded = new SecretBuffer();
         using var stream = _value.AsStream();
-        using var gzip = new GZipStream(stream, CompressionMode.Decompress);
+        using var gzip = new GzipContentStream(stream, budget);
         int count;
         while ((count = gzip.Read(expanded.GetSpan())) > 0)
         {
             budget.SpendBytes(count);
             expanded.Advance(count);
-        }
-        // .NET ends without an error where the data is cut. The last 4 bytes are the length.
-        if (
-            _value.Length < sizeof(int)
-            || BinaryPrimitives.ReadInt32LittleEndian(_value.Span[^sizeof(int)..])
-                != expanded.Length
-        )
-        {
-            throw new KdbxException(DatabaseError.InvalidContent);
         }
         _value.Clear();
         return pool.Take(expanded, isProtected);
@@ -191,6 +218,9 @@ internal sealed class XmlCursor(
 
     /// <summary>Notes something the document should not hold.</summary>
     internal void Note(ReadOnlyReason reason) => findings.Add(reason);
+
+    /// <summary>Counts memory of the model.</summary>
+    internal void Retain(long bytes) => budget.Retain(bytes);
 
     /// <summary>Checks a number of objects.</summary>
     internal void CheckObjects(int count) => budget.CheckObjects(count);
@@ -203,14 +233,18 @@ internal sealed class XmlCursor(
         _unknown++;
         budget.CheckObjects(_unknown);
         var name = reader.Name;
+        budget.Retain(ModelSize.Unknown + ModelSize.OfName(name));
         var attributes = new List<AttributeText>();
         while (reader.MoveToNextAttribute())
         {
-            attributes.Add(new AttributeText(reader.Name, reader.Value));
+            var attribute = new AttributeText(reader.Name, reader.Value);
+            RetainAttribute(attribute.Name, attribute.Value);
+            attributes.Add(attribute);
         }
         reader.MoveToElement();
         if (IsMarked("Protected"))
         {
+            budget.Retain(ModelSize.UnknownPart);
             return new UnknownElement(
                 index,
                 name,
@@ -221,24 +255,27 @@ internal sealed class XmlCursor(
         var content = new List<UnknownContent>();
         if (reader.IsEmptyElement)
         {
-            reader.Read();
+            Move(reader);
             return new UnknownElement(index, name, attributes, content);
         }
-        reader.Read();
+        Move(reader);
         for (var children = 0; reader.NodeType != XmlNodeType.EndElement; )
         {
+            budget.Retain(ModelSize.UnknownPart);
             if (reader.NodeType == XmlNodeType.Element)
             {
                 content.Add(new UnknownContent(null, ReadUnknown(children)));
                 children++;
+                continue;
             }
-            else
+            // A text and a CDATA section beside it are one text.
+            while (reader.NodeType is not (XmlNodeType.Element or XmlNodeType.EndElement))
             {
-                AppendNode(reader, _value, _characters, budget);
-                content.Add(new UnknownContent(pool.Take(_value, false), null));
+                AppendNode(reader, _value, _characters, budget, int.MaxValue);
             }
+            content.Add(new UnknownContent(pool.Take(_value, false), null));
         }
-        reader.Read();
+        Move(reader);
         return new UnknownElement(index, name, attributes, content);
     }
 
@@ -248,6 +285,7 @@ internal sealed class XmlCursor(
     internal UnknownElement Keep(int index, string name, string text)
     {
         findings.Add(ReadOnlyReason.UnreadableValue);
+        budget.Retain(ModelSize.Unknown + ModelSize.UnknownPart + ModelSize.Of(name));
         var size = Encoding.UTF8.GetByteCount(text);
         Encoding.UTF8.GetBytes(text, _value.GetSpan(size + 1));
         _value.Advance(size);
@@ -266,29 +304,31 @@ internal sealed class XmlCursor(
     /// <param name="reader">The document, at the element.</param>
     /// <param name="target">Receives the text.</param>
     /// <param name="part">An array of <see cref="NewPart"/>, cleared on return.</param>
-    /// <param name="budget">Learns of each part, or null for a file already in memory.</param>
+    /// <param name="budget">Learns of each part, or null for a key file.</param>
+    /// <param name="most">The most bytes of the text.</param>
     internal static void ReadText(
         XmlReader reader,
         SecretBuffer target,
         char[] part,
-        Budget? budget = null
+        Budget? budget = null,
+        int most = int.MaxValue
     )
     {
         if (reader.IsEmptyElement)
         {
-            reader.Read();
+            Move(reader);
             return;
         }
-        reader.Read();
+        Move(reader);
         while (reader.NodeType != XmlNodeType.EndElement)
         {
             if (reader.NodeType == XmlNodeType.Element)
             {
                 throw new KdbxException(DatabaseError.InvalidContent);
             }
-            AppendNode(reader, target, part, budget);
+            AppendNode(reader, target, part, budget, most);
         }
-        reader.Read();
+        Move(reader);
     }
 
     /// <summary>A pinned array for the parts of a text.</summary>
@@ -298,7 +338,18 @@ internal sealed class XmlCursor(
     {
         _value.Dispose();
         Array.Clear(_characters);
-        Array.Clear(_bytes);
+    }
+
+    /// <summary>
+    /// Moves to the next node, or returns false at the end. Every move goes through here: a comment or
+    /// a processing instruction has no place in the model, and no client writes one, so it is refused.
+    /// </summary>
+    private static bool Move(XmlReader reader)
+    {
+        var moved = reader.Read();
+        return reader.NodeType is not (XmlNodeType.Comment or XmlNodeType.ProcessingInstruction)
+            ? moved
+            : throw new KdbxException(DatabaseError.InvalidContent);
     }
 
     /// <summary>Adds the text of a node and moves to the next.</summary>
@@ -306,7 +357,8 @@ internal sealed class XmlCursor(
         XmlReader reader,
         SecretBuffer target,
         char[] part,
-        Budget? budget
+        Budget? budget,
+        int most
     )
     {
         if (
@@ -326,10 +378,14 @@ internal sealed class XmlCursor(
                 count = reader.ReadValueChunk(part, 0, part.Length);
                 var room = target.GetSpan(Encoding.UTF8.GetMaxByteCount(count));
                 target.Advance(encoder.GetBytes(part.AsSpan(0, count), room, flush: count == 0));
+                if (target.Length > most)
+                {
+                    throw new KdbxException(DatabaseError.TooLarge);
+                }
             } while (count > 0);
             Array.Clear(part);
         }
-        reader.Read();
+        Move(reader);
     }
 
     private SecretValue ReadProtected()
@@ -339,21 +395,18 @@ internal sealed class XmlCursor(
         return pool.Take(_value, true);
     }
 
+    /// <summary>
+    /// Reads Base64 with blanks at most. The parser's own method drops what does not fit without an
+    /// error.
+    /// </summary>
     private void ReadBase64()
     {
-        if (reader.IsEmptyElement)
+        ReadText(reader, _value, _characters, budget);
+        if (Base64.DecodeFromUtf8InPlace(_value.Span, out var count) != OperationStatus.Done)
         {
-            reader.Read();
-            return;
+            throw new KdbxException(DatabaseError.InvalidContent);
         }
-        int count;
-        while ((count = reader.ReadElementContentAsBase64(_bytes, 0, _bytes.Length)) > 0)
-        {
-            _bytes.AsSpan(0, count).CopyTo(_value.GetSpan(count));
-            _value.Advance(count);
-            budget.StartStep();
-        }
-        Array.Clear(_bytes);
+        _value.Truncate(count);
     }
 
     private void Count() => budget.SpendElement(reader.Depth);
@@ -381,8 +434,19 @@ internal sealed class XmlCursor(
             if (!known.Contains(reader.Name))
             {
                 findings.Add(ReadOnlyReason.UnknownContent);
+                RetainAttribute(reader.Name, reader.Value);
             }
         }
         reader.MoveToElement();
+    }
+
+    private void RetainAttribute(string name, string value)
+    {
+        budget.Retain(ModelSize.Attribute + ModelSize.OfName(name) + ModelSize.Of(value));
+        // The parser keeps the address of a namespace like a name.
+        if (name == "xmlns" || name.StartsWith("xmlns:", StringComparison.Ordinal))
+        {
+            budget.Retain(ModelSize.NamePlace + ModelSize.Of(value));
+        }
     }
 }

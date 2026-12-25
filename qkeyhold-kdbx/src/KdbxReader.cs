@@ -1,4 +1,3 @@
-using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Xml;
 using QKeyhold.Core.Databases;
@@ -28,11 +27,11 @@ public sealed class KdbxReader : IDatabaseReader
     internal KdbxReader(KdbxLimits limits) => _limits = limits;
 
     /// <inheritdoc/>
-    public InspectResult Inspect(Stream file)
+    public InspectResult Inspect(Stream file, CancellationToken cancel)
     {
         try
         {
-            var header = new HeaderReader(_limits, new Findings()).Read(file);
+            var header = new HeaderReader(_limits, new Findings(), cancel).Read(file);
             return new InspectResult.Header(header.Header.Summary);
         }
         catch (KdbxException e)
@@ -52,19 +51,25 @@ public sealed class KdbxReader : IDatabaseReader
         try
         {
             var findings = new Findings();
-            var header = new HeaderReader(_limits, findings).Read(file);
+            var header = new HeaderReader(_limits, findings, cancel).Read(file);
+            using var composite = CompositeKey.Create(credentials, cancel);
             var cost = header.Header.Summary.KeyDerivation;
+            // Before the caller is asked to accept a cost that nothing here can pay.
+            if (cost.Function != KeyDerivationFunction.AesKdf && !Argon2.Supports(cost))
+            {
+                throw new KdbxException(DatabaseError.UnsupportedKeyDerivation);
+            }
             if (!limits.Allow(cost))
             {
                 return new OpenResult.OverLimit(cost, limits);
             }
-            using var keys = DeriveKeys(header, credentials, cancel);
+            using var keys = DeriveKeys(header, composite, cancel);
             var budget = new Budget(_limits, cancel);
 #pragma warning disable CA2000 // The receiver of the result disposes the database.
             return new OpenResult.Opened(
                 header.Header.Summary.Major == 4
-                    ? OpenVersion4(new ByteReader(file), header, keys, budget, findings)
-                    : OpenVersion3(new ByteReader(file), file, header, keys, budget, findings)
+                    ? OpenVersion4(file, header, keys, budget, findings, cancel)
+                    : OpenVersion3(file, header, keys, budget, findings, cancel)
             );
 #pragma warning restore CA2000
         }
@@ -90,12 +95,11 @@ public sealed class KdbxReader : IDatabaseReader
 
     private static DatabaseKeys DeriveKeys(
         FileHeader header,
-        DatabaseCredentials credentials,
+        SecretBytes composite,
         CancellationToken cancel
     )
     {
         var settings = header.Header.KeyDerivation;
-        using var composite = CompositeKey.Create(credentials);
         using var derived =
             settings.Cost.Function == KeyDerivationFunction.AesKdf
                 ? AesKdf.Derive(composite, settings.Salt.Span, settings.Cost.Passes, cancel)
@@ -104,27 +108,29 @@ public sealed class KdbxReader : IDatabaseReader
     }
 
     private static KdbxDatabase OpenVersion4(
-        ByteReader file,
+        Stream file,
         FileHeader header,
         DatabaseKeys keys,
         Budget budget,
-        Findings findings
+        Findings findings,
+        CancellationToken cancel
     )
     {
         if (!keys.Verify(DatabaseKeys.Header, header.Bytes, [], header.Hmac))
         {
             throw new KdbxException(DatabaseError.WrongKey);
         }
-        using var blocks = new HmacBlockStream(file, keys, budget);
+        var rest = new ByteReader(file, cancel);
+        using var blocks = new HmacBlockStream(rest, keys, budget);
         using var content = Decrypt(blocks, header, keys);
 #pragma warning disable CA2000 // The database owns the pool; a failure disposes it below.
-        var pool = new SecretPool();
+        var pool = new SecretPool(budget);
 #pragma warning restore CA2000
         try
         {
-            using var expanded = Expand(content, header);
+            using var expanded = Expand(content, header, budget);
             using var bounded = new BudgetStream(expanded, budget);
-            var inner = InnerHeaderReader.Read(bounded, pool, budget, findings);
+            var inner = InnerHeaderReader.Read(bounded, pool, budget, findings, cancel);
             using var cipher = inner.Cipher;
             var parts = ReadDocument(
                 bounded,
@@ -132,7 +138,7 @@ public sealed class KdbxReader : IDatabaseReader
                 budget,
                 findings
             );
-            Finish(content, blocks, file, findings);
+            Finish(content, blocks, rest, budget, findings);
             return Build(
                 pool,
                 header,
@@ -151,24 +157,24 @@ public sealed class KdbxReader : IDatabaseReader
     }
 
     private static KdbxDatabase OpenVersion3(
-        ByteReader rest,
         Stream file,
         FileHeader header,
         DatabaseKeys keys,
         Budget budget,
-        Findings findings
+        Findings findings,
+        CancellationToken cancel
     )
     {
         using var content = Decrypt(file, header, keys);
-        var decrypted = new ByteReader(content);
+        var decrypted = new ByteReader(content, cancel);
         CheckStart(decrypted, header);
         using var blocks = new HashedBlockStream(decrypted, budget);
 #pragma warning disable CA2000 // The database owns the pool; a failure disposes it below.
-        var pool = new SecretPool();
+        var pool = new SecretPool(budget);
 #pragma warning restore CA2000
         try
         {
-            using var expanded = Expand(blocks, header);
+            using var expanded = Expand(blocks, header, budget);
             using var bounded = new BudgetStream(expanded, budget);
             var attachments = new Dictionary<int, SecretValue>();
             using var cipher = InnerCipher.Start(header.Inner.Kind, header.Inner.Key);
@@ -178,7 +184,7 @@ public sealed class KdbxReader : IDatabaseReader
                 budget,
                 findings
             );
-            Finish(blocks, content, rest, findings);
+            Finish(blocks, content, new ByteReader(file, cancel), budget, findings);
             return Build(pool, header, header.Inner.Kind, [], attachments, parts, findings);
         }
         catch
@@ -219,13 +225,11 @@ public sealed class KdbxReader : IDatabaseReader
         using var aes = Aes.Create();
         aes.SetKey(keys.Cipher.Span);
         aes.IV = header.Iv;
-        return new CryptoStream(source, aes.CreateDecryptor(), CryptoStreamMode.Read, true);
+        return new AesStream(source, aes.CreateDecryptor());
     }
 
-    private static Stream Expand(Stream source, FileHeader header) =>
-        header.Header.Summary.IsCompressed
-            ? new GZipStream(source, CompressionMode.Decompress, leaveOpen: true)
-            : source;
+    private static Stream Expand(Stream source, FileHeader header, Budget budget) =>
+        header.Header.Summary.IsCompressed ? new GzipContentStream(source, budget) : source;
 
     private static DocumentParts ReadDocument(
         Stream content,
@@ -234,7 +238,7 @@ public sealed class KdbxReader : IDatabaseReader
         Findings findings
     )
     {
-        using var reader = XmlReader.Create(content, XmlCursor.Settings);
+        using var reader = XmlCursor.CreateReader(content);
         using var cursor = new XmlCursor(reader, parts.Cipher, parts.Pool, budget, findings);
         var file = new KdbxList<UnknownElement>();
         var (meta, root, contents) = new DocumentReader(
@@ -248,7 +252,13 @@ public sealed class KdbxReader : IDatabaseReader
     /// <summary>
     /// Reads what the document left, so that every block, the last one and the padding are checked.
     /// </summary>
-    private static void Finish(Stream first, Stream second, ByteReader file, Findings findings)
+    private static void Finish(
+        Stream first,
+        Stream second,
+        ByteReader file,
+        Budget budget,
+        Findings findings
+    )
     {
         var rest = new byte[4096];
         var more = false;
@@ -256,6 +266,7 @@ public sealed class KdbxReader : IDatabaseReader
         {
             while (stream.Read(rest) > 0)
             {
+                budget.CheckCancel();
                 more = true;
             }
         }
@@ -269,7 +280,7 @@ public sealed class KdbxReader : IDatabaseReader
         SecretPool pool,
         FileHeader header,
         InnerCipherKind kind,
-        List<UnknownField> unknown,
+        List<UnknownInnerField> unknown,
         Dictionary<int, SecretValue> attachments,
         DocumentParts parts,
         Findings findings

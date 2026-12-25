@@ -12,13 +12,24 @@ internal static class Argon2
 {
     private const int KeyBytes = 32;
 
+    /// <summary>The most memory BouncyCastle accepts, in KiB: 16 GiB.</summary>
+    private const ulong MostKibibytes = 1 << 24;
+
+    /// <summary>
+    /// Whether BouncyCastle can pay a cost. Its limit on lanes is that of the format, and it has none
+    /// on the salt.
+    /// </summary>
+    /// <param name="cost">A cost within the format's ranges.</param>
+    internal static bool Supports(KeyDerivationCost cost) =>
+        cost.Passes <= int.MaxValue && cost.Memory / 1024 <= MostKibibytes;
+
     /// <summary>
     /// Derives a key. With two lanes or more, the lanes are tasks on the thread pool that this call
     /// waits for, and a cancel ends it at the next quarter of a pass. BouncyCastle cannot be stopped
     /// with one lane: the call then runs to its end and the result is dropped.
     /// </summary>
     /// <param name="key">The input.</param>
-    /// <param name="settings">Values within the format's ranges.</param>
+    /// <param name="settings">Values within the format's ranges that <see cref="Supports"/>.</param>
     /// <param name="cancel">Ends the work.</param>
     internal static SecretBytes Derive(
         SecretBytes key,
@@ -28,10 +39,6 @@ internal static class Argon2
     {
         cancel.ThrowIfCancellationRequested();
         var cost = settings.Cost;
-        if (cost.Passes > int.MaxValue)
-        {
-            throw new KdbxException(DatabaseError.UnsupportedKeyDerivation);
-        }
         var type =
             cost.Function == KeyDerivationFunction.Argon2id
                 ? Argon2Parameters.Argon2id

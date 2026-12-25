@@ -17,7 +17,7 @@ public sealed class KdbxDatabase : KdbxNode, IOpenDatabase
     public required InnerCipherKind InnerCipher { get; init; }
 
     /// <summary>Fields of the inner header this program does not know.</summary>
-    public IReadOnlyList<UnknownField> UnknownInnerFields { get; init; } = [];
+    public IReadOnlyList<UnknownInnerField> UnknownInnerFields { get; init; } = [];
 
     /// <summary>
     /// The contents of the attachments, by the number <see cref="KdbxAttachment.Reference"/> names,
@@ -40,7 +40,10 @@ public sealed class KdbxDatabase : KdbxNode, IOpenDatabase
     /// <inheritdoc/>
     public required DatabaseContents Contents { get; init; }
 
-    /// <summary>Clears every <see cref="SecretValue"/> of the database.</summary>
+    /// <summary>
+    /// Clears every <see cref="SecretValue"/> of the database, on any thread and without waiting. A
+    /// <see cref="SecretValue.Read"/> that is running sees its whole value; the clearing follows it.
+    /// </summary>
     public void Dispose() => _pool.Dispose();
 }
 

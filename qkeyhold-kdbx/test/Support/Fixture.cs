@@ -60,6 +60,9 @@ internal static class Fixture
         return Assert.IsType<OpenResult.Refused>(Open(file, credentials)).Error;
     }
 
+    /// <summary>A copy of a mock value.</summary>
+    internal static byte[] Bytes(this SecretValue value) => value.Read(bytes => bytes.ToArray());
+
     /// <summary>The text of a mock value. Only a test may make a string of one.</summary>
     internal static string Text(this SecretValue? value)
     {

@@ -36,10 +36,29 @@ Samples break each rule.
 
 | Rule | Why |
 |---|---|
-| No field, parameter, property or result with `password`, `passphrase` or `secret` in its name is a `string` | A string cannot be cleared |
-| `qkeyhold-kdbx` makes a string only in the methods the rule lists; a new one is added after a review | No value of a field, attachment or key becomes a string |
+| No field, parameter, property or result with `password`, `passphrase`, `passcode`, `secret`, `MasterKey`, `PrivateKey`, `pass` or `pwd` in its name is a `string` | A string cannot be cleared |
 
-The first rule goes by names, so a secret in a variable called `text` passes it.
+The rule goes by names, so a secret in a variable called `text` passes it.
+
+`StringRules` reads the calls in the compiled code. Every call into another module that
+returns a string counts: a list of strings, a result of type `object`, a string parameter
+by reference and a cast to a string too.
+
+| Rule | Why |
+|---|---|
+| `qkeyhold-kdbx` and `qkeyhold-tool` make a string only in the methods the rule lists, each with what the string is; a new one is added after a review | No value of a field, attachment or key becomes a string |
+| `qkeyhold-kdbx` uses no `StringBuilder` and no text writer | They keep characters in memory nobody clears |
+| `QKeyhold.Core.Security` makes no string | It holds every secret |
+
+What the rule does not see:
+
+- One more string in a listed method, because the list names methods.
+- Characters copied into a string that exists already.
+- A type that holds a string inside, such as `Uri`.
+- A copy of bytes or characters nobody clears, such as one of `ToArray`.
+
+The text the compiler writes for a record counts only where it has a member made of
+characters.
 
 `NetworkRules` reads the types each compiled module names. Its samples name one in a
 property, a parameter, a call, an `async` body and an `async` lambda.

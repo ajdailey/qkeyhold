@@ -53,4 +53,13 @@ public enum DatabaseError
 
     /// <summary>The key file is a KeePass key file with a damaged or unknown content.</summary>
     DamagedKeyFile,
+
+    /// <summary>The key file is XML and larger than any KeePass key file.</summary>
+    KeyFileTooLarge,
+
+    /// <summary>There is neither a password nor a key file.</summary>
+    NoCredentials,
+
+    /// <summary>The password holds half of a character, so it has no form in UTF-8.</summary>
+    UnpairedSurrogate,
 }

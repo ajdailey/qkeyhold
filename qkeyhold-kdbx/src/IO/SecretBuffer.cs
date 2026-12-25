@@ -40,6 +40,13 @@ internal sealed class SecretBuffer : IDisposable
     /// <summary>Adds bytes written to the room.</summary>
     internal void Advance(int count) => Length += count;
 
+    /// <summary>Clears and drops the bytes behind a length.</summary>
+    internal void Truncate(int length)
+    {
+        CryptographicOperations.ZeroMemory(Span[length..]);
+        Length = length;
+    }
+
     /// <summary>The bytes held as a stream, valid until the next change.</summary>
     internal MemoryStream AsStream() => new(_bytes, 0, Length, writable: false);
 

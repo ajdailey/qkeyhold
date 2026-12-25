@@ -70,6 +70,10 @@ gives no warning.
 does not move, and clears them on `Dispose`. Whoever receives one disposes it.
 `DatabaseCredentials` disposes the password and the key file it holds.
 
+Each has one owner. Use and dispose it on one thread, and hold it in a `using` while its
+`Span` is in use: a dispose or the garbage collector would otherwise clear the memory
+during the read, without an error.
+
 ## Reading a database
 
 | Result of `IDatabaseReader.Open` | Means |
@@ -77,6 +81,8 @@ does not move, and clears them on `Dispose`. Whoever receives one disposes it.
 | `Opened` | The caller disposes the database, which clears its values. `ReadOnlyReasons` is empty only when a save may write everything back |
 | `OverLimit` | The file asks for a costlier key derivation than `KeyDerivationLimits` allows; it carries the cost asked for. Nothing was derived |
 | `Refused` | A `DatabaseError`. `WrongKey` is certain; `WrongKeyOrDamaged` is all KDBX 3.1 can tell |
+
+`Refused` carries `NoCredentials` when there is neither a password nor a key file.
 
 `Open` blocks for as long as the key derivation takes: call it through `Workers`. An
 `IOException` of the stream and a cancel pass through as exceptions.

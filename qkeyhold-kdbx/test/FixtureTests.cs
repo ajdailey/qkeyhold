@@ -129,7 +129,8 @@ public sealed class FixtureTests
     {
         var header = Assert.IsType<InspectResult.Header>(
             new KdbxReader().Inspect(
-                new MemoryStream(Fixture.Read("keepass-41-chacha-argon2id-both.kdbx"))
+                new MemoryStream(Fixture.Read("keepass-41-chacha-argon2id-both.kdbx")),
+                TestContext.Current.CancellationToken
             )
         );
 

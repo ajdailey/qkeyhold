@@ -13,7 +13,7 @@ internal sealed record ToolArguments
 
           --key-file PATH    Use this key file
           --password-fd N    Read the first line of this file descriptor as the password
-          --no-password      The database has a key file and no password
+          --no-password      The database has no password; needs --key-file
           --any-cost         Derive the key whatever time and memory the file asks for
 
         Without --password-fd or --no-password, the tool asks for the password.
@@ -84,7 +84,8 @@ internal sealed record ToolArguments
             }
         }
         var isValid = parsed.IsCheck
-            ? !(parsed.HasNoPassword && parsed.PasswordDescriptor is not null)
+            ? !parsed.HasNoPassword
+                || (parsed.PasswordDescriptor is null && parsed.KeyFile is not null)
             : arguments.Count == 2;
         return isValid ? parsed : null;
     }

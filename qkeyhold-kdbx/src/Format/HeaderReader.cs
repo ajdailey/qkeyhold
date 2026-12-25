@@ -27,7 +27,8 @@ internal sealed record FileHeader(
 /// <summary>Reads the unencrypted start of a file and checks its SHA-256 where it has one.</summary>
 /// <param name="limits">The most the header may hold.</param>
 /// <param name="findings">Learns of what this program does not know.</param>
-internal sealed class HeaderReader(KdbxLimits limits, Findings findings)
+/// <param name="cancel">Ends the reading.</param>
+internal sealed class HeaderReader(KdbxLimits limits, Findings findings, CancellationToken cancel)
 {
     private const uint FirstSignature = 0x9AA2D903;
 
@@ -44,7 +45,7 @@ internal sealed class HeaderReader(KdbxLimits limits, Findings findings)
     internal FileHeader Read(Stream file)
     {
         using var copy = new MemoryStream();
-        var source = new ByteReader(file, copy);
+        var source = new ByteReader(file, cancel, copy);
         var (major, minor) = ReadVersion(source);
         ReadFields(source, major);
         var bytes = copy.ToArray();
@@ -103,6 +104,8 @@ internal sealed class HeaderReader(KdbxLimits limits, Findings findings)
     private void ReadFields(ByteReader source, int major)
     {
         var left = limits.HeaderBytes;
+        var fields = 0;
+        using var value = new SecretBuffer();
         HeaderField id;
         do
         {
@@ -115,12 +118,17 @@ internal sealed class HeaderReader(KdbxLimits limits, Findings findings)
             }
             // The smallest field counts too, so many empty ones end as well.
             left -= Math.Min(size, limits.HeaderBytes) + 5;
-            if (left < 0)
+            fields++;
+            if (left < 0 || fields > limits.HeaderFields)
             {
                 throw new KdbxException(DatabaseError.TooLarge);
             }
-            using var value = new SecretBuffer();
+            value.Clear();
             source.Read(value, size);
+            if (id == HeaderField.End && !IsEndMark(value.Span))
+            {
+                findings.Add(ReadOnlyReason.UnknownHeaderItem);
+            }
             if (!IsKnown(id, major))
             {
                 findings.Add(ReadOnlyReason.UnknownHeaderItem);
@@ -132,6 +140,15 @@ internal sealed class HeaderReader(KdbxLimits limits, Findings findings)
             }
         } while (id != HeaderField.End);
     }
+
+    /// <summary>
+    /// Whether the last field holds one of the values clients write, which mean nothing: none, two
+    /// line ends, or those of KeeWeb.
+    /// </summary>
+    private static bool IsEndMark(ReadOnlySpan<byte> value) =>
+        value.IsEmpty
+        || value.SequenceEqual("\r\n\r\n"u8)
+        || value.SequenceEqual((ReadOnlySpan<byte>)[0x00, 0xD0, 0xAD, 0x0A]);
 
     private static bool IsKnown(HeaderField id, int major) =>
         id switch

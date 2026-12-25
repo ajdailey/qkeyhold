@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using Org.BouncyCastle.Crypto.Parameters;
 using QKeyhold.Core.Databases;
 using QKeyhold.Core.Security;
 using QKeyhold.Kdbx.Crypto;
@@ -116,8 +117,16 @@ public sealed class KeyTests
                 new KeyDerivationCost(KeyDerivationFunction.Argon2d, 1, int.MaxValue, 1)
             ),
             (
-                MockFile.Argon2(uint.MaxValue, 1 << 20, 1),
-                new KeyDerivationCost(KeyDerivationFunction.Argon2d, uint.MaxValue, 1 << 20, 1)
+                MockFile.Argon2(1, 1UL << 31, 1),
+                new KeyDerivationCost(KeyDerivationFunction.Argon2d, 1, 1UL << 31, 1)
+            ),
+            (
+                MockFile.Argon2(1, 1UL << 34, 1),
+                new KeyDerivationCost(KeyDerivationFunction.Argon2d, 1, 1UL << 34, 1)
+            ),
+            (
+                MockFile.Argon2(int.MaxValue, 1 << 20, 1),
+                new KeyDerivationCost(KeyDerivationFunction.Argon2d, int.MaxValue, 1 << 20, 1)
             ),
             (
                 MockFile.Argon2(1, 1 << 20, 65),
@@ -166,7 +175,8 @@ public sealed class KeyTests
     [InlineData(1, 1 << 20, 129, 0x13, 32, DatabaseError.InvalidContent)]
     [InlineData(1, 1 << 20, 1, 0x13, 7, DatabaseError.InvalidContent)]
     [InlineData(1, 1 << 20, 1, 0x12, 32, DatabaseError.UnsupportedKeyDerivation)]
-    [InlineData(1, 1L << 32, 1, 0x13, 32, DatabaseError.InvalidContent)]
+    [InlineData(1, 1L << 42, 1, 0x13, 32, DatabaseError.InvalidContent)]
+    [InlineData(1, -1, 1, 0x13, 32, DatabaseError.InvalidContent)]
     [InlineData(-1, 1 << 20, 1, 0x13, 32, DatabaseError.InvalidContent)]
     public void Values_outside_the_format_are_refused(
         long passes,
@@ -236,6 +246,135 @@ public sealed class KeyTests
         }
     }
 
+    /// <summary>
+    /// One step above what the library takes, with every limit lifted and with the default ones: nobody
+    /// is asked to accept a cost that cannot be paid.
+    /// </summary>
+    [Theory]
+    [InlineData(1, (1L << 34) + 1024, 1)]
+    [InlineData(1, (1L << 42) - 1024, 1)]
+    [InlineData(1, 1L << 37, 0x00FFFFFF)]
+    [InlineData(int.MaxValue + 1L, 8192, 1)]
+    public void A_cost_the_library_cannot_pay_is_refused(long passes, long memory, int lanes)
+    {
+        var file = MockFile
+            .Version4()
+            .With(11, MockFile.Argon2((ulong)passes, (ulong)memory, (uint)lanes))
+            .Build();
+        using var credentials = Fixture.Credentials(Fixture.Password);
+        foreach (
+            var limits in (KeyDerivationLimits[])
+                [
+                    KeyDerivationLimits.Default,
+                    new(ulong.MaxValue, ulong.MaxValue, ulong.MaxValue, uint.MaxValue),
+                ]
+        )
+        {
+            Assert.Equal(
+                new OpenResult.Refused(DatabaseError.UnsupportedKeyDerivation),
+                Open(file, credentials, limits)
+            );
+        }
+    }
+
+    /// <summary>The values the library is asked for at the boundary, without the memory.</summary>
+    [Fact]
+    public void The_library_takes_every_supported_cost()
+    {
+        var most = new KeyDerivationCost(
+            KeyDerivationFunction.Argon2id,
+            int.MaxValue,
+            1UL << 34,
+            0x00FFFFFF
+        );
+        Assert.True(Argon2.Supports(most));
+        Assert.False(Argon2.Supports(most with { Memory = most.Memory + 1024 }));
+        Assert.False(Argon2.Supports(most with { Passes = most.Passes + 1 }));
+        var builder = new Argon2Parameters.Builder(Argon2Parameters.Argon2id)
+            .WithSalt(new byte[1 << 20])
+            .WithIterations((int)most.Passes)
+            .WithMemoryAsKB((int)(most.Memory / 1024))
+            .WithParallelism((int)most.Lanes);
+        Assert.NotNull(builder.Build());
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            builder.WithMemoryAsKB((int)(most.Memory / 1024) + 1).Build()
+        );
+    }
+
+    [Fact]
+    public void Credentials_need_a_part()
+    {
+        using var none = Fixture.Credentials(null);
+        foreach (var file in (MockFile[])[MockFile.Version3(), MockFile.Version4()])
+        {
+            Assert.Equal(
+                new OpenResult.Refused(DatabaseError.NoCredentials),
+                Fixture.Open(file.Build(), none)
+            );
+        }
+    }
+
+    /// <summary>
+    /// As U+FFFD, the first two would give the same key. No data of a theory: the test runner would
+    /// replace the halves itself.
+    /// </summary>
+    [Fact]
+    public void Half_a_character_in_a_password_is_refused() =>
+        Assert.All(
+            (string[])["mock\ud83d", "mock\ud83e", "\ude00mock", "a\ude00\ud83db"],
+            password =>
+                Assert.Equal(
+                    DatabaseError.UnpairedSurrogate,
+                    Fixture.Refusal(MockFile.Version4().Build(), password)
+                )
+        );
+
+    /// <summary>
+    /// The hash of the file in place of an error would be another key. The parser took 350 MiB for
+    /// 3 MB of attributes.
+    /// </summary>
+    [Fact]
+    public void An_xml_key_file_beyond_the_limit_is_refused()
+    {
+        var attributes = string.Concat(Enumerable.Range(0, 20_000).Select(i => $" a{i}=\"\""));
+        var blanks = new string(' ', KeyFile.MostXmlBytes);
+        foreach (
+            var file in (string[])
+                [
+                    Xml("2.0", $"<Data>{Digits}</Data>") + blanks,
+                    $"<KeyFile{attributes}/>",
+                    $"<Other{attributes}/>",
+                    "<KeyFile>" + string.Concat(Enumerable.Repeat("<a>", 30_000)),
+                    $"<!--{blanks}--><Other/>",
+                ]
+        )
+        {
+            using var content = new SecretBytes(Encoding.UTF8.GetBytes(file));
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            Assert.Equal(
+                DatabaseError.KeyFileTooLarge,
+                Assert.Throws<KdbxException>(() => ReadKey(content)).Error
+            );
+            Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 20 << 20);
+        }
+        // What stands behind the root element of another file is never parsed.
+        var other = Encoding.UTF8.GetBytes($"<Other>{blanks}{blanks}</Other>");
+        Assert.Equal(SHA256.HashData(other), Key(other));
+        var full = Xml("2.0", $"<Data>{Digits}</Data>");
+        Assert.Equal(_key, Key(Encoding.UTF8.GetBytes(full + blanks[full.Length..])));
+    }
+
+    [Fact]
+    public void A_cancel_ends_the_reading_of_a_key_file()
+    {
+        using var file = new SecretBytes(
+            Encoding.UTF8.GetBytes(Xml("2.0", $"<Data>{Digits}</Data>"))
+        );
+        Assert.Throws<OperationCanceledException>(() =>
+            KeyFile.ReadKey(file, new CancellationToken(true))
+        );
+    }
+
     [Fact]
     public void Dispose_clears_the_values_and_no_text_shows_them()
     {
@@ -247,7 +386,6 @@ public sealed class KeyTests
             )
         );
         var value = database.Root.Group.Entries[0].Fields[0].Value!;
-        var bytes = value.Span;
         Assert.Equal("(secret)", value.ToString());
         Assert.DoesNotContain(
             "mock value",
@@ -257,15 +395,14 @@ public sealed class KeyTests
 
         database.Dispose();
 
-        Assert.True(bytes.IndexOfAnyExcept((byte)0) < 0);
-        Assert.Throws<ObjectDisposedException>(() => value.ToText());
+        Assert.Throws<ObjectDisposedException>(value.ToText);
         Assert.Equal(KeyDerivationFunction.AesKdf, database.Header.KeyDerivation.Function);
     }
 
     [Fact]
     public void Large_and_small_values_share_a_pool()
     {
-        using var pool = new SecretPool();
+        using var pool = new SecretPool(new Budget(new KdbxLimits(), default));
         using var buffer = new SecretBuffer();
         var values = new List<SecretValue>();
         int[] lengths = [0, 1, 16384, 16385, 60_000, 3, 70_000, 16384, 16384, 16384];
@@ -280,8 +417,10 @@ public sealed class KeyTests
         for (var i = 0; i < lengths.Length; i++)
         {
             Assert.Equal(lengths[i], values[i].Length);
-            Assert.True(values[i].Span.IndexOfAnyExcept((byte)(i + 1)) < 0);
+            Assert.DoesNotContain(values[i].Bytes(), each => each != i + 1);
         }
+        pool.Dispose();
+        Assert.True(pool.IsCleared);
     }
 
     /// <summary>Bytes in the room count too: a read that fails halfway has written some.</summary>
@@ -313,9 +452,12 @@ public sealed class KeyTests
     private static byte[] Key(byte[] file)
     {
         using var content = new SecretBytes(file);
-        using var key = KeyFile.ReadKey(content);
+        using var key = ReadKey(content);
         return key.Span.ToArray();
     }
+
+    private static SecretBytes ReadKey(SecretBytes content) =>
+        KeyFile.ReadKey(content, TestContext.Current.CancellationToken);
 
     private static OpenResult Open(
         byte[] file,
@@ -355,7 +497,7 @@ public sealed class KeyTests
         private static long HeaderEnd(byte[] file)
         {
             using var stream = new MemoryStream(file);
-            Assert.IsType<InspectResult.Header>(new KdbxReader().Inspect(stream));
+            Assert.IsType<InspectResult.Header>(new KdbxReader().Inspect(stream, default));
             return stream.Position;
         }
     }

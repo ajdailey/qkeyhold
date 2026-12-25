@@ -12,12 +12,13 @@ public interface IDatabaseReader
     /// can write anything there.
     /// </summary>
     /// <param name="file">The file from its start; it is read once and left open.</param>
+    /// <param name="cancel">Ends the work; <see cref="OperationCanceledException"/> follows.</param>
     /// <returns>An <see cref="InspectResult.Header"/> or <see cref="InspectResult.Refused"/>.</returns>
-    InspectResult Inspect(Stream file);
+    InspectResult Inspect(Stream file, CancellationToken cancel);
 
     /// <summary>Opens a database.</summary>
     /// <param name="file">The file from its start; it is read once and left open.</param>
-    /// <param name="credentials">The caller keeps and disposes them.</param>
+    /// <param name="credentials">At least one part; the caller keeps and disposes them.</param>
     /// <param name="limits">The most the key derivation may cost.</param>
     /// <param name="cancel">Ends the work; <see cref="OperationCanceledException"/> follows.</param>
     OpenResult Open(

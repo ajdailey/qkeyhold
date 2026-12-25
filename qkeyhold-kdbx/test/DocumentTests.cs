@@ -58,7 +58,7 @@ public sealed class DocumentTests
             MockFile.Entry(
                 $"<String><Key>a</Key><Value>{text}</Value></String>"
                     + $"<String><Key>b</Key><Value Protected=\"True\">{{p:{text}}}</Value></String>"
-                    + $"<String><Key>c</Key><Value>1<![CDATA[<2>]]><!-- no -->&lt;3&#x9;</Value></String>"
+                    + $"<String><Key>c</Key><Value>1<![CDATA[<2>]]>&lt;3&#x9;</Value></String>"
             )
         );
 
@@ -400,9 +400,12 @@ public sealed class DocumentTests
     [Fact]
     public void Version_3_checks_the_header_by_the_hash_in_the_document()
     {
+        // Without the hash, another key of the protected values would show wrong ones.
         Assert.Equal(
-            [ReadOnlyReason.HeaderNotVerified],
-            MockDocument.Reasons(MockFile.Version3(MockFile.Wrap("")))
+            DatabaseError.InvalidContent,
+            Fixture.Refusal(
+                MockFile.Version3(MockFile.Wrap("")).With(8, MockFile.Repeat(0x99, 64)).Build()
+            )
         );
         foreach (var hash in (string[])["", "AAAA", Convert.ToBase64String(new byte[32])])
         {
@@ -411,6 +414,21 @@ public sealed class DocumentTests
                 Fixture.Refusal(
                     MockFile.Version3(MockFile.Wrap("", $"<HeaderHash>{hash}</HeaderHash>")).Build()
                 )
+            );
+        }
+    }
+
+    /// <summary>KeePassDX writes it in every version. The HMAC has proven the header already.</summary>
+    [Fact]
+    public void Version_4_takes_the_hash_of_the_header_as_known()
+    {
+        foreach (var hash in (string[])["{hash}", "", Convert.ToBase64String(new byte[32])])
+        {
+            var element = $"<HeaderHash>{hash}</HeaderHash>";
+            Assert.Empty(MockDocument.Reasons(MockFile.Version4(MockFile.Wrap("", element))));
+            Assert.Equal(
+                [ReadOnlyReason.UnknownContent],
+                MockDocument.Reasons(MockFile.Version4(MockFile.Wrap("", element + element)))
             );
         }
     }

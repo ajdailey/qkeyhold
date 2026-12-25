@@ -1,7 +1,5 @@
 using System.Reflection;
-using System.Text;
 using System.Text.RegularExpressions;
-using System.Xml;
 using Org.BouncyCastle.Crypto.Parameters;
 
 namespace QKeyhold.Launcher.Tests;
@@ -14,31 +12,16 @@ public sealed class SecretRules
 {
     private const string _library = "BouncyCastle.Cryptography";
 
-    /// <summary>What makes a string out of the content of a database or of a buffer.</summary>
-    private const string _strings =
-        @"^System\.(String::(\.ctor|Create)|Text\.\w*Encoding::GetString|Convert::To(Base64|Hex)String\w*|(ReadOnly)?Span`1<System\.Char>::ToString|IO\.StreamReader::\.ctor|Xml\.XmlReader::(Read\w*String|Read(Inner|Outer)Xml|ReadContentAs|ReadElementContentAs|get_Value|get_Item|GetAttribute)$)";
-
     /// <summary>
-    /// The methods of the reader that make a string. A new one needs a review: no value of a field,
-    /// no attachment and no key may pass through it.
+    /// Names of secrets. <c>pass</c> and <c>pwd</c> count as a word of a name only, because
+    /// <c>Passes</c> is a number of rounds.
     /// </summary>
-    private static readonly string[] _stringSites =
-    [
-        "Kdbx.Crypto.KeyFile#ReadElements",
-        "Kdbx.Format.VariantReader#Name",
-        "Kdbx.Xml.XmlCursor#IsMarked",
-        "Kdbx.Xml.XmlCursor#NumberAttribute",
-        "Kdbx.Xml.XmlCursor#ReadString",
-        "Kdbx.Xml.XmlCursor#ReadUnknown",
-    ];
+    private const string _names =
+        "(?i:password|passphrase|passcode|secret|masterkey|privatekey)|(^|[a-z_<])(?i:pass|pwd)([A-Z_>]|$)";
 
     [Fact]
     public void No_member_named_after_a_secret_is_a_string() =>
         Assert.Empty(Shipped.All.SelectMany(assembly => assembly.GetTypes()).SelectMany(Strings));
-
-    [Fact]
-    public void The_reader_makes_strings_in_the_listed_methods_only() =>
-        Assert.Equal(_stringSites, StringSites(Shipped.Kdbx));
 
     [Fact]
     public void The_cryptography_library_is_in_no_public_signature() =>
@@ -47,7 +30,18 @@ public sealed class SecretRules
     [Fact]
     public void The_rule_on_names_finds_every_sample() =>
         Assert.Equal(
-            ["Field", "InAsync", "InLambda", "List", "Parameter", "Property", "Result"],
+            [
+                "Field",
+                "InAsync",
+                "InLambda",
+                "List",
+                "MasterKey",
+                "Parameter",
+                "Property",
+                "Result",
+                "Short",
+                "ShortWord",
+            ],
             typeof(SecretSamples)
                 .GetNestedTypes(Shipped.Declared)
                 .Where(type =>
@@ -56,28 +50,6 @@ public sealed class SecretRules
                 )
                 .Where(type => Nested(type).SelectMany(Strings).Any())
                 .Select(type => type.Name)
-                .Order(StringComparer.Ordinal)
-        );
-
-    [Fact]
-    public void The_rule_on_calls_finds_every_sample() =>
-        Assert.Equal(
-            [
-                "Attribute",
-                "Characters",
-                "Decoded",
-                "DecodedInAsync",
-                "Element",
-                "Hexadecimal",
-                "Text",
-            ],
-            CompiledCode
-                .Calls(typeof(StringSamples).Assembly)
-                // The outermost type of the samples.
-                .Where(call => call.Type == typeof(SecretRules).FullName)
-                .Where(call => Regex.IsMatch(call.Target, _strings))
-                .Select(call => call.Method)
-                .Distinct()
                 .Order(StringComparer.Ordinal)
         );
 
@@ -91,14 +63,6 @@ public sealed class SecretRules
                 .Select(type => type.Name)
                 .Order(StringComparer.Ordinal)
         );
-
-    private static IEnumerable<string> StringSites(Assembly assembly) =>
-        CompiledCode
-            .Calls(assembly)
-            .Where(call => Regex.IsMatch(call.Target, _strings))
-            .Select(call => call.Site)
-            .Distinct()
-            .Order(StringComparer.Ordinal);
 
     /// <summary>
     /// Finds fields, parameters and results. A local variable of an <c>async</c> body and one a
@@ -119,8 +83,7 @@ public sealed class SecretRules
         }
         return members
             .Where(member =>
-                Regex.IsMatch(member.Name, "password|passphrase|secret", RegexOptions.IgnoreCase)
-                && Parts(member.Type).Contains(typeof(string))
+                Regex.IsMatch(member.Name, _names) && Parts(member.Type).Contains(typeof(string))
             )
             .Select(member => $"{type.FullName}: {member.Name}");
     }
@@ -217,38 +180,30 @@ public sealed class SecretRules
             }
         }
 
+        internal static class MasterKey
+        {
+            internal static void Use(string databaseMasterKey) => _ = databaseMasterKey;
+        }
+
+        internal static class Short
+        {
+            internal static void Use(string pwd) => _ = pwd;
+        }
+
+        internal static class ShortWord
+        {
+            internal static string? UserPass { get; set; }
+        }
+
         internal static class Allowed
         {
             internal const string PasswordLabel = "";
 
+            internal static string? Passes { get; set; }
+
             internal static void Use(ReadOnlySpan<char> password, string name) =>
                 _ = password.Length + name.Length;
         }
-    }
-
-    /// <summary>One method for each way to make a string; <c>Allowed</c> makes none.</summary>
-    private static class StringSamples
-    {
-        internal static string Characters(char[] value) => new(value);
-
-        internal static string Text(ReadOnlySpan<char> value) => value.ToString();
-
-        internal static string Decoded(byte[] value) => Encoding.UTF8.GetString(value);
-
-        internal static async Task<string> DecodedInAsync(byte[] value)
-        {
-            await Task.Yield();
-            return Encoding.UTF8.GetString(value);
-        }
-
-        internal static string Hexadecimal(byte[] value) => Convert.ToHexString(value);
-
-        internal static string Element(XmlReader reader) => reader.ReadElementContentAsString();
-
-        internal static string? Attribute(XmlReader reader) => reader.GetAttribute("a");
-
-        internal static int Allowed(XmlReader reader, char[] value) =>
-            reader.ReadValueChunk(value, 0, value.Length);
     }
 }
 

@@ -36,7 +36,7 @@ public sealed class HeaderTests
         Assert.Equal(error, Fixture.Refusal(file));
         Assert.Equal(
             new InspectResult.Refused(error),
-            new KdbxReader().Inspect(new MemoryStream(file))
+            new KdbxReader().Inspect(new MemoryStream(file), TestContext.Current.CancellationToken)
         );
     }
 
@@ -167,6 +167,59 @@ public sealed class HeaderTests
             Fixture.Open(file.Build(), credentials, reader)
         );
     }
+
+    /// <summary>Each field cost 4 KiB of pinned memory before the key was checked.</summary>
+    [Fact]
+    public void Small_fields_cost_little_and_have_a_most_number()
+    {
+        var file = new MockFile();
+        // The five known fields and the last one count too.
+        file.Fields.AddRange(Enumerable.Repeat(((byte)200, (byte[])[1]), 1018));
+        var most = file.WithFields4().Build();
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        Assert.IsType<InspectResult.Header>(Inspect(most));
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 1 << 20);
+
+        Assert.Equal(
+            new InspectResult.Refused(DatabaseError.TooLarge),
+            Inspect(file.Plus(200, []).Build())
+        );
+    }
+
+    [Fact]
+    public void A_cancel_ends_the_reading_of_the_header()
+    {
+        var file = MockFile.Version4().Plus(200, new byte[1 << 20]).Build();
+        using var cancel = new CancellationTokenSource();
+        using var stream = new CancelStream(file, 1000, cancel);
+
+        Assert.ThrowsAny<OperationCanceledException>(() =>
+            new KdbxReader().Inspect(stream, cancel.Token)
+        );
+        Assert.InRange(stream.Position, 1000, 200_000);
+    }
+
+    /// <summary>What the last field holds is not kept, so other data there would be lost.</summary>
+    [Theory]
+    [InlineData("", null)]
+    [InlineData("0D0A0D0A", null)]
+    [InlineData("00D0AD0A", null)]
+    [InlineData("00D0AD0B", ReadOnlyReason.UnknownHeaderItem)]
+    [InlineData("0D0A0D0B", ReadOnlyReason.UnknownHeaderItem)]
+    [InlineData("0D0A0D0A00", ReadOnlyReason.UnknownHeaderItem)]
+    public void The_last_field_holds_a_known_mark_or_is_flagged(
+        string bytes,
+        ReadOnlyReason? reason
+    ) =>
+        Assert.Equal(
+            reason is null ? [] : [reason.Value],
+            MockDocument.Reasons(
+                MockFile.Version4().With(MockFile.End, Convert.FromHexString(bytes))
+            )
+        );
+
+    private static InspectResult Inspect(byte[] file) =>
+        new KdbxReader().Inspect(new MemoryStream(file), TestContext.Current.CancellationToken);
 
     /// <summary>Version, items, and the error, or the reason to read only.</summary>
     [Theory]

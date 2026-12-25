@@ -19,12 +19,15 @@ Options:
 |---|---|
 | `--key-file PATH` | Use this key file, at most 64 MiB |
 | `--password-fd N` | Read the first line of descriptor N as the password. On Windows only 0 |
-| `--no-password` | The database has a key file and no password |
+| `--no-password` | The database has no password. Needs `--key-file` |
 | `--any-cost` | Lift the limits on the key derivation |
 
 Without `--password-fd` or `--no-password` the tool asks and shows nothing of what is
 typed. There is no option and no variable for a password: other programs could read
 it.
+
+A typed password ends with Enter. One with a control character, or with more than 4,096
+characters, is an error; use `--password-fd` for control characters.
 
 | Exit status | Means |
 |---|---|

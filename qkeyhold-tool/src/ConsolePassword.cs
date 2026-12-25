@@ -11,6 +11,8 @@ internal sealed class ConsolePassword : IPasswordSource
     /// <summary>The most characters or bytes. A longer one is an error, never cut.</summary>
     internal const int Longest = 4096;
 
+    private const string TooLong = "The password is too long.";
+
     public SecretText Ask()
     {
         if (Console.IsInputRedirected)
@@ -48,25 +50,41 @@ internal sealed class ConsolePassword : IPasswordSource
         return ReadLine(stream);
     }
 
-    /// <summary>Collects keys up to Enter. Backspace takes the last character back.</summary>
+    /// <summary>
+    /// Collects keys up to Enter. Backspace takes the last character back. An error waits for Enter
+    /// too, or the shell would get the rest of the password.
+    /// </summary>
+    /// <exception cref="ToolException">
+    /// The password is too long or holds a control character.
+    /// </exception>
     internal static SecretText ReadKeys(Func<ConsoleKeyInfo> next)
     {
         using var typed = new SecretCharacters();
+        string? failure = null;
         while (true)
         {
             var key = next();
             switch (key.Key)
             {
                 case ConsoleKey.Enter:
-                    return new SecretText(typed.Span);
+                    return failure is null
+                        ? new SecretText(typed.Span)
+                        : throw new ToolException(failure);
                 case ConsoleKey.Backspace:
                     typed.RemoveLast();
                     break;
                 default:
-                    // Arrows and function keys have no character.
-                    if (!char.IsControl(key.KeyChar))
+                    if (char.IsControl(key.KeyChar))
                     {
-                        typed.Add(key.KeyChar);
+                        // Arrows and function keys have no character, which shows as zero.
+                        failure ??=
+                            key.KeyChar == '\0'
+                                ? null
+                                : "A control character was typed. Use --password-fd for such a password.";
+                    }
+                    else if (!typed.TryAdd(key.KeyChar))
+                    {
+                        failure ??= TooLong;
                     }
                     break;
             }
@@ -84,7 +102,7 @@ internal sealed class ConsolePassword : IPasswordSource
             length++;
             if (length > Longest)
             {
-                throw new ToolException("The password is too long.");
+                throw new ToolException(TooLong);
             }
         }
         if (length > 0 && bytes.Span[length - 1] == '\r')
@@ -123,14 +141,16 @@ internal sealed class ConsolePassword : IPasswordSource
 
         internal ReadOnlySpan<char> Span => _characters.AsSpan(0, _length);
 
-        internal void Add(char character)
+        /// <summary>Adds a character, or returns false when there is no room.</summary>
+        internal bool TryAdd(char character)
         {
             if (_length == _characters.Length)
             {
-                throw new ToolException("The password is too long.");
+                return false;
             }
             _characters[_length] = character;
             _length++;
+            return true;
         }
 
         internal void RemoveLast()

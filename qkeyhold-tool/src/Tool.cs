@@ -39,13 +39,13 @@ internal sealed class Tool(
     {
         if (arguments is ["-h" or "--help"])
         {
-            output.WriteLine(ToolArguments.Usage);
+            WriteUsage(output);
             return Success;
         }
         var parsed = ToolArguments.Parse(arguments);
         if (parsed is null)
         {
-            error.WriteLine(ToolArguments.Usage);
+            WriteUsage(error);
             return UsageError;
         }
         try
@@ -63,9 +63,13 @@ internal sealed class Tool(
         }
     }
 
+    /// <summary>Writes the usage with the line ends of the writer, as every other line has.</summary>
+    private static void WriteUsage(TextWriter target) =>
+        target.WriteLine(ToolArguments.Usage.ReplaceLineEndings(target.NewLine));
+
     private int Inspect(Stream file)
     {
-        switch (reader.Inspect(file))
+        switch (reader.Inspect(file, CancellationToken.None))
         {
             case InspectResult.Header(var header):
                 Describe(header);

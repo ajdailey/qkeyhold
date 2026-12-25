@@ -20,16 +20,37 @@ internal static class KeyFile
     /// <summary>The start of the SHA-256 of the key that a 2.x file carries.</summary>
     private const int CheckBytes = 4;
 
+    /// <summary>
+    /// The most bytes the XML parser may take, which bounds its memory, nesting and attributes. Key
+    /// files have a few hundred.
+    /// </summary>
+    internal const int MostXmlBytes = 1 << 16;
+
+    /// <summary>
+    /// Both clients accept a key file with comments, and nothing of it is written back.
+    /// </summary>
+    private static readonly XmlReaderSettings _settings = new()
+    {
+        DtdProcessing = DtdProcessing.Prohibit,
+        XmlResolver = null,
+        IgnoreComments = true,
+        IgnoreProcessingInstructions = true,
+        CloseInput = false,
+    };
+
     /// <summary>Returns the key.</summary>
     /// <param name="file">The content of the file.</param>
+    /// <param name="cancel">Ends the reading.</param>
     /// <exception cref="KdbxException">
     /// <see cref="DatabaseError.DamagedKeyFile"/>: it is a KeePass key file without a usable key.
+    /// <see cref="DatabaseError.KeyFileTooLarge"/>: it is XML, and what it holds or whether it is a
+    /// KeePass key file shows only behind <see cref="MostXmlBytes"/>.
     /// </exception>
-    internal static SecretBytes ReadKey(SecretBytes file) =>
+    internal static SecretBytes ReadKey(SecretBytes file, CancellationToken cancel) =>
         file.Length == KeyBytes
             ? new SecretBytes(file.Span)
             : (file.Length == 2 * KeyBytes ? TryReadHex(file.Span) : null)
-                ?? TryReadXml(file)
+                ?? TryReadXml(file, cancel)
                 ?? Hash(file);
 
     private static SecretBytes Hash(SecretBytes file)
@@ -56,7 +77,7 @@ internal static class KeyFile
     }
 
     /// <summary>Returns null when the file is no XML or has another root element.</summary>
-    private static SecretBytes? TryReadXml(SecretBytes file)
+    private static SecretBytes? TryReadXml(SecretBytes file, CancellationToken cancel)
     {
         // XML starts with a mark or a tag; this spares the parser the arbitrary files.
         var start = file.Span.IndexOfAnyExcept(" \t\r\n"u8);
@@ -65,8 +86,8 @@ internal static class KeyFile
             return null;
         }
         using var data = new SecretBuffer();
-        using var stream = new SecretStream(file);
-        using var reader = XmlReader.Create(stream, XmlCursor.Settings);
+        using var stream = new SecretStream(file, cancel);
+        using var reader = XmlReader.Create(stream, _settings);
         try
         {
             if (reader.MoveToContent() != XmlNodeType.Element || reader.Name != "KeyFile")
@@ -81,7 +102,7 @@ internal static class KeyFile
             // Both clients take the hash of a file that is not well-formed.
             return null;
         }
-        catch (KdbxException)
+        catch (KdbxException e) when (e.Error != DatabaseError.KeyFileTooLarge)
         {
             // An element where the key should be.
             throw new KdbxException(DatabaseError.DamagedKeyFile);
@@ -174,14 +195,20 @@ internal static class KeyFile
             && CryptographicOperations.FixedTimeEquals(expected, hash[..CheckBytes]);
     }
 
-    /// <summary>Reads secret bytes without a copy of the whole.</summary>
-    private sealed class SecretStream(SecretBytes bytes) : ReadOnlyStream
+    /// <summary>Reads secret bytes without a copy of the whole, up to the limit.</summary>
+    private sealed class SecretStream(SecretBytes bytes, CancellationToken cancel) : ReadOnlyStream
     {
         private int _position;
 
         public override int Read(Span<byte> buffer)
         {
-            var count = Math.Min(buffer.Length, bytes.Length - _position);
+            cancel.ThrowIfCancellationRequested();
+            if (_position == MostXmlBytes && _position < bytes.Length)
+            {
+                throw new KdbxException(DatabaseError.KeyFileTooLarge);
+            }
+            var end = Math.Min(MostXmlBytes, bytes.Length);
+            var count = Math.Min(buffer.Length, end - _position);
             bytes.Span.Slice(_position, count).CopyTo(buffer);
             _position += count;
             return count;

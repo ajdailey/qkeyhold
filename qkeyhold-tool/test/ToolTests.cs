@@ -34,8 +34,7 @@ public sealed class ToolTests : IDisposable
             Key derivation: Argon2id, 2 passes, 256 KiB, 2 lanes
 
             """,
-            _output.ToString(),
-            ignoreLineEndingDifferences: true
+            Lines(_output)
         );
         Assert.Equal([], _passwords.Calls);
     }
@@ -62,7 +61,7 @@ public sealed class ToolTests : IDisposable
             Read only:      no
 
             """,
-            _output.ToString(),
+            Lines(_output),
             StringComparison.Ordinal
         );
         Assert.DoesNotContain("mock", _output.ToString(), StringComparison.OrdinalIgnoreCase);
@@ -86,8 +85,7 @@ public sealed class ToolTests : IDisposable
             Cannot read a file: FileNotFoundException
 
             """,
-            _error.ToString(),
-            ignoreLineEndingDifferences: true
+            Lines(_error)
         );
     }
 
@@ -125,7 +123,7 @@ public sealed class ToolTests : IDisposable
     public void A_wrong_command_line_shows_the_usage(params string[] arguments)
     {
         Assert.Equal(2, Run(arguments));
-        Assert.Equal(ToolArguments.Usage, _error.ToString().TrimEnd());
+        Assert.Equal(ToolArguments.Usage + "\n", Lines(_error));
         Assert.Equal("", _output.ToString());
     }
 
@@ -133,8 +131,32 @@ public sealed class ToolTests : IDisposable
     public void Help_is_no_error()
     {
         Assert.Equal(0, Run("--help"));
-        Assert.Equal(ToolArguments.Usage, _output.ToString().TrimEnd());
+        Assert.Equal(ToolArguments.Usage + "\n", Lines(_output));
     }
+
+    /// <summary>Every line ends as the writer's do: CR LF on Windows, LF elsewhere.</summary>
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    public void Lines_end_as_the_system_ends_them(string lineEnd)
+    {
+        _output.NewLine = _error.NewLine = lineEnd;
+        Run("--help");
+        Run("check");
+        Run("check", "keepass-41-aes-argon2id-password.kdbx");
+
+        Assert.All((StringWriter[])[_output, _error], writer =>
+        {
+            var text = writer.ToString();
+            Assert.EndsWith(lineEnd, text, StringComparison.Ordinal);
+            Assert.Equal(text.ReplaceLineEndings(lineEnd), text);
+        });
+    }
+
+    /// <summary>The file has a key of its own here, so only the command line is at fault.</summary>
+    [Fact]
+    public void No_password_needs_a_key_file() =>
+        Assert.Equal(2, Run("check", "keepass-41-aes-argon2id-password.kdbx", "--no-password"));
 
     [Theory]
     [InlineData("mock\nrest", "mock")]
@@ -159,11 +181,13 @@ public sealed class ToolTests : IDisposable
         Assert.Throws<ToolException>(() => ConsolePassword.ReadLine(tooLong));
         using var invalid = new MemoryStream([0x61, 0xFF]);
         Assert.Throws<ToolException>(() => ConsolePassword.ReadLine(invalid));
-        Assert.Throws<ToolException>(() =>
-            ConsolePassword.ReadKeys(() =>
-                new ConsoleKeyInfo('a', ConsoleKey.A, false, false, false)
-            )
+        var keys = new Queue<ConsoleKeyInfo>(
+            Enumerable
+                .Repeat(Key('a'), ConsolePassword.Longest + 2)
+                .Append(Key('\r', ConsoleKey.Enter))
         );
+        Assert.Throws<ToolException>(() => ConsolePassword.ReadKeys(keys.Dequeue));
+        Assert.Empty(keys);
     }
 
     [Fact]
@@ -186,6 +210,31 @@ public sealed class ToolTests : IDisposable
 
         Assert.Equal("ab", password.Span);
     }
+
+    /// <summary>
+    /// Without it the password would be another one. The keys behind it are taken too, or the shell
+    /// would get them.
+    /// </summary>
+    [Theory]
+    [InlineData('\t', ConsoleKey.Tab)]
+    [InlineData('\u001b', ConsoleKey.Escape)]
+    [InlineData('\u0001', ConsoleKey.A)]
+    [InlineData('\u0085', ConsoleKey.None)]
+    public void A_control_character_is_refused(char character, ConsoleKey key)
+    {
+        var keys = new Queue<ConsoleKeyInfo>([
+            Key('a'),
+            Key(character, key),
+            Key('b'),
+            Key('\r', ConsoleKey.Enter),
+        ]);
+
+        Assert.Throws<ToolException>(() => ConsolePassword.ReadKeys(keys.Dequeue));
+        Assert.Empty(keys);
+    }
+
+    /// <summary>The output with LF, which the texts of these tests have on every system.</summary>
+    private static string Lines(StringWriter writer) => writer.ToString().ReplaceLineEndings("\n");
 
     private static ConsoleKeyInfo Key(char character, ConsoleKey key = ConsoleKey.None) =>
         new(character, key, false, false, false);
@@ -221,7 +270,8 @@ public sealed class ToolTests : IDisposable
 
         internal List<bool> Allowed { get; } = [];
 
-        public InspectResult Inspect(Stream file) => throw new NotSupportedException();
+        public InspectResult Inspect(Stream file, CancellationToken cancel) =>
+            throw new NotSupportedException();
 
         public OpenResult Open(
             Stream file,

@@ -1,8 +1,9 @@
 namespace QKeyhold.Core.Databases;
 
 /// <summary>
-/// An open database, used by one thread at a time. Disposing it clears its protected values,
-/// entry fields and attachments.
+/// An open database, changed by one thread at a time. Any thread may dispose it, which clears its
+/// protected values, entry fields and attachments; a read of a value that is running still sees the
+/// whole value, and a later one fails with <see cref="ObjectDisposedException"/>.
 /// </summary>
 public interface IOpenDatabase : IDisposable
 {
@@ -49,9 +50,6 @@ public enum ReadOnlyReason
 
     /// <summary>A group or an entry has no UUID, or an attachment has no content.</summary>
     MissingContent,
-
-    /// <summary>KDBX 3.1: the document holds no checksum of the header.</summary>
-    HeaderNotVerified,
 
     /// <summary>Bytes follow the end of the database.</summary>
     TrailingData,

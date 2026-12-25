@@ -58,7 +58,9 @@ internal static class KeyDerivationReader
             version is not null
                 && salt is { Length: >= 8 }
                 && passes is >= 1 and <= uint.MaxValue
-                && memory is >= 8192 and <= int.MaxValue
+                // The KDBX format allows 2^31 - 1 bytes, but clients accept more. This is the most of
+                // RFC 9106; what a computer can give is up to the limits.
+                && memory is >= 8192 and <= uint.MaxValue * 1024UL
                 && lanes is >= 1 and <= 0x00FFFFFF
                 // RFC 9106: at least 8 KiB for each lane. BouncyCastle takes that much whatever the
                 // file says, up to 128 GiB.

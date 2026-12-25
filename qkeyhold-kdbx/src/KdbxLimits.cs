@@ -10,6 +10,9 @@ internal sealed record KdbxLimits
     /// <summary>The bytes of all fields of the header.</summary>
     internal int HeaderBytes { get; init; } = 16 << 20;
 
+    /// <summary>The fields of the header.</summary>
+    internal int HeaderFields { get; init; } = 1024;
+
     /// <summary>The items of a dictionary in the header.</summary>
     internal int DictionaryItems { get; init; } = 4096;
 
@@ -24,6 +27,12 @@ internal sealed record KdbxLimits
     /// </summary>
     internal int StepBytes { get; init; } = 4 << 20;
 
+    /// <summary>
+    /// The memory of the open database as <see cref="Memory.ModelSize"/> counts it: values, texts,
+    /// objects and what the program does not know.
+    /// </summary>
+    internal long RetainedBytes { get; init; } = 1280L << 20;
+
     /// <summary>One block. Clients write 1 MiB, and the format allows 2 GiB.</summary>
     internal int BlockBytes { get; init; } = 256 << 20;
 
@@ -31,27 +40,41 @@ internal sealed record KdbxLimits
     internal int Depth { get; init; } = 256;
 
     /// <summary>The elements of the document.</summary>
-    internal int Elements { get; init; } = 10_000_000;
+    internal int Elements { get; init; } = 32_000_000;
 
     /// <summary>Entries with their history, attachments, groups and unknown elements, each on its own.</summary>
-    internal int Objects { get; init; } = 500_000;
+    internal int Objects { get; init; } = 1_000_000;
 }
 
 /// <summary>Counts what one file has used of <see cref="KdbxLimits"/>.</summary>
 /// <param name="limits">The limits.</param>
-/// <param name="cancel">Asked with each step.</param>
+/// <param name="cancel">Asked with each step and each read of the file.</param>
 internal sealed class Budget(KdbxLimits limits, CancellationToken cancel)
 {
     private long _bytes = limits.ExpandedBytes;
+    private long _retained = limits.RetainedBytes;
     private int _elements = limits.Elements;
 
     /// <summary>What is left of a step, or null before the document.</summary>
     private int? _step;
 
+    /// <summary>The most bytes of a text that becomes a string.</summary>
+    internal int TextBytes => limits.StepBytes;
+
+    /// <summary>Ends the work when it was canceled.</summary>
+    internal void CheckCancel() => cancel.ThrowIfCancellationRequested();
+
+    /// <summary>Counts memory the open database will hold, before it is taken.</summary>
+    internal void Retain(long bytes)
+    {
+        _retained -= bytes;
+        Check(_retained >= 0);
+    }
+
     /// <summary>Counts expanded bytes.</summary>
     internal void SpendBytes(int count)
     {
-        cancel.ThrowIfCancellationRequested();
+        CheckCancel();
         _bytes -= count;
         _step -= count;
         Check(_bytes >= 0 && (_step ?? 0) >= 0);
@@ -67,7 +90,7 @@ internal sealed class Budget(KdbxLimits limits, CancellationToken cancel)
     /// <param name="depth">Its nesting, 0 for the root.</param>
     internal void SpendElement(int depth)
     {
-        cancel.ThrowIfCancellationRequested();
+        CheckCancel();
         StartStep();
         _elements--;
         Check(_elements >= 0 && depth < limits.Depth);

@@ -16,7 +16,7 @@ internal sealed record InnerHeader(
     InnerCipherKind Kind,
     StreamCipher Cipher,
     Dictionary<int, SecretValue> Attachments,
-    List<UnknownField> Unknown
+    List<UnknownInnerField> Unknown
 );
 
 /// <summary>Reads the decrypted fields that stand before the document in KDBX 4.</summary>
@@ -32,19 +32,21 @@ internal static class InnerHeaderReader
 
     /// <summary>Reads the fields.</summary>
     /// <param name="content">The decrypted and expanded content.</param>
-    /// <param name="pool">Keeps the attachments.</param>
-    /// <param name="budget">Bounds their number.</param>
+    /// <param name="pool">Keeps the attachments and the unknown fields.</param>
+    /// <param name="budget">Bounds their number and memory.</param>
     /// <param name="findings">Learns of unknown fields and flags.</param>
+    /// <param name="cancel">Ends the reading.</param>
     internal static InnerHeader Read(
         Stream content,
         SecretPool pool,
         Budget budget,
-        Findings findings
+        Findings findings,
+        CancellationToken cancel
     )
     {
-        var source = new ByteReader(content);
+        var source = new ByteReader(content, cancel);
         var attachments = new Dictionary<int, SecretValue>();
-        var unknown = new List<UnknownField>();
+        var unknown = new List<UnknownInnerField>();
         InnerCipherKind? kind = null;
         using var key = new SecretBuffer();
         using var value = new SecretBuffer();
@@ -67,6 +69,7 @@ internal static class InnerHeaderReader
             switch (id)
             {
                 case End:
+                    Demand(size == 0);
                     break;
                 case Cipher:
                     Demand(kind is null && size == sizeof(int));
@@ -82,6 +85,7 @@ internal static class InnerHeaderReader
                     {
                         findings.Add(ReadOnlyReason.UnknownInnerHeaderItem);
                     }
+                    budget.Retain(ModelSize.AttachmentPlace);
                     attachments.Add(
                         attachments.Count,
                         pool.Take(value, (flags & ProtectedFlag) != 0)
@@ -90,7 +94,8 @@ internal static class InnerHeaderReader
                     break;
                 default:
                     findings.Add(ReadOnlyReason.UnknownInnerHeaderItem);
-                    unknown.Add(new UnknownField(id, value.Span.ToArray()));
+                    budget.Retain(ModelSize.UnknownPart);
+                    unknown.Add(new UnknownInnerField(id, pool.Take(value, false)));
                     budget.CheckObjects(unknown.Count);
                     break;
             }

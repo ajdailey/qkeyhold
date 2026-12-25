@@ -260,14 +260,14 @@ internal sealed class EntryReader(XmlCursor cursor)
                     break;
                 case "Value" when attachment.Reference is null && attachment.Content is null:
                     attachment.Reference = cursor.NumberAttribute("Ref");
-                    var content = cursor.ReadAttachment();
+                    var content = cursor.ReadAttachment("Ref");
                     if (attachment.Reference is null)
                     {
                         attachment.Content = content;
                         break;
                     }
                     _references.Add(attachment);
-                    if (content.Length > 0)
+                    if (content.Length > 0 || content.IsProtected)
                     {
                         cursor.Note(ReadOnlyReason.UnknownContent);
                     }

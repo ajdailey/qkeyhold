@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using QKeyhold.Core.Databases;
+using QKeyhold.Kdbx.Memory;
 using QKeyhold.Kdbx.Model;
 
 namespace QKeyhold.Kdbx.Xml;
@@ -52,7 +53,7 @@ internal sealed class DocumentReader(
     private KdbxMeta ReadMeta()
     {
         var meta = new KdbxMeta();
-        var isHashChecked = headerHash is null;
+        var hasHash = false;
         var hasAttachments = headerHash is null;
         var children = cursor.Enter(meta);
         while (children.Next())
@@ -62,9 +63,9 @@ internal sealed class DocumentReader(
                 case "Generator" when meta.Generator is null:
                     meta.Generator = cursor.ReadString();
                     break;
-                case "HeaderHash" when !isHashChecked:
-                    CheckHeader(cursor.ReadString());
-                    isHashChecked = true;
+                case "HeaderHash" when !hasHash:
+                    CheckHeader(cursor.ReadForm());
+                    hasHash = true;
                     break;
                 case "Binaries" when !hasAttachments:
                     ReadAttachments(meta);
@@ -84,9 +85,10 @@ internal sealed class DocumentReader(
                     break;
             }
         }
-        if (!isHashChecked)
+        if (headerHash is not null && !hasHash)
         {
-            cursor.Note(ReadOnlyReason.HeaderNotVerified);
+            // Without it a changed key of the protected values would show wrong ones.
+            throw new KdbxException(DatabaseError.InvalidContent);
         }
         return meta;
     }
@@ -167,8 +169,16 @@ internal sealed class DocumentReader(
         }
     }
 
+    /// <summary>
+    /// Checks the hash of KDBX 3.1. That of KDBX 4 is not compared: the HMAC has proven the header,
+    /// and a refusal would only lock the user out.
+    /// </summary>
     private void CheckHeader(string text)
     {
+        if (headerHash is null)
+        {
+            return;
+        }
         Span<byte> expected = stackalloc byte[SHA256.HashSizeInBytes + 1];
         if (
             !Convert.TryFromBase64String(text, expected, out var count)
@@ -191,7 +201,8 @@ internal sealed class DocumentReader(
                 && !attachments.ContainsKey(id)
             )
             {
-                attachments.Add(id, cursor.ReadAttachment());
+                cursor.Retain(ModelSize.AttachmentPlace);
+                attachments.Add(id, cursor.ReadAttachment("ID"));
                 cursor.CheckObjects(attachments.Count);
             }
             else

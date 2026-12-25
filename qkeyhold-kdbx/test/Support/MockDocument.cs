@@ -7,11 +7,14 @@ namespace QKeyhold.Kdbx.Tests.Support;
 internal static class MockDocument
 {
     /// <summary>Opens a file that must open.</summary>
-    internal static KdbxDatabase Open(MockFile file)
+    internal static KdbxDatabase Open(MockFile file) => Open(file.Build());
+
+    /// <summary>Opens a file that must open.</summary>
+    internal static KdbxDatabase Open(byte[] file)
     {
         using var credentials = Fixture.Credentials(Fixture.Password);
         return Assert.IsType<KdbxDatabase>(
-            Assert.IsType<OpenResult.Opened>(Fixture.Open(file.Build(), credentials)).Database
+            Assert.IsType<OpenResult.Opened>(Fixture.Open(file, credentials)).Database
         );
     }
 

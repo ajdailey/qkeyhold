@@ -48,7 +48,7 @@ internal static class MockContent
         Assert.Equal((false, true), (meta.MemoryProtection!.Title, meta.MemoryProtection.Password));
         var icon = Assert.Single(meta.CustomIcons!.Items);
         Assert.Equal(_icon, icon.Id);
-        Assert.Equal((byte[])[0x89, (byte)'P', (byte)'N', (byte)'G'], icon.Data!.Span[..4]);
+        Assert.Equal((byte[])[0x89, (byte)'P', (byte)'N', (byte)'G'], icon.Data!.Bytes()[..4]);
         Assert.Equal(is41 ? "Mock icon" : null, icon.Name);
         Assert.Equal(is41 ? _day : null, icon.LastModificationTime);
         if (is41)
@@ -166,7 +166,7 @@ internal static class MockContent
         Assert.Same(attachments["a.txt"], attachments["same.txt"]);
         Assert.Equal(
             Enumerable.Range(0, 3000).Select(i => (byte)((i * 7) + (i / 256))),
-            attachments["hidden.bin"].Span.ToArray()
+            attachments["hidden.bin"].Bytes()
         );
     }
 

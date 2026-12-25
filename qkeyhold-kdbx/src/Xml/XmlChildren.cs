@@ -27,7 +27,7 @@ internal sealed class XmlChildren(XmlCursor cursor, KdbxNode node, int depth)
         where T : struct
     {
         var name = Name;
-        var text = cursor.ReadString();
+        var text = cursor.ReadForm();
         var value = parse(text);
         if (value is null)
         {

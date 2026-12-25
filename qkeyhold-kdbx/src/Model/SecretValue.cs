@@ -6,9 +6,14 @@ using QKeyhold.Kdbx.Memory;
 
 namespace QKeyhold.Kdbx.Model;
 
+/// <summary>Uses the bytes of a <see cref="SecretValue"/>.</summary>
+/// <typeparam name="T">What it makes of them.</typeparam>
+/// <param name="bytes">The bytes, valid until the function returns.</param>
+public delegate T SecretRead<out T>(ReadOnlySpan<byte> bytes);
+
 /// <summary>
-/// The value of a field or an attachment, valid until the database is disposed. The bytes are those
-/// of the file: a text is UTF-8 with every character it had, invisible ones included.
+/// The value of a field or an attachment, valid until the database is disposed. A text is UTF-8 with
+/// every character the document has, invisible ones included. Any thread may read it.
 /// </summary>
 public sealed class SecretValue
 {
@@ -28,27 +33,36 @@ public sealed class SecretValue
     /// <summary>The number of bytes.</summary>
     public int Length => _bytes.Length;
 
-    /// <summary>The bytes; the caller copies them into cleared memory only.</summary>
+    /// <summary>
+    /// Gives the bytes to a function, which copies them into cleared memory only. The database can be
+    /// disposed meanwhile: the function still sees the whole value, and the clearing follows it. It may
+    /// read other values, which fails after a dispose, and may dispose the database itself.
+    /// </summary>
+    /// <param name="read">The function.</param>
+    /// <returns>The result of the function.</returns>
+    /// <exception cref="ObjectDisposedException">The database was disposed before the call.</exception>
+    public T Read<T>(SecretRead<T> read) => _pool.Read(_bytes, read);
+
+    /// <summary>Copies the bytes; the caller disposes the copy.</summary>
     /// <exception cref="ObjectDisposedException">The database was disposed.</exception>
-    public ReadOnlySpan<byte> Span
-    {
-        get
-        {
-            ObjectDisposedException.ThrowIf(_pool.IsDisposed, this);
-            return _bytes.Span;
-        }
-    }
+    public SecretBytes ToBytes() => Read(static bytes => new SecretBytes(bytes));
 
     /// <summary>Decodes a text for one action; the caller disposes it.</summary>
-    public SecretText ToText()
+    /// <exception cref="ObjectDisposedException">The database was disposed.</exception>
+    public SecretText ToText() => Read(Decode);
+
+    /// <summary>Never the value.</summary>
+    public override string ToString() => "(secret)";
+
+    private static SecretText Decode(ReadOnlySpan<byte> bytes)
     {
         var characters = GC.AllocateUninitializedArray<char>(
-            Encoding.UTF8.GetCharCount(Span),
+            Encoding.UTF8.GetCharCount(bytes),
             pinned: true
         );
         try
         {
-            Encoding.UTF8.GetChars(Span, characters);
+            Encoding.UTF8.GetChars(bytes, characters);
             return new SecretText(characters);
         }
         finally
@@ -56,7 +70,4 @@ public sealed class SecretValue
             CryptographicOperations.ZeroMemory(MemoryMarshal.AsBytes(characters.AsSpan()));
         }
     }
-
-    /// <summary>Never the value.</summary>
-    public override string ToString() => "(secret)";
 }

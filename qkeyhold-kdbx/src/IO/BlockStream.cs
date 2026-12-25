@@ -7,7 +7,7 @@ namespace QKeyhold.Kdbx.IO;
 /// the block. A block of no bytes is the last.
 /// </summary>
 /// <param name="source">The blocks.</param>
-/// <param name="budget">Bounds the size of one.</param>
+/// <param name="budget">Bounds the size of one and ends the reading on a cancel.</param>
 internal abstract class BlockStream(ByteReader source, Budget budget) : ReadOnlyStream
 {
     private readonly SecretBuffer _block = new();
@@ -19,6 +19,7 @@ internal abstract class BlockStream(ByteReader source, Budget budget) : ReadOnly
 
     public override int Read(Span<byte> buffer)
     {
+        budget.CheckCancel();
         if (_position == _block.Length && !_ended)
         {
             Next();

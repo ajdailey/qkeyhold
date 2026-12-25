@@ -7,6 +7,11 @@ namespace QKeyhold.Core.Security;
 /// A password or another secret the user typed. Whoever receives it disposes it, which clears it.
 /// The array is pinned, so the garbage collector leaves no copy behind when it moves objects.
 /// </summary>
+/// <remarks>
+/// One owner: a single thread reads and disposes it. A dispose during a read on another thread gives
+/// zeros without an error. The owner holds it in a <c>using</c> while it uses <see cref="Span"/>, or
+/// the garbage collector can clear the text in the middle.
+/// </remarks>
 public sealed class SecretText : IDisposable
 {
     private readonly char[] _text;
