@@ -1,0 +1,27 @@
+rules:
+  - id: unsafe-parse
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      This reader follows a document type definition, fetches what the data names or creates a
+      type the data names. Read XML with `XmlReader` and `DtdProcessing.Prohibit`, and JSON with
+      a generated serializer without polymorphism.
+    pattern-either:
+      - pattern: DtdProcessing.Parse
+      - pattern: XDocument.$READ(...)
+      - pattern: XElement.$READ(...)
+      - pattern: new XmlDocument(...)
+      - pattern: new XmlTextReader(...)
+      - pattern: new XPathDocument(...)
+      - pattern: new XmlUrlResolver(...)
+      - pattern: new XslCompiledTransform(...)
+      - pattern: new BinaryFormatter(...)
+      - pattern: new NetDataContractSerializer(...)
+      - pattern: new XmlSerializer(...)
+      - pattern: $X.TypeNameHandling = $Y
+      - pattern: new DefaultJsonTypeInfoResolver(...)
+      - pattern: Type.GetType(...)
+      - pattern: Assembly.Load(...)
+      - pattern: Assembly.LoadFrom(...)
+      - pattern: Assembly.LoadFile(...)
+      - pattern: Assembly.UnsafeLoadFrom(...)

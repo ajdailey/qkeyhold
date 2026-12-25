@@ -1,0 +1,31 @@
+# Containerized build: mounts, caches and environment. scripts/container.sh
+# and scripts/container.bat wrap it.
+
+name: qkeyhold
+
+services:
+  build:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    image: qkeyhold-build:local
+    working_dir: /work
+    # An init process as PID 1: xvfb-run as PID 1 never sees Xvfb's ready
+    # signal and hangs.
+    init: true
+    # Set by scripts/container.sh so files on a Linux bind mount belong to the
+    # caller. Unset on Windows, where the engine maps ownership.
+    user: "${QKEYHOLD_UID:-0}:${QKEYHOLD_GID:-0}"
+    volumes:
+      - .:/work
+      - nuget:/opt/qkeyhold/.nuget/packages
+    environment:
+      # The bind-mounted tree belongs to a uid git does not recognize.
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: safe.directory
+      GIT_CONFIG_VALUE_0: /work
+    command: ./scripts/build-in-container.sh
+
+volumes:
+  nuget:
+    name: qkeyhold-nuget-packages

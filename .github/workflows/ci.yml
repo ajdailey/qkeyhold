@@ -1,0 +1,106 @@
+name: CI
+
+# The gate and a bundle check on all six targets.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  AVALONIA_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
+jobs:
+  # The gate on each target's native runner, then the target's bundle, started
+  # on that runner.
+  test:
+    name: test ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: linux-x86_64, runner: ubuntu-24.04 }
+          - { target: linux-aarch64, runner: ubuntu-24.04-arm }
+          - { target: windows-x86_64, runner: windows-2025 }
+          - { target: windows-aarch64, runner: windows-11-arm }
+          - { target: macos-x86_64, runner: macos-15-intel }
+          - { target: macos-aarch64, runner: macos-15 }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: "**/packages.lock.json"
+      - name: Xvfb and X11 libraries
+        if: runner.os == 'Linux'
+        run: .github/scripts/linux-display-deps.sh
+      - name: Semgrep
+        if: runner.os == 'Linux'
+        run: |
+          scripts/install-tools.sh "$RUNNER_TEMP/tools/bin"
+          echo "$RUNNER_TEMP/tools/bin" >>"$GITHUB_PATH"
+      - name: Check
+        env:
+          COVERAGE: ${{ matrix.target == 'linux-x86_64' && '1' || '0' }}
+        run: scripts/check.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: matrix.target == 'linux-x86_64'
+        with:
+          name: coverage-report
+          path: dist/coverage/Cobertura.xml
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish the bundle
+        run: scripts/publish.sh "${{ matrix.target }}"
+      - name: Run the bundle (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" .github/scripts/check-bundle.sh "${{ matrix.target }}"
+      - name: Run the bundle (macOS)
+        if: runner.os == 'macOS'
+        run: .github/scripts/check-bundle.sh "${{ matrix.target }}"
+      - name: Run the bundle (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: .github/scripts/check-bundle.ps1 "${{ matrix.target }}"
+
+  # A push to main: write coverage.svg from the linux-x86_64 report and commit
+  # it to the badges branch, which the README badge reads.
+  coverage-badge:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: coverage-badge
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage-report
+          path: coverage
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/publish-badge.sh coverage/Cobertura.xml

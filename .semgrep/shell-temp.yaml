@@ -1,0 +1,9 @@
+rules:
+  - id: shell-temp
+    languages: [bash]
+    severity: ERROR
+    message: >-
+      The script leaves what `mktemp` makes. Remove it on every path with
+      `trap 'rm -rf "$folder"' EXIT`.
+    # The first mktemp of a file that has no such trap.
+    pattern-regex: (?s)\A(?!.*\btrap\b[^\n]*\brm\b[^\n]*\bEXIT\b)(?:(?!\bmktemp\b).)*\K\bmktemp\b

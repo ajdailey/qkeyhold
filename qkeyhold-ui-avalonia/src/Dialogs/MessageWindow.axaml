@@ -1,0 +1,21 @@
+<Window
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  x:Class="QKeyhold.Ui.Dialogs.MessageWindow"
+  Icon="avares://QKeyhold.Ui.Avalonia/icons/qkeyhold-256.png"
+  Width="480"
+  SizeToContent="Height"
+  CanResize="False"
+  WindowStartupLocation="CenterScreen"
+>
+  <StackPanel Margin="20" Spacing="16">
+    <SelectableTextBlock x:Name="Body" TextWrapping="Wrap" />
+    <Button
+      x:Name="CloseButton"
+      HorizontalAlignment="Right"
+      IsDefault="True"
+      IsCancel="True"
+      Classes="accent"
+    />
+  </StackPanel>
+</Window>

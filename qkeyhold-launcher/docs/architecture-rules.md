@@ -1,0 +1,53 @@
+# Architecture rules
+
+`ArchitectureTests` and `CallRules` check the shipped assemblies. Do not delete or
+loosen a rule to pass a build.
+
+| Rule | Why |
+|---|---|
+| `qkeyhold-core` and `qkeyhold-app` reference no Avalonia assembly | Models and controllers are tested without a toolkit, and the view stays replaceable |
+| `qkeyhold-core` depends on no other module | Layering |
+| `qkeyhold-app` does not depend on the view or the launcher | Layering |
+| The view does not depend on `QKeyhold.App.Controller` | A view raises events; the launcher connects the controller |
+| `OperatingSystem` and `RuntimeInformation` only in `QKeyhold.Core.Util.Os` | Platform differences go through a class chosen once |
+| Native calls (P/Invoke) only in `QKeyhold.Core.Util.Os` and namespaces ending in `.Platform` | A native call sits behind an interface with one class per platform, chosen once |
+| `Task.Run`, `StartNew`, threads, the thread pool and timers, `PeriodicTimer` included, only in `Workers` | A task outside `Workers` is not canceled at exit and its failure is lost |
+| No `Wait`, `Result` or `GetResult` on a task or value task, `Process.WaitForExit`, `Thread.Sleep` or `Join`, and no blocking wait for a semaphore, wait handle, event, countdown, barrier or monitor, except in `Gui` after the UI loop has ended and in the held-file retry of `WindowsTraits` | A blocked UI thread freezes every window |
+| `async void` only in event handlers | Its failure reaches no caller |
+| Files are moved, replaced and deleted only through `OsTraits.MoveFile` and `DeleteFile` | On Windows a file another program holds open fails all three, so the seam tries again |
+| Avalonia's `Dispatcher` only in `AvaloniaUiDispatcher` | One route onto the UI thread |
+
+`SecurityRules` checks what shipped code may call. Samples that break each rule
+prove that it finds them.
+
+| Rule | Why |
+|---|---|
+| Files are opened only by the types the rule lists; a new one is added after a review | Every place that takes a path is known |
+| Nothing is created with default permissions: no `File.WriteAllText`, `File.Create`, `File.Copy` or the like. Files come from `OsTraits.OpenOwnerOnly` and folders from `OsTraits`; only those classes pass `FileStreamOptions` to a `FileStream` or `StreamWriter` | Settings and logs belong to one account from the start |
+| Processes start only in namespaces ending in `.Platform`, never with a command string or `UseShellExecute` | A shell would run text as a command |
+| No own check of a TLS certificate | The system's check stays in force |
+| `Marshal`, `NativeLibrary` and other native memory only in `QKeyhold.Core.Util.Os` and namespaces ending in `.Platform` | Lengths are checked in one place |
+| No code loaded, created or called by name | A name from data could choose it, and a native build cannot run it |
+
+`NetworkRules` reads the types each compiled module names. Its samples name one in a
+property, a parameter, a call, an `async` body and an `async` lambda.
+
+| Rule | Why |
+|---|---|
+| No shipped module uses a type of `System.Net` | The program makes no network connection. A type without a connection, such as `WebUtility`, is refused too |
+
+## Rules on calls
+
+`CallRules` reads the calls in the compiled code, `async` bodies, iterators and
+lambdas included. In an `async` body it skips the one `GetResult` that belongs to
+each `await`.
+
+`CallRuleSamples` breaks each rule on purpose. A test fails when a rule misses one
+of them, so add a sample with each new forbidden call.
+
+## Busy cursor
+
+`BusyCoverageTests` lists every place that starts a background task and what the
+user sees meanwhile: the busy cursor, or nothing for upkeep.
+A place that is not listed, and one that does not make the call that shows its
+activity, fail the test.

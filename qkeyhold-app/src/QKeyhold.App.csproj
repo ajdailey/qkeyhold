@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>QKeyhold.App</RootNamespace>
+    <NeutralLanguage>en</NeutralLanguage>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="QKeyhold.App.Tests" />
+    <EmbeddedResource Include="../../LICENSE" LogicalName="LICENSE" />
+    <EmbeddedResource Include="../../NOTICE" LogicalName="NOTICE" />
+    <ProjectReference Include="../../qkeyhold-core/src/QKeyhold.Core.csproj" />
+  </ItemGroup>
+</Project>

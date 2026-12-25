@@ -1,0 +1,10 @@
+name: QKeyhold CodeQL
+
+queries:
+  - uses: security-extended
+
+# Test code is not shipped, and the test cases of the Semgrep rules are planted
+# defects.
+paths-ignore:
+  - ".semgrep/**"
+  - "qkeyhold-*/test/**"

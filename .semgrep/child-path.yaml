@@ -1,0 +1,30 @@
+rules:
+  - id: child-path
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      A path is put together from a name that is not a constant. Use `SafePath.Child`, which
+      refuses a separator, `..`, a drive, a device and a link out of the folder.
+    paths:
+      include: ["qkeyhold-*/src/**"]
+      # The helper itself.
+      exclude: ["qkeyhold-core/src/IO/SafePath.cs"]
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: Path.Combine($FOLDER, ..., $NAME, ...)
+              - pattern: Path.Join($FOLDER, ..., $NAME, ...)
+          - metavariable-regex:
+              metavariable: $NAME
+              # Neither a literal nor a constant such as `FileName` or `Settings.FileName`.
+              regex: ^(?!@?"[^"]*"$)(?!([A-Z]\w*\.)*[A-Z]\w*$)
+      - patterns:
+          - pattern-either:
+              - pattern: File.$CALL($TEXT, ...)
+              - pattern: Directory.$CALL($TEXT, ...)
+              - pattern: new FileStream($TEXT, ...)
+              - pattern: new FileInfo($TEXT)
+              - pattern: new DirectoryInfo($TEXT)
+          - metavariable-regex:
+              metavariable: $TEXT
+              regex: ^\$@?"|.*\+.*[/\\]

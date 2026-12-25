@@ -1,0 +1,131 @@
+using System.Globalization;
+using System.Text;
+
+namespace QKeyhold.Core.Util;
+
+/// <summary>How <see cref="HostText.Clean"/> treats a text.</summary>
+/// <param name="Length">The most UTF-16 units to keep.</param>
+/// <param name="Lines">True to keep line ends; a Windows one becomes a plain one.</param>
+/// <param name="Replacement">
+/// Takes the place of each unsafe character, for a log or a console. Tabs stay together with
+/// line ends, and a cut leaves no mark. Null makes a text for a window: unsafe characters go, a tab
+/// becomes a blank, blanks at the ends and runs of blank lines go, and <c>...</c> follows a cut.
+/// </param>
+public readonly record struct HostTextOptions(
+    int Length,
+    bool Lines = false,
+    char? Replacement = null
+);
+
+/// <summary>
+/// Makes untrusted text safe to show and log. Unsafe are control and format characters, the ones
+/// that change text direction among them, line and paragraph separators, unpaired surrogates,
+/// U+FFFD, letters and marks that show nothing, and characters without a meaning in Unicode.
+/// </summary>
+public static class HostText
+{
+    /// <summary>Cleans a text.</summary>
+    /// <param name="text">The text.</param>
+    /// <param name="options">What stays.</param>
+    public static string Clean(string text, HostTextOptions options) =>
+        options.Replacement is { } replacement
+            ? Replace(text, options, replacement)
+            : Tidy(text, options);
+
+    private static string Replace(string text, HostTextOptions options, char replacement)
+    {
+        var clean = new StringBuilder(Math.Min(text.Length, options.Length));
+        var safe = options.Lines ? text.ReplaceLineEnds() : text;
+        foreach (var rune in safe.EnumerateRunes())
+        {
+            var stays = IsSafe(rune) || (options.Lines && rune.Value is '\n' or '\t');
+            if (clean.Length + (stays ? rune.Utf16SequenceLength : 1) > options.Length)
+            {
+                break;
+            }
+            if (stays)
+            {
+                clean.Append(rune.ToString());
+            }
+            else
+            {
+                clean.Append(replacement);
+            }
+        }
+        return clean.ToString();
+    }
+
+    private static string Tidy(string text, HostTextOptions options)
+    {
+        var clean = new StringBuilder();
+        foreach (var rune in text.EnumerateRunes())
+        {
+            if (rune.Value == '\n' && options.Lines)
+            {
+                TrimBlanks(clean);
+                if (clean.Length > 0 && !EndsWithBlankLine(clean))
+                {
+                    clean.Append('\n');
+                }
+            }
+            else if (rune.Value is '\n' or '\t')
+            {
+                clean.Append(' ');
+            }
+            else if (IsSafe(rune))
+            {
+                clean.Append(rune.ToString());
+            }
+            if (clean.Length > options.Length)
+            {
+                clean.Length = char.IsHighSurrogate(clean[options.Length - 1])
+                    ? options.Length - 1
+                    : options.Length;
+                return clean.ToString().Trim() + "...";
+            }
+        }
+        return clean.ToString().Trim();
+    }
+
+    private static string ReplaceLineEnds(this string text) =>
+        text.Replace("\r\n", "\n", StringComparison.Ordinal);
+
+    private static bool IsSafe(Rune rune) =>
+        rune != Rune.ReplacementChar
+        && !ShowsNothing(rune.Value)
+        && Rune.GetUnicodeCategory(rune)
+            is not (
+                UnicodeCategory.Control
+                or UnicodeCategory.Format
+                or UnicodeCategory.LineSeparator
+                or UnicodeCategory.ParagraphSeparator
+                or UnicodeCategory.PrivateUse
+                or UnicodeCategory.OtherNotAssigned
+            );
+
+    /// <summary>
+    /// Finds what looks like a blank or like nothing, though Unicode counts it as a letter, a mark
+    /// or a symbol. It could push the rest of a text out of sight.
+    /// </summary>
+    private static bool ShowsNothing(int character) =>
+        character
+            is 0x034F // Combining grapheme joiner.
+                or 0x115F
+                or 0x1160
+                or 0x3164
+                or 0xFFA0 // Hangul fillers.
+                or 0x17B4
+                or 0x17B5 // Khmer inherent vowels.
+                or 0x2800; // Braille pattern without dots.
+
+    private static void TrimBlanks(StringBuilder text)
+    {
+        while (text.Length > 0 && text[^1] == ' ')
+        {
+            text.Length--;
+        }
+    }
+
+    private static bool EndsWithBlankLine(StringBuilder text) =>
+        text.Length > 1 && text[^1] == '\n' && text[^2] == '\n';
+}

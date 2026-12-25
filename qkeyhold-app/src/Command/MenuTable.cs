@@ -1,0 +1,75 @@
+using QKeyhold.App.I18n;
+
+namespace QKeyhold.App.Command;
+
+/// <summary>The main window's menus, in one place for every platform.</summary>
+public static class MenuTable
+{
+    private static readonly IReadOnlyList<MenuGroup> _menus =
+    [
+        new(UiText.MenuFile, [new MenuCommand(CommandId.Exit, UiText.CommandExit)]),
+        new(
+            UiText.MenuView,
+            [
+                new MenuGroup(
+                    UiText.MenuTheme,
+                    [
+                        new MenuCommand(
+                            CommandId.ThemeSystem,
+                            UiText.CommandThemeSystem,
+                            MenuMark.Radio
+                        ),
+                        new MenuCommand(
+                            CommandId.ThemeLight,
+                            UiText.CommandThemeLight,
+                            MenuMark.Radio
+                        ),
+                        new MenuCommand(
+                            CommandId.ThemeDark,
+                            UiText.CommandThemeDark,
+                            MenuMark.Radio
+                        ),
+                    ]
+                ),
+            ]
+        ),
+        new(
+            UiText.MenuHelp,
+            [
+                new MenuCommand(CommandId.CommandLineOptions, UiText.CommandCommandLineOptions),
+                new MenuSeparator(),
+                new MenuCommand(CommandId.ShowLog, UiText.CommandShowLog),
+                new MenuCommand(CommandId.DebugLogFile, UiText.CommandDebugLogFile, MenuMark.Check),
+                new MenuCommand(CommandId.OpenLogFolder, UiText.CommandOpenLogFolder),
+                new MenuCommand(CommandId.OpenSettingsFolder, UiText.CommandOpenSettingsFolder),
+                new MenuSeparator(),
+                new MenuCommand(CommandId.ReportIssue, UiText.CommandReportIssue),
+                new MenuCommand(CommandId.CheckForUpdates, UiText.CommandCheckForUpdates),
+                new MenuSeparator(),
+                new MenuCommand(CommandId.About, UiText.CommandAbout),
+            ]
+        ),
+    ];
+
+    /// <summary>Returns the menus of the menu bar.</summary>
+    /// <param name="applicationMenu">
+    /// True where the system has an application menu, which then holds About and Exit; the menu bar
+    /// leaves them out, and a menu left empty with them.
+    /// </param>
+    public static IReadOnlyList<MenuGroup> Menus(bool applicationMenu) =>
+        applicationMenu ? [.. _menus.Select(Trim).Where(menu => menu.Entries.Count > 0)] : _menus;
+
+    private static MenuGroup Trim(MenuGroup menu)
+    {
+        var entries = menu
+            .Entries.Where(entry =>
+                entry is not MenuCommand { Command: CommandId.About or CommandId.Exit }
+            )
+            .ToList();
+        while (entries.Count > 0 && entries[^1] is MenuSeparator)
+        {
+            entries.RemoveAt(entries.Count - 1);
+        }
+        return menu with { Entries = entries };
+    }
+}

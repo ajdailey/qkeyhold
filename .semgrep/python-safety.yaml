@@ -1,0 +1,18 @@
+rules:
+  - id: python-safety
+    languages: [python]
+    severity: ERROR
+    message: >-
+      A script runs text through a shell, skips a certificate check, unpacks objects from data or
+      uses a guessable temporary name.
+    pattern-either:
+      - pattern: subprocess.$CALL(..., shell=True, ...)
+      - pattern: os.system(...)
+      - pattern: os.popen(...)
+      - pattern: eval(...)
+      - pattern: exec(...)
+      - pattern: ssl._create_unverified_context(...)
+      - pattern: ssl.CERT_NONE
+      - pattern: tempfile.mktemp(...)
+      - pattern: pickle.$LOAD(...)
+      - pattern: yaml.load(...)

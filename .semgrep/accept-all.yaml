@@ -1,0 +1,23 @@
+rules:
+  - id: accept-all
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      A check of a certificate, a file or a signature accepts everything. Ask the user or check
+      it.
+    paths:
+      include: ["qkeyhold-*/src/**"]
+    patterns:
+      - pattern-either:
+          - pattern: $NAME = (...) => $YES
+          - pattern: $NAME += (...) => $YES
+          - pattern: "$NAME = (...) => { return $YES; }"
+          - pattern: "$NAME = delegate { return $YES; }"
+          - pattern: "$T $NAME(...) { return $YES; }"
+          - pattern: "$T $NAME(...) => $YES;"
+      - metavariable-regex:
+          metavariable: $NAME
+          regex: (?i).*(trust|certificate|validat|verif)
+      - metavariable-regex:
+          metavariable: $YES
+          regex: ^(true|new\(true\)|(Task|ValueTask)\.FromResult\(true\)|new ValueTask<bool>\(true\)|SslPolicyErrors\.None)$

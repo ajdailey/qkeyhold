@@ -1,0 +1,5 @@
+<Project>
+  <!-- Replaces the target of the same name in Avalonia.BuildServices, which reports each build to
+       Avalonia's servers. This file is read after the packages' targets, so this one counts. -->
+  <Target Name="AvaloniaStats" />
+</Project>

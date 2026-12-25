@@ -1,0 +1,5 @@
+# The build context is the repository root; the image needs only these.
+*
+!scripts/install-tools.sh
+!scripts/semgrep-requirements.txt
+!scripts/tools.env

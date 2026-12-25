@@ -1,0 +1,24 @@
+rules:
+  - id: regex-limit
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      A regular expression can take exponential time. Use `RegexOptions.NonBacktracking` or a
+      time limit.
+    paths:
+      include: ["qkeyhold-*/src/**"]
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: new Regex(...)
+              - pattern: Regex.IsMatch(...)
+              - pattern: Regex.Match(...)
+              - pattern: Regex.Matches(...)
+              - pattern: Regex.EnumerateMatches(...)
+              - pattern: Regex.Count(...)
+              - pattern: Regex.Replace(...)
+              - pattern: Regex.Split(...)
+              - pattern: Regex.EnumerateSplits(...)
+          - pattern-not-regex: (?s)NonBacktracking|TimeSpan|(?i:limit|timeout)
+      - pattern-regex: (?s)\bRegex\s+\w+\s*=\s*new\((?:(?!NonBacktracking|TimeSpan|(?i:limit|timeout)|\)\s*;).)*\)\s*;
+      - pattern-regex: (?s)\[(?:\w+\.)*GeneratedRegex\((?:(?!\)\s*\]|NonBacktracking|matchTimeoutMilliseconds).)*\)\s*\]

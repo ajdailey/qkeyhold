@@ -1,0 +1,84 @@
+# Commands, Help and logs
+
+The menu commands, background work, settings file and logs in
+[qkeyhold-app](../README.md).
+
+## Commands and menus
+
+`MenuTable` lists every menu once. `IMainView.CommandChosen` reports a choice,
+and `MainController` runs it, passing the Help commands to `HelpController`.
+`MenuTable.Menus(applicationMenu: true)` leaves out About and Exit, which macOS
+has in its application menu, and with them the empty File menu.
+
+| Command | Behavior |
+|---|---|
+| Theme | Applies at once and saves `ui.theme` on a worker |
+| Exit | Closes the window with `IMainView.CloseNow`, as `ShutdownHook` does |
+| Show Log | Shows `RecentLog` and clears the warning marker |
+| Debug Log File | Opens or closes `LogFile` on a worker and saves `log.file`. The mark shows whether the file is open, so it stays clear after a failure |
+| Open Log Folder, Open Settings Folder | Creates the folder on a worker, then opens it |
+| Report an Issue | Copies `AboutInfo.Details` and opens the issue page |
+| Check for Updates | Opens the release page. QKeyhold makes no connection itself |
+| About | Reads `LICENSE` and `NOTICE` on a worker, then shows `AboutInfo` |
+
+A result that arrives after the window has closed is dropped.
+
+## Background work
+
+- `Workers` (`qkeyhold-core`) starts every background task, logs its failure and
+  cancels all of them at exit, waiting at most 5 s.
+- `BusyWork` is for work the user waits for. It raises the window's
+  `BusyCounter`, runs the work, handles the result on the UI thread and lowers the
+  counter, also when the work or the handler throws. The busy cursor shows while
+  the counter is above 0.
+- Upkeep the user does not wait for, such as saving the theme, uses
+  `Workers.TryStart` and shows no busy cursor.
+- `BusyCoverageTests` in the launcher's tests lists every place that starts a task
+  and what the user sees meanwhile.
+- `UiTasks` (`qkeyhold-ui-avalonia`) starts the toolkit's tasks that belong to the UI
+  thread, such as the clipboard's. It logs a failure and calls back; a notice tells the
+  user when Copy fails.
+
+## UI thread watchdog
+
+`EventLoopWatchdog` posts a probe to the UI thread every 250 ms. A probe that has
+not run after 100 ms logs a warning with the trail of UI operations, then the
+whole delay once it runs.
+
+- `UiActivity` keeps the trail: the operations in progress, outermost first, and
+  the last 8 names finished. An operation is a chosen command, a posted task or a call
+  of the clipboard. .NET cannot read another thread's stack, so the trail stands in.
+- `in the toolkit` means that no QKeyhold operation is in progress: the time goes
+  to layout, painting or the system. A computer under load reports such stalls too.
+- The launcher starts it once the first window has opened, when debug logging is
+  on at start (`-d debug`, `--log` or `log.file`). Help > Debug Log File does not start it later.
+
+## Settings file
+
+`SettingsStore` reads and writes `qkeyhold.conf`: `key=value` lines with
+`version=1`.
+
+| Key | Values | Default |
+|---|---|---|
+| `ui.theme` | `system`, `light`, `dark` | `system` |
+| `log.file` | `true`, `false` | `false` |
+
+`Load` and `Update` handle a bad file as follows:
+
+| Case | Result |
+|---|---|
+| Missing file | Defaults; the first change creates it |
+| Unknown value | That key's default, with a warning |
+| Unknown key | Kept at the next save |
+| Unreadable file, a line without `=`, another version, or over 1 MiB | Defaults, with a warning; the next save first renames it to `qkeyhold.conf.invalid` |
+| Failed save | A warning and a notice; the change applies until exit |
+
+`DriveCheck` asks once at the start whether the drive of the settings folder stores
+access rights. A Windows drive that does not gives one notice and one warning.
+
+`SettingsSaver` saves a change of the view on a worker, in order, and combines
+the changes that wait. An unexpected exception is logged and shown like a failed
+save, and later changes are still saved.
+
+`Update` applies changes one after another under a lock, so two concurrent
+changes keep both.

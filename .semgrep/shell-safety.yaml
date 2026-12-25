@@ -1,0 +1,13 @@
+rules:
+  - id: shell-safety
+    languages: [bash]
+    severity: ERROR
+    message: >-
+      A script runs text as a command, skips a certificate check, pipes a download into a shell
+      or writes under a fixed name in a shared folder. Use an array for a command and `mktemp`
+      for a file.
+    pattern-either:
+      - pattern-regex: (?m)^\s*(?!#)[^#\n]*\beval\s
+      - pattern-regex: (?m)^\s*(?!#)[^#\n]*\bcurl\b[^#\n]*\s(-k|--insecure)\b
+      - pattern-regex: (?m)^\s*(?!#)[^#\n]*\b(curl|wget)\b[^#\n]*\|\s*(sudo\s+)?(ba|z)?sh\b
+      - pattern-regex: (?m)^\s*(?!#)[^#\n]*[\s"'=>](/tmp|/var/tmp|/dev/shm)/[\w.$-]

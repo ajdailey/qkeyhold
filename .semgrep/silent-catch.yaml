@@ -1,0 +1,10 @@
+rules:
+  - id: silent-catch
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      A failure disappears here. Handle or log it, or say in a comment inside the block why
+      nobody needs to know.
+    # A body without a comment that is empty or only leaves with a fixed value. A comment is not
+    # part of the syntax tree, so the text is searched.
+    pattern-regex: (?s)\bcatch\b(?:\s*\((?:[^()]|\([^()]*\))*\))?(?:\s*when\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))?\s*\{\s*(?:(?:return\b\s*(?:null|true|false|default|""|\[\]|-?\d+|[A-Z][\w.]*)?|break|continue)\s*;\s*)?\}

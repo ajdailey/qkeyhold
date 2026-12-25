@@ -1,0 +1,12 @@
+rules:
+  - id: shared-temp
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      Another account can choose, guess or read this file. Create it beside its target
+      with `OsTraits.OpenOwnerOnly` and `FileMode.CreateNew`; a test uses `TemporaryFolder`.
+    pattern-either:
+      - pattern: Path.GetTempPath()
+      - pattern: Path.GetTempFileName()
+      - pattern: Path.GetTempPath2()
+      - pattern-regex: '"(/tmp|/var/tmp|/dev/shm)/[^"]*"'

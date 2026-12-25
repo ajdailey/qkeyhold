@@ -1,0 +1,53 @@
+<UserControl
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  x:Class="QKeyhold.Ui.Dialogs.QuestionPanel"
+  HorizontalAlignment="Center"
+  VerticalAlignment="Center"
+  KeyboardNavigation.TabNavigation="Cycle"
+>
+  <Border
+    MaxWidth="560"
+    Margin="16"
+    Padding="20"
+    CornerRadius="6"
+    BorderThickness="1"
+    BorderBrush="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+    Background="{DynamicResource SystemControlBackgroundAltHighBrush}"
+    BoxShadow="0 4 16 0 #60000000"
+  >
+    <ScrollViewer>
+      <StackPanel Spacing="10">
+        <TextBlock x:Name="TitleText" FontSize="16" FontWeight="Bold" TextWrapping="Wrap" />
+        <SelectableTextBlock x:Name="BodyText" TextWrapping="Wrap" />
+        <TextBlock x:Name="QuoteLabel" Opacity="0.8" />
+        <Border
+          x:Name="QuoteBox"
+          Padding="10,6"
+          BorderThickness="1"
+          BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+          Background="{DynamicResource SystemControlBackgroundBaseLowBrush}"
+        >
+          <ScrollViewer MaxHeight="160">
+            <SelectableTextBlock
+              x:Name="QuoteText"
+              TextWrapping="Wrap"
+              FontFamily="Consolas,Menlo,DejaVu Sans Mono,monospace"
+            />
+          </ScrollViewer>
+        </Border>
+        <SelectableTextBlock x:Name="HintText" TextWrapping="Wrap" />
+        <StackPanel x:Name="FieldList" Spacing="10" />
+        <StackPanel
+          Orientation="Horizontal"
+          HorizontalAlignment="Right"
+          Spacing="8"
+          Margin="0,8,0,0"
+        >
+          <Button x:Name="AcceptButton" />
+          <Button x:Name="DeclineButton" />
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </Border>
+</UserControl>

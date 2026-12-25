@@ -1,0 +1,10 @@
+<Solution>
+  <Project Path="qkeyhold-core/src/QKeyhold.Core.csproj" />
+  <Project Path="qkeyhold-core/test/QKeyhold.Core.Tests.csproj" />
+  <Project Path="qkeyhold-app/src/QKeyhold.App.csproj" />
+  <Project Path="qkeyhold-app/test/QKeyhold.App.Tests.csproj" />
+  <Project Path="qkeyhold-ui-avalonia/src/QKeyhold.Ui.Avalonia.csproj" />
+  <Project Path="qkeyhold-ui-avalonia/test/QKeyhold.Ui.Avalonia.Tests.csproj" />
+  <Project Path="qkeyhold-launcher/src/QKeyhold.Launcher.csproj" />
+  <Project Path="qkeyhold-launcher/test/QKeyhold.Launcher.Tests.csproj" />
+</Solution>

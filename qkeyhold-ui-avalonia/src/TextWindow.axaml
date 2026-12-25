@@ -1,0 +1,33 @@
+<Window
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  x:Class="QKeyhold.Ui.TextWindow"
+  Icon="avares://QKeyhold.Ui.Avalonia/icons/qkeyhold-256.png"
+  Width="800"
+  Height="480"
+  MinWidth="320"
+  MinHeight="200"
+  ShowInTaskbar="False"
+  WindowStartupLocation="CenterOwner"
+>
+  <DockPanel Margin="12">
+    <StackPanel
+      DockPanel.Dock="Bottom"
+      Orientation="Horizontal"
+      HorizontalAlignment="Right"
+      Spacing="8"
+      Margin="0,12,0,0"
+    >
+      <Button x:Name="CopyButton" />
+      <Button x:Name="CloseButton" IsDefault="True" IsCancel="True" />
+    </StackPanel>
+    <TextBox
+      x:Name="Body"
+      IsReadOnly="True"
+      AcceptsReturn="True"
+      FontFamily="Consolas,Menlo,DejaVu Sans Mono,monospace"
+      ScrollViewer.HorizontalScrollBarVisibility="Auto"
+      ScrollViewer.VerticalScrollBarVisibility="Auto"
+    />
+  </DockPanel>
+</Window>

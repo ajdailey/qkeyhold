@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>QKeyhold.Ui</RootNamespace>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="QKeyhold.Ui.Avalonia.Tests" />
+    <InternalsVisibleTo Include="QKeyhold.Launcher.Tests" />
+    <AvaloniaResource Include="icons/*.png" />
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <ProjectReference Include="../../qkeyhold-app/src/QKeyhold.App.csproj" />
+  </ItemGroup>
+</Project>

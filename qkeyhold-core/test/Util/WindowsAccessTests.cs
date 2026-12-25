@@ -1,0 +1,187 @@
+using System.Diagnostics.CodeAnalysis;
+using System.Security.AccessControl;
+using System.Security.Principal;
+using System.Text.RegularExpressions;
+using QKeyhold.Core.IO;
+using QKeyhold.Core.Logging;
+using QKeyhold.Core.Util.Os;
+
+namespace QKeyhold.Core.Tests.Util;
+
+[SuppressMessage(
+    "Interoperability",
+    "CA1416:Validate platform compatibility",
+    Justification = "Every test but the first is skipped elsewhere."
+)]
+public sealed class WindowsAccessTests : IDisposable
+{
+    private readonly TemporaryFolder _folder = new();
+
+    public void Dispose() => _folder.Dispose();
+
+    [Theory]
+    [InlineData(false, "D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;S-1-5-21-1-2-3-1001)")]
+    [InlineData(true, "D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;S-1-5-21-1-2-3-1001)")]
+    public void The_list_names_three_accounts_and_inherits_nothing(bool isFolder, string expected)
+    {
+        var list = WindowsAccess.OwnerOnly("S-1-5-21-1-2-3-1001", isFolder);
+
+        Assert.Equal(expected, list);
+        Assert.Equal(3, Regex.Count(list, @"\("));
+    }
+
+    [Fact]
+    public void On_Windows_a_new_folder_and_its_new_parents_are_the_accounts_own()
+    {
+        SkipElsewhere();
+
+        OsTraits.Current.CreateOwnerOnlyFolder(_folder.File("a", "b"));
+
+        CheckOwn(new DirectoryInfo(_folder.File("a")).GetAccessControl());
+        CheckOwn(new DirectoryInfo(_folder.File("a", "b")).GetAccessControl());
+    }
+
+    /// <summary>The user chose the folder, so only what is created in it is ours.</summary>
+    [Fact]
+    public void On_Windows_a_folder_that_exists_keeps_its_list()
+    {
+        SkipElsewhere();
+        var shared = Shared();
+        var before = Text(shared.GetAccessControl());
+
+        AtomicFile.Write(Path.Combine(shared.FullName, "a.conf"), "one", OsTraits.Current);
+
+        Assert.Equal(before, Text(shared.GetAccessControl()));
+        CheckOwn(File(shared, "a.conf"));
+    }
+
+    [Fact]
+    public void On_Windows_a_replaced_file_has_the_new_files_list()
+    {
+        SkipElsewhere();
+        var shared = Shared();
+        var path = Path.Combine(shared.FullName, "a.conf");
+        System.IO.File.WriteAllText(path, "old");
+        Assert.False(File(shared, "a.conf").AreAccessRulesProtected);
+
+        AtomicFile.Write(path, "one", OsTraits.Current);
+        AtomicFile.Write(path, "two", OsTraits.Current);
+
+        Assert.Equal("two", System.IO.File.ReadAllText(path));
+        CheckOwn(File(shared, "a.conf"));
+    }
+
+    [Fact]
+    public void On_Windows_logs_stay_the_accounts_own_when_they_roll()
+    {
+        SkipElsewhere();
+        var shared = Shared();
+        var log = new LogFile(shared.FullName, OsTraits.Current, maxBytes: 20);
+        log.Open();
+        try
+        {
+            log.Write("the first line");
+            log.Write("the second line");
+        }
+        finally
+        {
+            log.Close();
+        }
+
+        CheckOwn(File(shared, "qkeyhold.log"));
+        CheckOwn(File(shared, "qkeyhold.log.1"));
+    }
+
+    [Fact]
+    public void On_Windows_a_crash_file_is_the_accounts_own()
+    {
+        SkipElsewhere();
+        var shared = Shared();
+
+        var path = CrashLog.Write(shared.FullName, OsTraits.Current, "heading", "error");
+
+        CheckOwn(new FileInfo(path!).GetAccessControl());
+    }
+
+    /// <summary>A file the user or another program may have made.</summary>
+    [Fact]
+    public void On_Windows_an_existing_file_that_is_opened_keeps_its_list()
+    {
+        SkipElsewhere();
+        var shared = Shared();
+        var path = Path.Combine(shared.FullName, "existing.txt");
+        System.IO.File.WriteAllText(path, "old");
+        var before = Text(File(shared, "existing.txt"));
+
+        using (
+            var file = OsTraits.Current.OpenOwnerOnly(
+                path,
+                new FileStreamOptions
+                {
+                    Mode = FileMode.OpenOrCreate,
+                    Access = FileAccess.ReadWrite,
+                    Share = FileShare.ReadWrite,
+                }
+            )
+        )
+        {
+            Assert.Equal('o', file.ReadByte());
+        }
+
+        Assert.Equal(before, Text(File(shared, "existing.txt")));
+    }
+
+    [Fact]
+    public void On_Windows_the_drive_of_the_system_stores_access_lists()
+    {
+        SkipElsewhere();
+
+        Assert.True(OsTraits.Current.StoresAccess(_folder.File("missing", "folder")));
+    }
+
+    private static void SkipElsewhere() =>
+        Assert.SkipUnless(Path.DirectorySeparatorChar == '\\', "Only Windows has access lists");
+
+    /// <summary>A folder whose files every account can read, as outside the user's profile.</summary>
+    private DirectoryInfo Shared()
+    {
+        var folder = Directory.CreateDirectory(_folder.File("shared"));
+        var security = folder.GetAccessControl();
+        security.AddAccessRule(
+            new FileSystemAccessRule(
+                new SecurityIdentifier(WellKnownSidType.BuiltinUsersSid, null),
+                FileSystemRights.Read,
+                InheritanceFlags.ObjectInherit | InheritanceFlags.ContainerInherit,
+                PropagationFlags.None,
+                AccessControlType.Allow
+            )
+        );
+        folder.SetAccessControl(security);
+        return folder;
+    }
+
+    private static FileSecurity File(DirectoryInfo folder, string name) =>
+        new FileInfo(Path.Combine(folder.FullName, name)).GetAccessControl();
+
+    private static string Text(FileSystemSecurity security) =>
+        security.GetSecurityDescriptorSddlForm(AccessControlSections.Access);
+
+    private static void CheckOwn(FileSystemSecurity security)
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        Assert.True(security.AreAccessRulesProtected, "It inherits.");
+        Assert.Equal(
+            new[] { "S-1-5-18", "S-1-5-32-544", identity.User!.Value }.Order(),
+            security
+                .GetAccessRules(true, true, typeof(SecurityIdentifier))
+                .Cast<FileSystemAccessRule>()
+                .Select(rule =>
+                {
+                    Assert.Equal(AccessControlType.Allow, rule.AccessControlType);
+                    Assert.Equal(FileSystemRights.FullControl, rule.FileSystemRights);
+                    return rule.IdentityReference.Value;
+                })
+                .Order()
+        );
+    }
+}

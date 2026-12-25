@@ -1,0 +1,11 @@
+QKeyhold
+Copyright 2026 Adam Dailey
+
+This product includes software developed by third parties:
+
+- Avalonia (https://avaloniaui.net), MIT License.
+- SkiaSharp and HarfBuzzSharp (https://github.com/mono/SkiaSharp), MIT License,
+  with the Skia and HarfBuzz native libraries under their own licenses.
+- The .NET runtime (https://github.com/dotnet/runtime), MIT License, in the
+  self-contained bundles, and its Microsoft.Extensions.Logging.Abstractions
+  package.

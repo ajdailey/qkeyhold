@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>QKeyhold.Launcher</RootNamespace>
+    <AssemblyName>qkeyhold</AssemblyName>
+    <OutputType>WinExe</OutputType>
+    <ApplicationIcon>../../qkeyhold-dist/src/icons/qkeyhold.ico</ApplicationIcon>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="QKeyhold.Launcher.Tests" />
+    <PackageReference Include="Avalonia.Desktop" />
+    <ProjectReference Include="../../qkeyhold-ui-avalonia/src/QKeyhold.Ui.Avalonia.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,21 @@
+rules:
+  - id: open-create
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      `FileMode.Create` follows a link and keeps the permissions of a file that is there. Use
+      `AtomicFile`, or `OsTraits.OpenOwnerOnly` with `FileMode.CreateNew`.
+    paths:
+      include: ["qkeyhold-*/src/**"]
+    pattern-either:
+      - pattern: FileMode.Create
+      - patterns:
+          - pattern: new FileStream($PATH, $MODE, ...)
+          - metavariable-regex:
+              metavariable: $MODE
+              regex: ^FileMode\.(CreateNew|OpenOrCreate|Append)$
+      - patterns:
+          - pattern: "new FileStream($PATH, new FileStreamOptions { ..., Mode = $MODE, ... })"
+          - metavariable-regex:
+              metavariable: $MODE
+              regex: ^FileMode\.(CreateNew|OpenOrCreate|Append)$

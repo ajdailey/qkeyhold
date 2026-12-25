@@ -1,0 +1,9 @@
+# Replaces Semgrep's default ignore list, which skips every test/ directory.
+.git/
+bin/
+obj/
+dist/
+# The rules' own test cases; check-semgrep.sh runs them.
+.semgrep/
+# Defects planted for the architecture rules, which never run.
+*RuleSamples.cs

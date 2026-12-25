@@ -1,0 +1,31 @@
+rules:
+  - id: process-shell
+    languages: [csharp]
+    severity: ERROR
+    message: >-
+      A process starts through a shell or with one command string, so text in it can become a
+      command. Start the program itself with an argument list.
+    pattern-either:
+      - pattern: Process.Start($PROGRAM, $TEXT)
+      - pattern: $START.Arguments = $TEXT
+      - pattern: "new ProcessStartInfo { ..., Arguments = $TEXT, ... }"
+      - pattern: "new ProcessStartInfo(...) { ..., Arguments = $TEXT, ... }"
+      - pattern: $START.UseShellExecute = true
+      - pattern: "new ProcessStartInfo { ..., UseShellExecute = true, ... }"
+      - pattern: "new ProcessStartInfo(...) { ..., UseShellExecute = true, ... }"
+      - patterns:
+          - pattern-either:
+              - pattern: new ProcessStartInfo($PROGRAM, $TEXT)
+              - pattern: "new ProcessStartInfo($PROGRAM, $TEXT) { ... }"
+          - metavariable-regex:
+              metavariable: $TEXT
+              regex: ^[$@]*"|.*\+
+      - patterns:
+          - pattern-either:
+              - pattern: new ProcessStartInfo($SHELL, ...)
+              - pattern: "new ProcessStartInfo($SHELL, ...) { ... }"
+              - pattern: Process.Start($SHELL, ...)
+              - pattern: $START.FileName = $SHELL
+          - metavariable-regex:
+              metavariable: $SHELL
+              regex: (?i)^@?"([^"]*[/\\])?(sh|bash|dash|zsh|ksh|fish|cmd|powershell|pwsh)(\.exe)?"$

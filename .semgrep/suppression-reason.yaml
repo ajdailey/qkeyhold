@@ -1,0 +1,18 @@
+rules:
+  - id: suppression-reason
+    languages: [regex]
+    severity: ERROR
+    message: >-
+      A suppression covers one place and says why: `#pragma warning disable ID // reason` and a
+      `restore`, or an attribute on one member with `Justification`. A comment cannot suppress
+      this scan.
+    paths:
+      include: ["*.cs", "*.csproj", "*.props", "*.targets", "*.py", "*.sh", "*.editorconfig"]
+    pattern-either:
+      - pattern-regex: '#pragma warning disable[^/\r\n]*(\r?\n|$)'
+      - pattern-regex: '#pragma warning disable\s*(//|\r?\n|$)'
+      - pattern-regex: '\bSuppressMessage(?:Attribute)?\((?:(?!Justification|\)\]).)*\)\]'
+      - pattern-regex: '\[\s*(?:assembly|module)\s*:\s*(?:\w+\.)*(?:Unconditional)?SuppressMessage'
+      - pattern-regex: '(?i)(//|#|/\*|<!--)\s*nosem(grep)?\b'
+      - pattern-regex: '\bdotnet_diagnostic\.((?!CA2007)CA2[0135]|CA3|CA5)\d+\.severity\s*=\s*(none|silent)'
+      - pattern-regex: '<NoWarn>[^<]*CA(2[0135]|3|5)\d'

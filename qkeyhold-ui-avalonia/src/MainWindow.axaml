@@ -1,0 +1,42 @@
+<Window
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  x:Class="QKeyhold.Ui.MainWindow"
+  Icon="avares://QKeyhold.Ui.Avalonia/icons/qkeyhold-256.png"
+  Width="1024"
+  Height="768"
+  MinWidth="480"
+  MinHeight="320"
+>
+  <DockPanel>
+    <Decorator x:Name="MenuHost" DockPanel.Dock="Top" />
+    <Border
+      DockPanel.Dock="Bottom"
+      BorderThickness="0,1,0,0"
+      BorderBrush="{DynamicResource SystemControlForegroundBaseLowBrush}"
+      Padding="8,4"
+    >
+      <DockPanel MinHeight="20">
+        <HyperlinkButton
+          x:Name="WarningLink"
+          DockPanel.Dock="Right"
+          IsVisible="False"
+          Padding="8,0"
+        />
+        <TextBlock
+          x:Name="NoticeText"
+          VerticalAlignment="Center"
+          TextTrimming="CharacterEllipsis"
+        />
+      </DockPanel>
+    </Border>
+    <TextBlock
+      x:Name="EmptyText"
+      HorizontalAlignment="Center"
+      VerticalAlignment="Center"
+      Margin="16"
+      TextWrapping="Wrap"
+      Opacity="0.7"
+    />
+  </DockPanel>
+</Window>

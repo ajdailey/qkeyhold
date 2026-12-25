@@ -1,0 +1,206 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="MenuFile" xml:space="preserve">
+    <value>_File</value>
+  </data>
+  <data name="MenuHelp" xml:space="preserve">
+    <value>_Help</value>
+  </data>
+  <data name="AboutTitle" xml:space="preserve">
+    <value>About QKeyhold</value>
+  </data>
+  <data name="AboutSummary" xml:space="preserve">
+    <value>A password manager for KeePass databases. In development: it cannot open a database yet.</value>
+  </data>
+  <data name="AboutLicense" xml:space="preserve">
+    <value>Licensed under the Apache License, Version 2.0</value>
+  </data>
+  <data name="ButtonClose" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="MainEmpty" xml:space="preserve">
+    <value>No database is open. This version cannot open one yet.</value>
+  </data>
+  <data name="CliUsage" xml:space="preserve">
+    <value>Usage: qkeyhold [options]
+
+Options:
+  -h, --help            Show this help and exit
+  -v, --version         Show the version and exit
+  -d, --debug &lt;level&gt;   Log to standard error at this level: error, warn, info,
+                        debug or trace, or 1 (info) to 3 (trace)
+  -l, --log             Write the debug log file for this run
+      --settings &lt;dir&gt;  Keep the settings in this folder</value>
+  </data>
+  <data name="CliUnknownOption" xml:space="preserve">
+    <value>Unknown option: {0}</value>
+  </data>
+  <data name="CliMissingValue" xml:space="preserve">
+    <value>Option {0} needs a value</value>
+  </data>
+  <data name="CliUnexpectedArgument" xml:space="preserve">
+    <value>Unexpected argument: {0}</value>
+  </data>
+  <data name="MenuView" xml:space="preserve">
+    <value>_View</value>
+  </data>
+  <data name="MenuTheme" xml:space="preserve">
+    <value>_Theme</value>
+  </data>
+  <data name="CommandExit" xml:space="preserve">
+    <value>E_xit</value>
+  </data>
+  <data name="CommandThemeSystem" xml:space="preserve">
+    <value>_System</value>
+  </data>
+  <data name="CommandThemeLight" xml:space="preserve">
+    <value>_Light</value>
+  </data>
+  <data name="CommandThemeDark" xml:space="preserve">
+    <value>_Dark</value>
+  </data>
+  <data name="CommandCommandLineOptions" xml:space="preserve">
+    <value>_Command-Line Options</value>
+  </data>
+  <data name="CommandShowLog" xml:space="preserve">
+    <value>Show _Log</value>
+  </data>
+  <data name="CommandDebugLogFile" xml:space="preserve">
+    <value>_Debug Log File</value>
+  </data>
+  <data name="CommandOpenLogFolder" xml:space="preserve">
+    <value>Open Log _Folder</value>
+  </data>
+  <data name="CommandOpenSettingsFolder" xml:space="preserve">
+    <value>Open _Settings Folder</value>
+  </data>
+  <data name="CommandReportIssue" xml:space="preserve">
+    <value>_Report an Issue...</value>
+  </data>
+  <data name="CommandCheckForUpdates" xml:space="preserve">
+    <value>Check for U_pdates...</value>
+  </data>
+  <data name="CommandAbout" xml:space="preserve">
+    <value>_About QKeyhold</value>
+  </data>
+  <data name="AboutCopyright" xml:space="preserve">
+    <value>Copyright 2026 Adam Dailey</value>
+  </data>
+  <data name="DetailsVersion" xml:space="preserve">
+    <value>QKeyhold {0}</value>
+  </data>
+  <data name="DetailsRuntime" xml:space="preserve">
+    <value>Runtime: {0}</value>
+  </data>
+  <data name="DetailsSystem" xml:space="preserve">
+    <value>OS: {0}</value>
+  </data>
+  <data name="DetailsToolkit" xml:space="preserve">
+    <value>Toolkit: {0}</value>
+  </data>
+  <data name="DetailsSettings" xml:space="preserve">
+    <value>Settings: {0} ({1})</value>
+  </data>
+  <data name="SettingsRequested" xml:space="preserve">
+    <value>--settings</value>
+  </data>
+  <data name="SettingsPortable" xml:space="preserve">
+    <value>portable</value>
+  </data>
+  <data name="SettingsUser" xml:space="preserve">
+    <value>per-user</value>
+  </data>
+  <data name="LicensesTitle" xml:space="preserve">
+    <value>Licenses</value>
+  </data>
+  <data name="CommandLineTitle" xml:space="preserve">
+    <value>Command-Line Options</value>
+  </data>
+  <data name="ShowLogTitle" xml:space="preserve">
+    <value>Log</value>
+  </data>
+  <data name="ShowLogEmpty" xml:space="preserve">
+    <value>No log lines yet.</value>
+  </data>
+  <data name="StatusWarnings" xml:space="preserve">
+    <value>Wa_rnings</value>
+  </data>
+  <data name="StatusWarningsTip" xml:space="preserve">
+    <value>New warnings in the log; click to show it</value>
+  </data>
+  <data name="ButtonOk" xml:space="preserve">
+    <value>OK</value>
+  </data>
+  <data name="ButtonCopy" xml:space="preserve">
+    <value>_Copy</value>
+  </data>
+  <data name="ButtonCopyDetails" xml:space="preserve">
+    <value>Copy _Details</value>
+  </data>
+  <data name="ButtonLicenses" xml:space="preserve">
+    <value>_Licenses</value>
+  </data>
+  <data name="NoticeLogFileOn" xml:space="preserve">
+    <value>Writing the debug log in {0}</value>
+  </data>
+  <data name="NoticeLogFileOff" xml:space="preserve">
+    <value>Debug log file closed</value>
+  </data>
+  <data name="NoticeLogFileFailed" xml:space="preserve">
+    <value>Cannot open the debug log file; Show Log has the reason</value>
+  </data>
+  <data name="NoticeFolderFailed" xml:space="preserve">
+    <value>Cannot open {0}; Show Log has the reason</value>
+  </data>
+  <data name="NoticeNotOpened" xml:space="preserve">
+    <value>No application opened {0}</value>
+  </data>
+  <data name="NoticeIssueDetails" xml:space="preserve">
+    <value>Version and system details copied for the issue report</value>
+  </data>
+  <data name="NoticeNotSaved" xml:space="preserve">
+    <value>Cannot save the settings; Show Log has the reason</value>
+  </data>
+  <data name="NoticeNotCopied" xml:space="preserve">
+    <value>Cannot copy to the clipboard; Show Log has the reason</value>
+  </data>
+  <data name="CliBadLevel" xml:space="preserve">
+    <value>Unknown log level: {0}</value>
+  </data>
+  <data name="ButtonCancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="ButtonCloseWindow" xml:space="preserve">
+    <value>Close _Window</value>
+  </data>
+  <data name="CloseWindowTitle" xml:space="preserve">
+    <value>Close QKeyhold</value>
+  </data>
+  <data name="StartFailedTitle" xml:space="preserve">
+    <value>QKeyhold cannot start</value>
+  </data>
+  <data name="StartNoHome" xml:space="preserve">
+    <value>QKeyhold cannot start: your home folder is missing, or its path is not a full one. Correct it in your account or in the variable HOME (Windows: USERPROFILE), or name a settings folder with --settings, then start QKeyhold again.</value>
+  </data>
+  <data name="StartBadSettings" xml:space="preserve">
+    <value>QKeyhold cannot start: the value of --settings is not a usable folder. Name a folder that exists or can be created.</value>
+  </data>
+  <data name="StartNoDisplay" xml:space="preserve">
+    <value>QKeyhold cannot start: it cannot reach a graphical display. Start it in a desktop session. The variable DISPLAY names the display.</value>
+  </data>
+  <data name="NoticeNoAccessRights" xml:space="preserve">
+    <value>Other accounts of this computer can read the files in {0}: the drive stores no access rights</value>
+  </data>
+</root>
