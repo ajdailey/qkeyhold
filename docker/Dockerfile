@@ -3,7 +3,7 @@
 # working tree at run time; nothing from it is baked in.
 
 # Pinned by multi-platform index digest. The version matches global.json.
-FROM mcr.microsoft.com/dotnet/sdk:10.0.405-noble@sha256:75e4e163eab3277548a21815b44d3ac4aef3ecfd86150ab7543ba9074555dc2e
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405-noble@sha256:20ea3ff66cb468380b277c332b64cf816a385e44179a11f43fbd9385de4b0f60
 
 # xvfb, xauth: xvfb-run. x11-utils: xwininfo in check-bundle.sh. The lib
 # packages: Avalonia's X11 backend and Skia's font lookup. python3-venv: Semgrep.
