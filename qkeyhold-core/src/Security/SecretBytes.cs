@@ -9,13 +9,17 @@ namespace QKeyhold.Core.Security;
 /// </summary>
 /// <remarks>
 /// One owner: a single thread reads and disposes it. A dispose during a read on another thread gives
-/// zeros without an error. The owner holds it in a <c>using</c> while it uses <see cref="Span"/>, or
-/// the garbage collector can clear the bytes in the middle.
+/// zeros without an error; only <see cref="Copy"/> is safe against that. The owner holds it in a
+/// <c>using</c> while it uses <see cref="Span"/>, or the garbage collector can clear the bytes in the
+/// middle.
 /// </remarks>
 public sealed class SecretBytes : IDisposable
 {
     private readonly byte[] _bytes;
-    private bool _disposed;
+
+    /// <summary>Guards the clearing against <see cref="Copy"/>.</summary>
+    private readonly Lock _gate = new();
+    private volatile bool _disposed;
 
     /// <summary>Creates zeros to be filled in through <see cref="Span"/>.</summary>
     /// <param name="length">The number of bytes.</param>
@@ -43,14 +47,33 @@ public sealed class SecretBytes : IDisposable
         }
     }
 
+    /// <summary>
+    /// Copies the bytes; the caller disposes the copy. A dispose on another thread meanwhile gives the
+    /// whole copy or the exception, on every processor.
+    /// </summary>
+    /// <exception cref="ObjectDisposedException">They were cleared.</exception>
+    public SecretBytes Copy()
+    {
+        lock (_gate)
+        {
+            var copy = new SecretBytes(Span);
+            // Keeps the finalizer from clearing them in the middle.
+            GC.KeepAlive(this);
+            return copy;
+        }
+    }
+
     /// <summary>Never the bytes.</summary>
     public override string ToString() => "(secret)";
 
     /// <summary>Clears the bytes. Callable more than once.</summary>
     public void Dispose()
     {
-        _disposed = true;
-        CryptographicOperations.ZeroMemory(_bytes);
+        lock (_gate)
+        {
+            _disposed = true;
+            CryptographicOperations.ZeroMemory(_bytes);
+        }
         GC.SuppressFinalize(this);
     }
 }

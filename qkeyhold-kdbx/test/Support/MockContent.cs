@@ -13,8 +13,10 @@ internal static class MockContent
     /// <summary>Compares a database with the content its client was told to write.</summary>
     /// <param name="database">The database.</param>
     /// <param name="isKeePassXc">True when KeePassXC saved it after KeePass.</param>
-    internal static void Check(KdbxDatabase database, bool isKeePassXc)
+    /// <param name="is4">False when the content was in KDBX 3.1 once, or null to go by the file.</param>
+    internal static void Check(KdbxDatabase database, bool isKeePassXc, bool? is4 = null)
     {
+        var has4 = is4 ?? database.Header.Major == 4;
         Assert.Empty(database.ReadOnlyReasons);
         Assert.Empty(database.UnknownElements);
         Assert.Equal(
@@ -23,8 +25,8 @@ internal static class MockContent
         );
         var is41 = database.Header is { Major: 4, Minor: 1 };
         CheckMeta(database, is41);
-        CheckGroups(database.Root.Group, is41, database.Header.Major == 4, isKeePassXc);
-        CheckEntry(database.Root.Group.Entries[0], database.Header.Major == 4, isKeePassXc);
+        CheckGroups(database.Root.Group, is41, has4, isKeePassXc);
+        CheckEntry(database.Root.Group.Entries[0], has4, isKeePassXc);
         CheckSmallEntries(database.Root.Group, is41);
         var deleted = Assert.Single(database.Root.DeletedObjects!.Items);
         Assert.Equal((Id(7, 1), _day), (deleted.Id, deleted.DeletionTime));

@@ -54,7 +54,7 @@ public sealed class HeaderTests
             MockFile.Version4().Plus(200, [1]).Plus(1, "x"u8.ToArray()).Plus(200, [])
         );
 
-        Assert.Equal([ReadOnlyReason.UnknownHeaderItem], database.ReadOnlyReasons);
+        Assert.Empty(database.ReadOnlyReasons);
         Assert.Equal(
             [(200, ""), (1, "78"), (200, "01")],
             database.FileHeader.UnknownFields.Select(field =>
@@ -199,6 +199,21 @@ public sealed class HeaderTests
         Assert.InRange(stream.Position, 1000, 200_000);
     }
 
+    /// <summary>
+    /// The fields of KDBX 3.1 alone. In a file of KDBX 4 other programs refuse it or miss its key.
+    /// </summary>
+    [Theory]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(8)]
+    [InlineData(9)]
+    [InlineData(10)]
+    public void A_field_of_another_version_is_flagged(byte id) =>
+        Assert.Equal(
+            [ReadOnlyReason.UnknownHeaderItem],
+            MockDocument.Reasons(MockFile.Version4().Plus(id, [1]))
+        );
+
     /// <summary>What the last field holds is not kept, so other data there would be lost.</summary>
     [Theory]
     [InlineData("", null)]
@@ -241,7 +256,7 @@ public sealed class HeaderTests
     [InlineData("0001 00", null)]
     [InlineData("0101 00", ReadOnlyReason.UnknownHeaderItem)]
     [InlineData("0001 00 01", ReadOnlyReason.UnknownHeaderItem)]
-    [InlineData("0001 99 01000000 61 02000000 0102 00", ReadOnlyReason.UnknownHeaderItem)]
+    [InlineData("0001 99 01000000 61 02000000 0102 00", null)]
     public void A_dictionary_is_read_or_refused(string bytes, object? expected)
     {
         var file = MockFile

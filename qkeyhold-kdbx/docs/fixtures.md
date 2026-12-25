@@ -43,6 +43,36 @@ The password is `mock-password` unless the table says otherwise. The settings ar
 | `keepass-empty-password.kdbx` | Password of no characters |
 | `keepassxc-new.kdbx` | A new database of KeePassXC, KDBX 3.1 |
 
+## Files of this program
+
+None is in the repository. The writer was checked with 174 of them:
+
+- Every file above, opened and written again.
+- New databases, edited with every operation of `KdbxEditor`, in every combination of
+  version (4.0, 4.1), cipher, key derivation, compression and credentials.
+- One database with every character the format can store.
+- Four databases of KeePass with unknown content added: a field in both headers, and
+  elements with attributes, children and text first and in the middle of others. Two of
+  them have a protected value in it. Each was written again unchanged and after edits.
+
+| Check | Result |
+|---|---|
+| A program that shares no code with this one checks every checksum and reads the same content | 174 of 174 |
+| The same program finds every unknown part at its old place, with its attributes and protected text | 8 of 8 |
+| KeePass 2.62 opens each file and holds the same content | 174 of 174 |
+| KeePass saves the file and this program reads the same content | 174 of 174 |
+| KeePassXC 2.7.6 opens each file and exports the same content | 174 opened, 169 the same |
+| KeePassXC adds a group and saves, and this program reads the same content | 169 of 174 |
+
+- The same five files differ in both rows on KeePassXC. The file of all characters lacks
+  U+007F to U+009F without U+0085. The four with a protected value in an unknown element
+  have wrong protected values, also in the file they were made from.
+- Neither client keeps unknown content when it saves.
+
+"The same" allows for what the two programs do to every file, as
+[`format.md`](format.md#what-the-clients-do-with-our-files) lists. An export of KeePassXC
+has no attachments; the files it saved do.
+
 ## Content
 
 `MockContent` in the tests is the full list: groups in four levels, an empty group, a

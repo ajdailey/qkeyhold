@@ -40,6 +40,23 @@ internal sealed class DatabaseKeys : IDisposable
         ReadOnlySpan<byte> expected
     )
     {
+        Span<byte> actual = stackalloc byte[HMACSHA256.HashSizeInBytes];
+        Sign(index, start, data, actual);
+        return CryptographicOperations.FixedTimeEquals(actual, expected);
+    }
+
+    /// <summary>Computes an HMAC-SHA-256.</summary>
+    /// <param name="index">The number of the block, or <see cref="Header"/>.</param>
+    /// <param name="start">The first part of the data.</param>
+    /// <param name="data">The rest of the data.</param>
+    /// <param name="target">Receives the HMAC.</param>
+    internal void Sign(
+        ulong index,
+        ReadOnlySpan<byte> start,
+        ReadOnlySpan<byte> data,
+        Span<byte> target
+    )
+    {
         using var input = new SecretBytes(sizeof(ulong) + _hmac.Length);
         BinaryPrimitives.WriteUInt64LittleEndian(input.Span, index);
         _hmac.Span.CopyTo(input.Span[sizeof(ulong)..]);
@@ -48,9 +65,7 @@ internal sealed class DatabaseKeys : IDisposable
         using var hmac = IncrementalHash.CreateHMAC(HashAlgorithmName.SHA256, key.Span);
         hmac.AppendData(start);
         hmac.AppendData(data);
-        Span<byte> actual = stackalloc byte[HMACSHA256.HashSizeInBytes];
-        hmac.GetHashAndReset(actual);
-        return CryptographicOperations.FixedTimeEquals(actual, expected);
+        hmac.GetHashAndReset(target);
     }
 
     public void Dispose()

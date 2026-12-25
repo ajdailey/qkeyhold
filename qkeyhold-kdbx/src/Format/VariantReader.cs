@@ -13,7 +13,7 @@ internal static class VariantReader
     /// <summary>Reads a dictionary.</summary>
     /// <param name="bytes">The value of the header field.</param>
     /// <param name="mostItems">The most items.</param>
-    /// <param name="findings">Learns of a newer version, unknown types and bytes at the end.</param>
+    /// <param name="findings">Learns of a newer version and bytes at the end.</param>
     internal static VariantItems Read(ReadOnlyMemory<byte> bytes, int mostItems, Findings findings)
     {
         var rest = bytes;
@@ -36,10 +36,6 @@ internal static class VariantReader
             if (items.Count == mostItems)
             {
                 throw new KdbxException(DatabaseError.TooLarge);
-            }
-            if (!Enum.IsDefined(type))
-            {
-                findings.Add(ReadOnlyReason.UnknownHeaderItem);
             }
             Demand(Size(type) is not { } size || value.Length == size);
             items.Add(new VariantItem(type, name, value));

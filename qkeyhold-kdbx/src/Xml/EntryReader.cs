@@ -15,8 +15,6 @@ internal sealed class EntryReader(XmlCursor cursor)
     private int _historyEntries;
     private int _attachments;
 
-    internal DatabaseContents Contents => new(_groups, _entries, _historyEntries, _attachments);
-
     /// <summary>Gives each attachment the content its number names.</summary>
     internal void Resolve(Dictionary<int, SecretValue> contents)
     {
@@ -84,10 +82,10 @@ internal sealed class EntryReader(XmlCursor cursor)
                     break;
                 case "Entry":
                     _entries++;
-                    group.Entries.Add(ReadEntry());
+                    group.EntryList.Add(ReadEntry());
                     break;
                 case "Group":
-                    group.Groups.Add(ReadGroup());
+                    group.GroupList.Add(ReadGroup());
                     break;
                 default:
                     children.Unknown();
@@ -141,10 +139,10 @@ internal sealed class EntryReader(XmlCursor cursor)
                     entry.Times = ReadTimes();
                     break;
                 case "String":
-                    entry.Fields.Add(ReadField());
+                    entry.FieldList.Add(ReadField());
                     break;
                 case "Binary":
-                    entry.Attachments.Add(ReadAttachment());
+                    entry.AttachmentList.Add(ReadAttachment());
                     break;
                 case "AutoType" when entry.AutoType is null:
                     entry.AutoType = ReadAutoType();
@@ -176,7 +174,7 @@ internal sealed class EntryReader(XmlCursor cursor)
             if (children.Name == "Entry")
             {
                 _historyEntries++;
-                history.Items.Add(ReadEntry());
+                history.ItemList.Add(ReadEntry());
             }
             else
             {
@@ -302,7 +300,7 @@ internal sealed class EntryReader(XmlCursor cursor)
                     autoType.DefaultSequence = cursor.ReadString();
                     break;
                 case "Association":
-                    autoType.Windows.Add(ReadWindow());
+                    autoType.WindowList.Add(ReadWindow());
                     break;
                 default:
                     children.Unknown();

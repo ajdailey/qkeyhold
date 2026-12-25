@@ -1,4 +1,5 @@
 using QKeyhold.Core.Databases;
+using QKeyhold.Kdbx.Crypto;
 using QKeyhold.Kdbx.Model;
 
 namespace QKeyhold.Kdbx.Format;
@@ -11,70 +12,62 @@ internal static class KeyDerivationReader
     /// An unknown item would change the derived key, so it is refused instead of a message about a
     /// wrong password.
     /// </remarks>
-    internal static KeyDerivationSettings Read(VariantItems parameters)
+    internal static (KeyDerivationCost Cost, ReadOnlyMemory<byte> Salt) Read(
+        VariantItems parameters
+    )
     {
         var id = parameters.GetBytes("$UUID");
         Demand(id is { Length: 16 });
-        return new Guid(id!.Value.Span, bigEndian: true).ToString("N").ToUpperInvariant() switch
-        {
-            "C9D9F39A628A4460BF740D08C18A4FEA" => ReadAes(parameters),
-            "EF636DDF8C29444B91F7A9A403E30A0C" => ReadArgon2(
-                parameters,
-                KeyDerivationFunction.Argon2d
-            ),
-            "9E298B1956DB4773B23DFC3EC6F0A1E6" => ReadArgon2(
-                parameters,
-                KeyDerivationFunction.Argon2id
-            ),
-            _ => throw new KdbxException(DatabaseError.UnsupportedKeyDerivation),
-        };
+        var number = new Guid(id!.Value.Span, bigEndian: true);
+        return number == KeyDerivationIds.AesKdf ? ReadAes(parameters)
+            : number == KeyDerivationIds.Argon2d
+                ? ReadArgon2(parameters, KeyDerivationFunction.Argon2d)
+            : number == KeyDerivationIds.Argon2id
+                ? ReadArgon2(parameters, KeyDerivationFunction.Argon2id)
+            : throw new KdbxException(DatabaseError.UnsupportedKeyDerivation);
     }
 
-    private static KeyDerivationSettings ReadAes(VariantItems parameters)
+    private static (KeyDerivationCost, ReadOnlyMemory<byte>) ReadAes(VariantItems parameters)
     {
         DemandOnly(parameters, ["$UUID", "S", "R"]);
         var seed = parameters.GetBytes("S");
         var rounds = parameters.GetUInt64("R");
         Demand(seed is { Length: 32 } && rounds is not null);
-        return new KeyDerivationSettings(
+        return (
             new KeyDerivationCost(KeyDerivationFunction.AesKdf, rounds!.Value, 0, 1),
-            seed!.Value,
-            0
+            seed!.Value
         );
     }
 
-    private static KeyDerivationSettings ReadArgon2(
+    private static (KeyDerivationCost, ReadOnlyMemory<byte>) ReadArgon2(
         VariantItems parameters,
         KeyDerivationFunction function
     )
     {
         DemandOnly(parameters, ["$UUID", "V", "S", "I", "M", "P"]);
-        var version = parameters.GetUInt32("V");
         var salt = parameters.GetBytes("S");
-        var passes = parameters.GetUInt64("I");
-        var memory = parameters.GetUInt64("M");
-        var lanes = parameters.GetUInt32("P");
         Demand(
-            version is not null
-                && salt is { Length: >= 8 }
-                && passes is >= 1 and <= uint.MaxValue
-                // The KDBX format allows 2^31 - 1 bytes, but clients accept more. This is the most of
-                // RFC 9106; what a computer can give is up to the limits.
-                && memory is >= 8192 and <= uint.MaxValue * 1024UL
-                && lanes is >= 1 and <= 0x00FFFFFF
-                // RFC 9106: at least 8 KiB for each lane. BouncyCastle takes that much whatever the
-                // file says, up to 128 GiB.
-                && memory / 1024 >= 8UL * lanes
+            salt is { Length: >= Argon2.LeastSalt }
+                && parameters.GetUInt64("I") is not null
+                && parameters.GetUInt64("M") is not null
+                && parameters.GetUInt32("P") is not null
+                && parameters.GetUInt32("V") is not null
         );
-        if (version is not (0x10 or 0x13))
+        var cost = new KeyDerivationCost(
+            function,
+            parameters.GetUInt64("I")!.Value,
+            parameters.GetUInt64("M")!.Value,
+            parameters.GetUInt32("P")!.Value
+        )
+        {
+            Argon2Version = parameters.GetUInt32("V")!.Value,
+        };
+        Demand(Argon2.IsInRange(cost));
+        if (cost.Argon2Version is not (0x10 or 0x13))
         {
             throw new KdbxException(DatabaseError.UnsupportedKeyDerivation);
         }
-        return new KeyDerivationSettings(
-            new KeyDerivationCost(function, passes!.Value, memory!.Value, lanes!.Value),
-            salt!.Value,
-            version.Value
-        );
+        return (cost, salt!.Value);
     }
 
     private static void DemandOnly(VariantItems parameters, string[] names)
@@ -92,4 +85,12 @@ internal static class KeyDerivationReader
             throw new KdbxException(DatabaseError.InvalidContent);
         }
     }
+}
+
+/// <summary>The numbers of the key derivations in the file.</summary>
+internal static class KeyDerivationIds
+{
+    internal static readonly Guid AesKdf = new("C9D9F39A-628A-4460-BF74-0D08C18A4FEA");
+    internal static readonly Guid Argon2d = new("EF636DDF-8C29-444B-91F7-A9A403E30A0C");
+    internal static readonly Guid Argon2id = new("9E298B19-56DB-4773-B23D-FC3EC6F0A1E6");
 }

@@ -13,7 +13,7 @@ internal static class CustomDataReader
         {
             if (children.Name == "Item")
             {
-                list.Items.Add(ReadItem(cursor));
+                list.ItemList.Add(ReadItem(cursor));
                 cursor.CheckObjects(list.Items.Count);
             }
             else

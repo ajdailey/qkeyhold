@@ -11,7 +11,7 @@ Types with no user interface and no Avalonia reference.
 | `Logging` | `LogHub` (the logger factory), `RecentLog`, `LogFile`, `CrashLog` |
 | `IO` | `AtomicFile`: replaces a file as a whole, for this account only. `SafePath`, `ConfiguredPath`: see [Paths](#paths) |
 | `Security` | `SecretText`, `SecretBytes`: a password, a key or another secret that is cleared |
-| `Databases` | `IDatabaseReader` and `IOpenDatabase`: reading a database, whatever its format. `qkeyhold-kdbx` implements them |
+| `Databases` | `IDatabaseReader`, `IDatabaseWriter` and `IOpenDatabase`: reading and writing a database, whatever its format. `qkeyhold-kdbx` implements them |
 
 ## Settings folder
 
@@ -72,13 +72,14 @@ does not move, and clears them on `Dispose`. Whoever receives one disposes it.
 
 Each has one owner. Use and dispose it on one thread, and hold it in a `using` while its
 `Span` is in use: a dispose or the garbage collector would otherwise clear the memory
-during the read, without an error.
+during the read, without an error. `SecretBytes.Copy` is the exception: it can meet a
+dispose on another thread, and returns every byte or throws.
 
 ## Reading a database
 
 | Result of `IDatabaseReader.Open` | Means |
 |---|---|
-| `Opened` | The caller disposes the database, which clears its values. `ReadOnlyReasons` is empty only when a save may write everything back |
+| `Opened` | The caller disposes the database, which clears its values, and the derived key, which can write it again. `ReadOnlyReasons` is empty only when a save may write everything back |
 | `OverLimit` | The file asks for a costlier key derivation than `KeyDerivationLimits` allows; it carries the cost asked for. Nothing was derived |
 | `Refused` | A `DatabaseError`. `WrongKey` is certain; `WrongKeyOrDamaged` is all KDBX 3.1 can tell |
 
@@ -86,6 +87,16 @@ during the read, without an error.
 
 `Open` blocks for as long as the key derivation takes: call it through `Workers`. An
 `IOException` of the stream and a cancel pass through as exceptions.
+
+## Writing a database
+
+- `NewDatabase.DefaultHeader` holds what a new database gets unless the user chooses
+  otherwise: KDBX 4.0, AES-256, compressed, Argon2id with 64 MiB, 10 passes and 2 lanes.
+- `IDatabaseWriter.DeriveKey` makes a key for a new password, key file or cost, with a new
+  salt.
+- `Write` returns `Written`, `Refused` with a `WriteError`, or throws. Only `Written`
+  means a good file; discard the target after everything else. A file system limit on the
+  size of a file arrives as `ArgumentOutOfRangeException`, not as `IOException`.
 
 ## Logs
 

@@ -114,13 +114,26 @@ public sealed class SecretValueTests
     [Fact]
     public void A_read_after_the_garbage_collector_cleared_the_database_fails()
     {
-        var kept = new StrongBox<SecretValue?>();
-        Abandon(kept);
-        GC.Collect();
-        GC.WaitForPendingFinalizers();
-
-        Assert.NotNull(kept.Value);
-        Assert.Throws<ObjectDisposedException>(kept.Value.Bytes);
+        // A collection another test caused in between can finalize the holder alone. It then keeps the
+        // database, whose value has to be whole; the next round tries again.
+        for (var round = 0; round < 100; round++)
+        {
+            var kept = new StrongBox<SecretValue?>();
+            Abandon(kept);
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            Assert.NotNull(kept.Value);
+            try
+            {
+                Assert.Equal(MockFile.Repeat(1, Size), kept.Value.Bytes());
+            }
+            catch (ObjectDisposedException)
+            {
+                // What this test waits for.
+                return;
+            }
+        }
+        Assert.Fail("The database was never finalized.");
     }
 
     /// <summary>As a save would read it: every value, or an error.</summary>

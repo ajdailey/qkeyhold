@@ -59,7 +59,10 @@ internal sealed class XmlCursor(
         );
 
     /// <summary>The name of the element, or empty when it is in a namespace.</summary>
-    internal string Name => reader.NamespaceURI.Length == 0 ? reader.LocalName : "";
+    internal string Name => reader.NamespaceURI.Length == 0 ? LocalName : "";
+
+    /// <summary>The name of the element whatever its namespace, as other programs read it.</summary>
+    internal string LocalName => reader.LocalName;
 
     /// <summary>
     /// Moves to the root element, which must have the name. A document that declares another
@@ -225,7 +228,10 @@ internal sealed class XmlCursor(
     /// <summary>Checks a number of objects.</summary>
     internal void CheckObjects(int count) => budget.CheckObjects(count);
 
-    /// <summary>Reads an element without a place in the model.</summary>
+    /// <summary>
+    /// Reads an element without a place in the model. The number of an attachment in it is a reason not to
+    /// save: attachments get new numbers, and one that only unknown content uses is left out.
+    /// </summary>
     /// <param name="index">Its place among its siblings.</param>
     internal UnknownElement ReadUnknown(int index)
     {
@@ -238,8 +244,12 @@ internal sealed class XmlCursor(
         while (reader.MoveToNextAttribute())
         {
             var attribute = new AttributeText(reader.Name, reader.Value);
-            RetainAttribute(attribute.Name, attribute.Value);
+            budget.Retain(ModelSize.OfAttribute(attribute.Name, attribute.Value));
             attributes.Add(attribute);
+            if (reader.LocalName == "Ref")
+            {
+                findings.Add(ReadOnlyReason.UnknownContent);
+            }
         }
         reader.MoveToElement();
         if (IsMarked("Protected"))
@@ -434,19 +444,9 @@ internal sealed class XmlCursor(
             if (!known.Contains(reader.Name))
             {
                 findings.Add(ReadOnlyReason.UnknownContent);
-                RetainAttribute(reader.Name, reader.Value);
+                budget.Retain(ModelSize.OfAttribute(reader.Name, reader.Value));
             }
         }
         reader.MoveToElement();
-    }
-
-    private void RetainAttribute(string name, string value)
-    {
-        budget.Retain(ModelSize.Attribute + ModelSize.OfName(name) + ModelSize.Of(value));
-        // The parser keeps the address of a namespace like a name.
-        if (name == "xmlns" || name.StartsWith("xmlns:", StringComparison.Ordinal))
-        {
-            budget.Retain(ModelSize.NamePlace + ModelSize.Of(value));
-        }
     }
 }

@@ -7,7 +7,7 @@ namespace QKeyhold.Kdbx.Memory;
 /// <summary>
 /// Holds the values of one database in pinned arrays and clears them all on <see cref="Dispose"/>.
 /// One pool in place of a disposable object for each value keeps a database with a million fields
-/// cheap. One thread fills it; then any thread may read and dispose.
+/// cheap. One thread at a time adds values; any thread may read and dispose meanwhile.
 /// </summary>
 /// <param name="budget">Learns of the memory taken.</param>
 internal sealed class SecretPool(Budget budget) : IDisposable
@@ -17,7 +17,10 @@ internal sealed class SecretPool(Budget budget) : IDisposable
     private readonly List<byte[]> _chunks = [];
     private Memory<byte> _free;
 
-    /// <summary>Guards the two fields below. No other code runs while it is held.</summary>
+    /// <summary>
+    /// Guards the two fields below, and a new value against the clearing. No code of a caller runs while
+    /// it is held.
+    /// </summary>
     private readonly Lock _gate = new();
     private int _reads;
     private bool _isDisposed;
@@ -30,6 +33,18 @@ internal sealed class SecretPool(Budget budget) : IDisposable
         Clear();
     }
 
+    /// <summary>Whether the pool was disposed.</summary>
+    internal bool IsDisposed
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _isDisposed;
+            }
+        }
+    }
+
     /// <summary>Tells whether every byte is zero, for tests.</summary>
     internal bool IsCleared =>
         _chunks.TrueForAll(chunk => !chunk.AsSpan().ContainsAnyExcept((byte)0));
@@ -37,15 +52,63 @@ internal sealed class SecretPool(Budget budget) : IDisposable
     /// <summary>Keeps a copy of the buffer's bytes and empties the buffer.</summary>
     /// <param name="buffer">The value.</param>
     /// <param name="isProtected">Whether the file marks it as protected.</param>
+    /// <exception cref="ObjectDisposedException">The pool was disposed; the buffer is as it was.</exception>
     internal SecretValue Take(SecretBuffer buffer, bool isProtected)
     {
-        ObjectDisposedException.ThrowIf(_isDisposed, this);
-        budget.Retain(ModelSize.Value);
-        var target = Reserve(buffer.Length);
-        buffer.Span.CopyTo(target.Span);
+        Memory<byte> target;
+        // A value that comes in while another thread disposes would miss the clearing.
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_isDisposed, this);
+            budget.Retain(ModelSize.Value);
+            target = Reserve(buffer.Length);
+            buffer.Span.CopyTo(target.Span);
+        }
         buffer.Clear();
         return new SecretValue(this, target, isProtected);
     }
+
+    /// <summary>The limits for what an edit adds to the model.</summary>
+    internal Budget Budget => budget;
+
+    /// <summary>Notes the state before an edit.</summary>
+    internal Mark Start()
+    {
+        lock (_gate)
+        {
+            return new Mark(_chunks.Count, _free, budget.Retained);
+        }
+    }
+
+    /// <summary>
+    /// Clears and releases every value taken since a mark, which nothing may refer to any more, and
+    /// gives their memory back.
+    /// </summary>
+    internal void Undo(Mark mark)
+    {
+        lock (_gate)
+        {
+            // Another thread clears all of them.
+            if (_isDisposed)
+            {
+                return;
+            }
+            foreach (var chunk in _chunks.Skip(mark.Chunks))
+            {
+                CryptographicOperations.ZeroMemory(chunk);
+            }
+            _chunks.RemoveRange(mark.Chunks, _chunks.Count - mark.Chunks);
+            CryptographicOperations.ZeroMemory(mark.Free.Span);
+            _free = mark.Free;
+            budget.Retained = mark.Retained;
+        }
+    }
+
+    /// <summary>A state of the pool.</summary>
+    /// <param name="Chunks">The number of arrays.</param>
+    /// <param name="Free">The free part of the last one.</param>
+    /// <param name="Retained">What was left of the memory.</param>
+    internal readonly record struct Mark(int Chunks, Memory<byte> Free, long Retained);
 
     /// <summary>
     /// Gives bytes of the pool to a function. A dispose meanwhile, on this thread or another, leaves
@@ -99,16 +162,26 @@ internal sealed class SecretPool(Budget budget) : IDisposable
         GC.SuppressFinalize(this);
     }
 
+    /// <summary>The size of the array a value needs, or 0 when it fits into the free part.</summary>
+    /// <param name="length">The length of the value.</param>
+    /// <param name="free">The length of the free part.</param>
+    internal static int NewArray(int length, int free) =>
+        // A large value gets an array of its own, so little of a chunk is wasted.
+        length > ChunkBytes / 4
+            ? length
+        : length > free ? ChunkBytes
+        : 0;
+
     private Memory<byte> Reserve(int length)
     {
-        // A large value gets an array of its own, so little of a chunk is wasted.
-        if (length > ChunkBytes / 4)
+        var size = NewArray(length, _free.Length);
+        if (length > 0 && size == length)
         {
             return Allocate(length);
         }
-        if (length > _free.Length)
+        if (size > 0)
         {
-            _free = Allocate(ChunkBytes);
+            _free = Allocate(size);
         }
         var taken = _free[..length];
         _free = _free[length..];

@@ -123,6 +123,14 @@ internal static class CallRuleSamples
         File.Delete(path);
     }
 
+    internal static string NamesStream(FileStream stream) => stream.Name;
+
+    internal static async Task<string> NamesStreamInAsync(FileStream stream)
+    {
+        await stream.FlushAsync();
+        return stream.Name;
+    }
+
     internal static async Task<int> AllowedAwaits(Task task, Task<int> value, Process process)
     {
         await task;

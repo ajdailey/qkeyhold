@@ -52,8 +52,10 @@ internal sealed record KdbxLimits
 internal sealed class Budget(KdbxLimits limits, CancellationToken cancel)
 {
     private long _bytes = limits.ExpandedBytes;
-    private long _retained = limits.RetainedBytes;
     private int _elements = limits.Elements;
+
+    /// <summary>More than the parser reads ahead.</summary>
+    private const int ReadAhead = 1 << 17;
 
     /// <summary>What is left of a step, or null before the document.</summary>
     private int? _step;
@@ -61,15 +63,28 @@ internal sealed class Budget(KdbxLimits limits, CancellationToken cancel)
     /// <summary>The most bytes of a text that becomes a string.</summary>
     internal int TextBytes => limits.StepBytes;
 
+    /// <summary>The most objects of a kind.</summary>
+    internal int MostObjects => limits.Objects;
+
+    /// <summary>The most elements of the document.</summary>
+    internal int MostElements => limits.Elements;
+
     /// <summary>Ends the work when it was canceled.</summary>
     internal void CheckCancel() => cancel.ThrowIfCancellationRequested();
 
     /// <summary>Counts memory the open database will hold, before it is taken.</summary>
     internal void Retain(long bytes)
     {
-        _retained -= bytes;
-        Check(_retained >= 0);
+        // An edit that is refused takes nothing, so a smaller one can follow.
+        Check(bytes <= Retained);
+        Retained -= bytes;
     }
+
+    /// <summary>What is left of the memory; below 0 after <see cref="RetainAlways"/>.</summary>
+    internal long Retained { get; set; } = limits.RetainedBytes;
+
+    /// <summary>Counts memory without a limit, for the little a deletion takes or gives back.</summary>
+    internal void RetainAlways(long bytes) => Retained -= bytes;
 
     /// <summary>Counts expanded bytes.</summary>
     internal void SpendBytes(int count)
@@ -95,6 +110,19 @@ internal sealed class Budget(KdbxLimits limits, CancellationToken cancel)
         _elements--;
         Check(_elements >= 0 && depth < limits.Depth);
     }
+
+    /// <summary>
+    /// Checks the length of a tag that is written. The parser reads some more before it takes a tag.
+    /// </summary>
+    internal void CheckTag(long length) => Check(length <= limits.StepBytes - ReadAhead);
+
+    /// <summary>Checks the header of a file, whose fields and items are as many as given.</summary>
+    internal void CheckHeader(int bytes, int fields, int items) =>
+        Check(
+            bytes <= limits.HeaderBytes
+                && fields <= limits.HeaderFields
+                && items <= limits.DictionaryItems
+        );
 
     /// <summary>Checks a number of objects.</summary>
     internal void CheckObjects(int count) => Check(count <= limits.Objects);

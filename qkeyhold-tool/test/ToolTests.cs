@@ -82,7 +82,7 @@ public sealed class ToolTests : IDisposable
             Not read: WrongKey
             Not read: WrongKeyOrDamaged
             Not read: NotADatabase
-            Cannot read a file: FileNotFoundException
+            Cannot read or write a file: FileNotFoundException
 
             """,
             Lines(_error)
@@ -93,17 +93,143 @@ public sealed class ToolTests : IDisposable
     public void A_cost_over_the_limit_is_shown_and_can_be_accepted()
     {
         var reader = new CostlyReader();
-        var tool = new Tool(reader, _passwords, _output, _error);
+        var tool = new Tool(reader, new KdbxWriter(), _passwords, _output, _error);
         string[] arguments = ["check", "key-xml2.keyx"];
 
-        Assert.Equal(1, tool.Run(arguments, _data));
+        Assert.Equal(1, tool.Run(arguments, _data, TestContext.Current.CancellationToken));
         Assert.Equal(
             "Over the limit: Argon2d, 3 passes, 4194304 KiB, 5 lanes. Use --any-cost to go on.",
             _error.ToString().Trim()
         );
-        Assert.Equal(1, tool.Run([.. arguments, "--any-cost"], _data));
+        Assert.Equal(
+            1,
+            tool.Run([.. arguments, "--any-cost"], _data, TestContext.Current.CancellationToken)
+        );
         Assert.Equal([false, true], reader.Allowed);
     }
+
+    [Fact]
+    public void Rewrite_writes_a_new_file_and_no_other()
+    {
+        using var folder = new TemporaryFolder();
+        var target = folder.File("mock.kdbx");
+
+        Assert.Equal(0, Run("rewrite", "keepass-41-aes-argon2id-password.kdbx", target));
+
+        Assert.Equal(
+            """
+            Format:         KDBX 4.1
+            Cipher:         Aes256
+            Compressed:     yes
+            Key derivation: Argon2id, 2 passes, 256 KiB, 2 lanes
+            Needs KDBX 4.1: GroupTags, QualityCheck, IconDetails, CustomDataTimes
+
+            """,
+            Lines(_output)
+        );
+        Assert.Equal(0, Run("check", target));
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Equal(
+                UnixFileMode.UserRead | UnixFileMode.UserWrite,
+                File.GetUnixFileMode(target)
+            );
+        }
+
+        var written = File.ReadAllBytes(target);
+        Assert.Equal(1, Run("rewrite", "keepass-41-aes-argon2id-password.kdbx", target));
+        Assert.Equal(1, Run("rewrite", target, target));
+        Assert.Equal(written, File.ReadAllBytes(target));
+        const string Refusal = "The target cannot be created, or it exists already.\n";
+        Assert.Equal(Refusal + Refusal, Lines(_error));
+    }
+
+    [Fact]
+    public void Rewrite_converts_an_old_version_only_when_told()
+    {
+        using var folder = new TemporaryFolder();
+        var target = folder.File("mock.kdbx");
+        string[] arguments = ["rewrite", "keepass-31-aes-aeskdf-password.kdbx", target];
+
+        Assert.Equal(1, Run(arguments));
+        Assert.Equal("Not written: OldVersion\n", Lines(_error));
+        Assert.Empty(Directory.GetFileSystemEntries(folder.Path));
+
+        Assert.Equal(0, Run([.. arguments, "--convert"]));
+        Assert.StartsWith("Format:         KDBX 4.0\n", Lines(_output), StringComparison.Ordinal);
+    }
+
+    /// <summary>A part of a database must not stay under the name of a whole one.</summary>
+    [Theory]
+    [InlineData("full", "Cannot read or write a file: IOException")]
+    [InlineData("limit", "The target is larger than the system allows.")]
+    [InlineData("cancel", "Canceled.")]
+    public void A_write_that_fails_leaves_no_file(string failure, string message)
+    {
+        using var folder = new TemporaryFolder();
+        using var cancel = new CancellationTokenSource();
+        Tool? tool = null;
+        var writer = new MockWriter(
+            (target, token) =>
+            {
+                Assert.True(tool!.IsWriting);
+                target.Write([1, 2, 3]);
+                Assert.Equal(3, target.Length);
+                cancel.Cancel();
+                throw failure switch
+                {
+                    "full" => new IOException("Full."),
+                    // As FileStream does at a limit of the size of files.
+                    "limit" => new ArgumentOutOfRangeException(nameof(target)),
+                    _ => new OperationCanceledException(token),
+                };
+            }
+        );
+        tool = new Tool(new KdbxReader(), writer, _passwords, _output, _error);
+
+        Assert.Equal(1, tool.Run(Rewrite(folder.File("a")), _data, cancel.Token));
+
+        Assert.False(tool.IsWriting);
+        Assert.Equal(message + "\n", Lines(_error));
+        Assert.Empty(Directory.GetFileSystemEntries(folder.Path));
+    }
+
+    /// <summary>
+    /// Someone who may change the folder puts another file under the name. Windows does not let them
+    /// while the target is open.
+    /// </summary>
+    [Fact]
+    public void A_file_of_someone_else_is_not_deleted()
+    {
+        using var folder = new TemporaryFolder();
+        var path = folder.File("a");
+        var writer = new MockWriter(
+            (target, _) =>
+            {
+                target.Write([1, 2, 3]);
+                target.Flush();
+                File.Move(path, folder.File("moved"));
+                File.WriteAllText(path, "other");
+                throw new IOException("Full.");
+            }
+        );
+        var tool = new Tool(new KdbxReader(), writer, _passwords, _output, _error);
+
+        Assert.Equal(1, tool.Run(Rewrite(path), _data, TestContext.Current.CancellationToken));
+
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Empty(Directory.GetFileSystemEntries(folder.Path));
+        }
+        else
+        {
+            Assert.Equal("other", File.ReadAllText(path));
+            Assert.Equal(0, new FileInfo(folder.File("moved")).Length);
+        }
+    }
+
+    private static string[] Rewrite(string target) =>
+        ["rewrite", "keepass-41-aes-argon2id-password.kdbx", target];
 
     /// <summary>What was typed can be a password in the wrong place, so it is not shown.</summary>
     [Theory]
@@ -120,6 +246,10 @@ public sealed class ToolTests : IDisposable
     [InlineData("check", "mock-file", "--key-file")]
     [InlineData("check", "mock-file", "--key-file", "a", "--key-file", "b")]
     [InlineData("info", "mock-file", "--any-cost")]
+    [InlineData("check", "mock-file", "--convert")]
+    [InlineData("rewrite", "mock-file")]
+    [InlineData("rewrite", "mock-file", "--convert")]
+    [InlineData("rewrite", "mock-file", "mock-target", "mock-secret")]
     public void A_wrong_command_line_shows_the_usage(params string[] arguments)
     {
         Assert.Equal(2, Run(arguments));
@@ -240,7 +370,11 @@ public sealed class ToolTests : IDisposable
         new(character, key, false, false, false);
 
     private int Run(params string[] arguments) =>
-        new Tool(new KdbxReader(), _passwords, _output, _error).Run(arguments, _data);
+        new Tool(new KdbxReader(), new KdbxWriter(), _passwords, _output, _error).Run(
+            arguments,
+            _data,
+            TestContext.Current.CancellationToken
+        );
 
     private sealed class MockPasswords : IPasswordSource
     {
@@ -256,6 +390,30 @@ public sealed class ToolTests : IDisposable
         {
             Calls.Add(call);
             return new SecretText(Value);
+        }
+    }
+
+    /// <summary>Fails as the test says.</summary>
+    private sealed class MockWriter(Action<Stream, CancellationToken> write) : IDatabaseWriter
+    {
+        public IOpenDatabase Create(NewDatabase settings) => throw new NotSupportedException();
+
+        public DeriveResult DeriveKey(
+            DatabaseCredentials credentials,
+            KeyDerivationCost cost,
+            CancellationToken cancel
+        ) => throw new NotSupportedException();
+
+        public WriteResult Write(
+            IOpenDatabase database,
+            Stream target,
+            DerivedKey key,
+            bool convertsOldVersion,
+            CancellationToken cancel
+        )
+        {
+            write(target, cancel);
+            throw new InvalidOperationException("No failure.");
         }
     }
 

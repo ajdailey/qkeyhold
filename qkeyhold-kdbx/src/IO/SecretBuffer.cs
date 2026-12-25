@@ -21,6 +21,9 @@ internal sealed class SecretBuffer : IDisposable
     /// <summary>The bytes held.</summary>
     internal Span<byte> Span => _bytes.AsSpan(0, Length);
 
+    /// <summary>The bytes held, valid until the next change.</summary>
+    internal ReadOnlyMemory<byte> Memory => _bytes.AsMemory(0, Length);
+
     /// <summary>Room behind the bytes held, at least one byte and at least the size asked for.</summary>
     internal Span<byte> GetSpan(int size = 1)
     {

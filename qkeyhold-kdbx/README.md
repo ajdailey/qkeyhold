@@ -1,18 +1,20 @@
 # qkeyhold-kdbx
 
-Reads KeePass databases (`.kdbx`) of version 3.1, 4.0 and 4.1. It cannot write one.
+Reads KeePass databases (`.kdbx`) of version 3.1, 4.0 and 4.1, changes them in memory
+and writes them to a stream as 4.0 or 4.1. It opens and replaces no file itself.
 The module references `qkeyhold-core` and BouncyCastle, and nothing in the program
 uses it yet; [`qkeyhold-tool`](../qkeyhold-tool/README.md) does.
 
 | Namespace | Contents |
 |---|---|
-| `QKeyhold.Kdbx` | `KdbxReader`, the only public way in: it implements `IDatabaseReader` of `qkeyhold-core`. `KdbxLimits` |
-| `Model` | `KdbxDatabase` and everything a file holds |
+| `QKeyhold.Kdbx` | `KdbxReader` and `KdbxWriter`, which implement `IDatabaseReader` and `IDatabaseWriter` of `qkeyhold-core`. `KdbxLimits` |
+| `Model` | `KdbxDatabase` and everything a file holds. Other modules read it; only `Editing` changes it |
+| `Editing` | `KdbxEditor`: every change of a database |
 | `Format` | Header, dictionaries, key derivation settings, inner header |
 | `Crypto` | Composite key, key files, AES-KDF, Argon2, keys of the file, ChaCha20, Salsa20 |
-| `IO` | Block checks, decryption, gzip, the count of expanded bytes, `SecretBuffer` |
+| `IO` | Blocks, encryption and gzip in both directions, the count of expanded bytes, `SecretBuffer` |
 | `Memory` | `SecretPool`: the values of an open database. `ModelSize`: the memory its parts take |
-| `Xml` | The document, read once from start to end |
+| `Xml` | The document, read and written once from start to end |
 
 Documents:
 
@@ -78,6 +80,14 @@ memory or time is spent. A value over a limit is refused, never lowered.
 100,000 entries with 3 older versions each open and hold 518 MiB. With 10 they are
 1.2 GB of XML and are refused by the content limit.
 
+Measured while writing, on an 8-core desktop computer of 2018 with one round of AES-KDF:
+
+| Database | Time | Memory added |
+|---|---|---|
+| 100,000 entries, compressed | 1.1 s | 7 MiB |
+| Attachment of 100 MiB, random bytes, compressed | 2.6 s | 10 MiB |
+| The same, not compressed | 0.4 s | 9 MiB |
+
 The process takes more while it opens a file, because the buffer of a value grows by
 doubling and the value is then copied:
 
@@ -102,12 +112,12 @@ stopped in Argon2 with one lane: that call runs to its end, and the result is dr
   is read as LF; one written as `&#xD;` stays CR.
 - A property is null when the file does not have the element.
 - An element the model has no place for is kept in `UnknownElements` of its parent,
-  with its index among all children. So is a second one of a kind that belongs there
-  once, and a value in a wrong form.
+  with its index among all children, its attributes and what is protected in it. So is a
+  second one of a kind that belongs there once, and a value in a wrong form.
 - `HeaderHash` in a KDBX 4 document is dropped without a reason: a save must leave it out
   or compute it again.
-- `ReadOnlyReasons` says why a save could lose something. A save must refuse while it
-  is not empty.
+- `ReadOnlyReasons` says why a save would lose or change something. `KdbxEditor` and
+  `KdbxWriter` refuse the database while it is not empty.
 - What the model cannot hold and no known client writes is refused as `InvalidContent`: a
   comment, a processing instruction, an encoding other than UTF-8, Base64 with extra
   characters, data behind the compressed content.
@@ -116,6 +126,97 @@ stopped in Argon2 with one lane: that call runs to its end, and the result is dr
   read that is running sees its whole value, and the clearing follows it. A later read
   throws `ObjectDisposedException`. Neither waits for the other, so the function may
   read more values and dispose the database.
+
+| Reason | Found in the file |
+|---|---|
+| `NewerVersion` | A minor version above 4.1 |
+| `UnknownHeaderItem` | An end field or a dictionary with other content than the format has. A field of KDBX 3.1 in KDBX 4, or the reverse |
+| `UnknownInnerHeaderItem` | An attachment with an unknown flag |
+| `UnknownContent` | An element the format has, twice, in a wrong place or in a namespace; an unknown attribute of a known element; text between elements; an attribute `Ref` anywhere in an unknown element, because a save numbers the attachments anew and leaves out those no entry has |
+| `UnreadableValue` | A number, time, choice or identity in a wrong form |
+| `MissingContent` | A group or an entry without its UUID, or an attachment without content |
+| `TrailingData` | Bytes behind the end |
+
+Other elements, fields of both headers and dictionary items that the format does not have
+are no reason: an edit and a save keep them. A copy or an older version of an item has
+them too.
+
+## Changing a database
+
+`KdbxEditor` makes each change as one operation: as a whole, or not at all with an
+`EditException`. `Change` gives the caller a draft, and the entry or group takes its
+content after the function has returned. A draft used later throws
+`InvalidOperationException`. So does a second operation or write at the same time.
+
+| Operation | Effect |
+|---|---|
+| `AddGroup`, `AddEntry` | New random UUID, times of now |
+| `Change` | An entry keeps its old content as a version, unless nothing is different. Then the oldest versions above `HistoryMaxItems` or `HistoryMaxSize` go; no value and -1 are no limit. A version larger than the size limit is not kept |
+| `Change` of the database | Name, description, custom data and icons. A removed icon goes from every group, entry and version, and into `DeletedObjects` |
+| `Move` | Sets `PreviousParentGroup` and `LocationChanged`. Within the same group only the order changes |
+| `Duplicate` | New UUIDs, no history |
+| `Recycle` | Moves to the recycle bin, which is created when missing. Returns false, and changes nothing, when the database uses no bin or the item is in it |
+| `Restore` | Moves back to the previous group, or to the root group when that is gone, in the bin or in the restored group |
+| `Delete`, `EmptyBin` | For good. Each entry and group is added to `DeletedObjects` |
+| `RestoreVersion`, `DeleteVersion` | The present content becomes a version first |
+
+- Attachments of the same content share one value.
+- A text that is not protected can hold no control character but tab and line ends, and
+  not U+FFFE or U+FFFF. `KdbxEditor.IsStorable` tells. A protected value can.
+- An edit is refused with `TooDeep` for groups below level 200 or for content nested beyond
+  the depth limit, and with `TooLarge` for more memory, longer lists or a higher count of
+  groups, entries with versions, attachments, unknown elements or elements than the reader
+  takes. An entry that changes counts one version more, unless the history drops one.
+- Only the save checks the size of the content. A value that versions or copies share takes
+  memory once and is written each time, so `Write` can return `TooLarge` after edits that
+  were accepted. The database stays as it is: delete versions or items and save again.
+- An edit that fails gives its memory back. Replaced and deleted values stay in memory
+  until the database is disposed and count against the memory limit. `Delete`,
+  `EmptyBin` and `DeleteVersion` work at that limit too, but only a save and a new
+  `Open` make room. They also work at the limits of the counts, and make room there.
+- `DeletedObjects` holds 1,000,000 notes at most. When it is full, a deletion drops the
+  oldest ones, those without a time first, and is never refused. A merge can then bring
+  back what a dropped note named. Dropped notes give their memory back, but not that of
+  unknown elements in them.
+- `SetAutoTypeWindows` replaces the list. A window keeps its unknown elements when one of
+  the same title and sequence was there, or else one of the same title.
+- The recycle bin is never the root group or one of two groups with the same identity,
+  whatever the file says. `Recycle` then creates a new one.
+- Custom data and icons get a time of change only when they had one or the database is
+  KDBX 4.1, and icons a name only when the caller gives one: both need 4.1.
+- An icon is an image nobody has checked. A decoder needs limits of its own.
+
+## Writing a database
+
+`KdbxWriter.Write` takes the database, a stream and a `DerivedKey`: the one `Open`
+returned, so that no key derivation runs, or a new one of `DeriveKey` with a new salt.
+
+| Point | What is written |
+|---|---|
+| Version | 4.0, or 4.1 when the database had it or its content needs it. `Written.NewerContent` names that content: tags of a group, `QualityCheck` off, name or time of an icon, time of a custom data item |
+| Version 3.1 | Refused as `OldVersion` until the caller sets `convertsOldVersion`. It becomes 4.0 or 4.1. The key derivation stays unless the caller derives another key. Times change to the form of KDBX 4, attachments move to the inner header, the header hash goes |
+| Cipher, compression, cost | As in the header of the database |
+| Master seed, start value or nonce, key of the protected values | New for every write, from `RandomNumberGenerator` |
+| Protected values | ChaCha20 |
+| Attachments | Each content once. One that no entry or version refers to is left out |
+| Unknown elements, header fields and dictionary items | As they were read, elements at their place among the others. Known elements go into the order of the schema, so other ones can come to stand before an unknown element |
+| Times | Whole seconds. A time as text, the form of KDBX 3.1, can have a fraction in a file of any version. It is dropped without a message |
+| `Generator` | `QKeyhold` |
+
+- Only `Written` means a good file. The caller discards the target after every other
+  result and every exception. Most hold a part that no program opens, but when only the
+  last step failed the file can be whole.
+- After `Written`, `Open` takes the file under the same `KdbxLimits`: the writer counts
+  content, elements, objects, depth, header and memory as the reader does, and refuses
+  the rest as `TooLarge`. Before it replaces a file, a caller still opens the new one:
+  that finds a fault of the disk too.
+- A new key needs a cost that other programs take: 1 to 2^31 - 2 rounds or passes, and
+  Argon2 in the range of its RFC. `DeriveKey` refuses another as
+  `UnsupportedKeyDerivation`. `Write` throws `ArgumentException` for a cipher, function,
+  key length or salt the format does not have.
+- The database can be disposed on another thread meanwhile. The write then ends with
+  `Closed` or has every value.
+- CR in a text is written as `&#xD;`.
 
 ## Where a secret can outlive its buffer
 
@@ -129,6 +230,7 @@ the garbage collector reuses the memory.
 | BouncyCastle, `KeyParameter` | The key of the ChaCha20 or Salsa20 stream |
 | `Aes`, `HMACSHA256`, `IncrementalHash` of .NET | Keys in native memory; .NET clears them on `Dispose` |
 | `CryptoStream`, `DeflateStream` | A few KiB of decrypted content |
+| `GZipStream`, in a write | The last 32 KiB of the content and tables over them, in native memory |
 | `XmlReader` | Its text buffers: every value that is not protected, and protected ones as Base64 of the encrypted bytes. For an XML key file: the text of the file, with the key |
 | `KdbxHeader`, the inner key of KDBX 3.1 | The key of the protected values, which that format stores unencrypted |
 

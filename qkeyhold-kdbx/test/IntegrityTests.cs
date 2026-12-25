@@ -308,7 +308,11 @@ public sealed class IntegrityTests
         try
         {
             var result = Fixture.Open(file, credentials);
-            (result as OpenResult.Opened)?.Database.Dispose();
+            if (result is OpenResult.Opened(var database, var key))
+            {
+                key.Dispose();
+                database.Dispose();
+            }
         }
         catch (Exception e)
         {

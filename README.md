@@ -70,9 +70,9 @@ Each bundle carries the .NET runtime, so it needs no installed .NET.
 
 | Path | Contents |
 |---|---|
-| `qkeyhold-core/` | Settings folder rules, operating system seam, background workers, safe files and paths, logs, secrets, the interface for reading a database; no Avalonia |
-| `qkeyhold-kdbx/` | Reads `.kdbx` databases; not connected to the program yet |
-| `qkeyhold-tool/` | Developer tool that checks whether a database can be read; in no bundle |
+| `qkeyhold-core/` | Settings folder rules, operating system seam, background workers, safe files and paths, logs, secrets, the interfaces for reading and writing a database; no Avalonia |
+| `qkeyhold-kdbx/` | Reads, changes and writes `.kdbx` databases; not connected to the program yet |
+| `qkeyhold-tool/` | Developer tool that checks whether a database can be read and written; in no bundle |
 | `qkeyhold-app/` | Command line, commands and shortcuts, settings, controllers, view contracts, user-facing text; no Avalonia |
 | `qkeyhold-ui-avalonia/` | Avalonia views and the UI thread dispatcher |
 | `qkeyhold-launcher/` | Entry point, composition, architecture tests |

@@ -110,6 +110,7 @@ public sealed class DocumentTests
             "<New/>"
         );
 
+        // Of the second name, not of the unknown elements.
         Assert.Equal([ReadOnlyReason.UnknownContent], database.ReadOnlyReasons);
         var group = database.Root.Group;
         Assert.Equal("n", group.Name);
@@ -443,7 +444,7 @@ public sealed class DocumentTests
         file.InnerFields.Add((3, [1, (byte)'b']));
         file.InnerFields.Add((77, [9]));
         using var database = MockDocument.Open(file);
-        Assert.Equal([ReadOnlyReason.UnknownInnerHeaderItem], database.ReadOnlyReasons);
+        Assert.Empty(database.ReadOnlyReasons);
         Assert.Equal("b", database.Root.Group.Entries[0].Attachments[0].Content.Text());
         Assert.Equal(77, Assert.Single(database.UnknownInnerFields).Id);
 

@@ -19,6 +19,8 @@ public sealed class CallRules
     private const string _files =
         @"^System\.IO\.(File::(Move|Delete|Replace)|FileInfo::(MoveTo|Delete|Replace)|Directory(Info)?::(Move|MoveTo|Delete)|FileSystemInfo::Delete)$";
 
+    private const string _streamNames = @"^System\.IO\.FileStream::get_Name$";
+
     private static readonly Assembly[] _samples = [typeof(CallRuleSamples).Assembly];
 
     [Fact]
@@ -55,6 +57,11 @@ public sealed class CallRules
             )
         );
 
+    /// <summary>A stream made from a handle, as on Windows, has a text in place of its path.</summary>
+    [Fact]
+    public void Nothing_takes_a_path_from_a_stream() =>
+        Assert.Empty(Find(Shipped.All, _streamNames));
+
     [Fact]
     public void Only_an_event_handler_is_async_void() => Assert.Empty(AsyncVoid(Shipped.All));
 
@@ -62,6 +69,7 @@ public sealed class CallRules
     [InlineData(_background, "Starts")]
     [InlineData(_blocking, "Blocks")]
     [InlineData(_files, "Files")]
+    [InlineData(_streamNames, "Names")]
     public void Each_call_rule_finds_every_sample_that_breaks_it(string rule, string prefix) =>
         Assert.Equal(
             Samples(prefix),

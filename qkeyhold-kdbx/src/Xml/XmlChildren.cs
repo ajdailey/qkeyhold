@@ -39,10 +39,16 @@ internal sealed class XmlChildren(XmlCursor cursor, KdbxNode node, int depth)
     /// <summary>Reads a free text.</summary>
     internal string Text() => cursor.ReadString();
 
-    /// <summary>Keeps the child, which is unknown or there for the second time.</summary>
+    /// <summary>
+    /// Keeps the child, which has no place in the model. One the format knows is a reason not to save, also
+    /// in a namespace: the model could not keep that, and other programs read the element as the known one.
+    /// </summary>
     internal void Unknown()
     {
-        cursor.Note(ReadOnlyReason.UnknownContent);
+        if (ElementNames.Has(cursor.LocalName))
+        {
+            cursor.Note(ReadOnlyReason.UnknownContent);
+        }
         node.AddUnknown(cursor.ReadUnknown(_index));
     }
 }

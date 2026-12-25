@@ -17,6 +17,7 @@ loosen a rule to pass a build.
 | No `Wait`, `Result` or `GetResult` on a task or value task, `Process.WaitForExit`, `Thread.Sleep` or `Join`, and no blocking wait for a semaphore, wait handle, event, countdown, barrier or monitor, except in `Gui` after the UI loop has ended and in the held-file retry of `WindowsTraits` | A blocked UI thread freezes every window |
 | `async void` only in event handlers | Its failure reaches no caller |
 | Files are moved, replaced and deleted only through `OsTraits.MoveFile` and `DeleteFile` | On Windows a file another program holds open fails all three, so the seam tries again |
+| Nothing reads `FileStream.Name` | A stream made from a handle, as `OsTraits.OpenOwnerOnly` returns on Windows, has no path there |
 | Avalonia's `Dispatcher` only in `AvaloniaUiDispatcher` | One route onto the UI thread |
 
 `SecurityRules` checks what shipped code may call. Samples that break each rule

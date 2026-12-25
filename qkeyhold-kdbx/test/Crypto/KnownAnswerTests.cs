@@ -5,7 +5,6 @@ using Org.BouncyCastle.Crypto.Parameters;
 using QKeyhold.Core.Databases;
 using QKeyhold.Core.Security;
 using QKeyhold.Kdbx.Crypto;
-using QKeyhold.Kdbx.Model;
 
 namespace QKeyhold.Kdbx.Tests.Crypto;
 
@@ -82,11 +81,11 @@ public sealed class KnownAnswerTests
         using var key = new SecretBytes("password"u8);
         using var derived = Argon2.Derive(
             key,
-            new KeyDerivationSettings(
-                new KeyDerivationCost(function, passes, memory * 1024, lanes),
-                "somesalt"u8.ToArray(),
-                version
-            ),
+            new KeyDerivationCost(function, passes, memory * 1024, lanes)
+            {
+                Argon2Version = version,
+            },
+            "somesalt"u8.ToArray(),
             TestContext.Current.CancellationToken
         );
 

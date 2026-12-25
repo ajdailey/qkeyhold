@@ -10,12 +10,13 @@ internal static class MockDocument
     internal static KdbxDatabase Open(MockFile file) => Open(file.Build());
 
     /// <summary>Opens a file that must open.</summary>
-    internal static KdbxDatabase Open(byte[] file)
+    internal static KdbxDatabase Open(byte[] file) => Open(file, new KdbxLimits());
+
+    /// <summary>Opens a file that must open under limits.</summary>
+    internal static KdbxDatabase Open(byte[] file, KdbxLimits limits)
     {
         using var credentials = Fixture.Credentials(Fixture.Password);
-        return Assert.IsType<KdbxDatabase>(
-            Assert.IsType<OpenResult.Opened>(Fixture.Open(file, credentials)).Database
-        );
+        return Fixture.Opened(Fixture.Open(file, credentials, new KdbxReader(limits)));
     }
 
     /// <summary>Opens a file and returns why it is for reading only.</summary>

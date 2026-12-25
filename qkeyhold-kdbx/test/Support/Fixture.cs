@@ -33,9 +33,15 @@ internal static class Fixture
     internal static KdbxDatabase Open(string name, string? password, string? keyFile = null)
     {
         using var credentials = Credentials(password, keyFile);
-        return Assert.IsType<KdbxDatabase>(
-            Assert.IsType<OpenResult.Opened>(Open(Read(name), credentials)).Database
-        );
+        return Opened(Open(Read(name), credentials));
+    }
+
+    /// <summary>The database of a file that must have opened, without the key.</summary>
+    internal static KdbxDatabase Opened(OpenResult result)
+    {
+        var opened = Assert.IsType<OpenResult.Opened>(result);
+        opened.Key.Dispose();
+        return Assert.IsType<KdbxDatabase>(opened.Database);
     }
 
     internal static OpenResult Open(byte[] file, DatabaseCredentials credentials) =>

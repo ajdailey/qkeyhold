@@ -222,19 +222,19 @@ public sealed class RetainedMemoryTests
     [Fact]
     public void The_count_is_not_less_than_what_the_runtime_takes()
     {
-        Check(() => new KdbxEntry { Fields = { new KdbxField() }, Attachments = { new() } });
-        Check(() => new KdbxGroup { Entries = { null! }, Groups = { null! } });
+        Check(() => new KdbxEntry { FieldList = { new KdbxField() }, AttachmentList = { new() } });
+        Check(() => new KdbxGroup { EntryList = { null! }, GroupList = { null! } });
         Check(() => new KdbxTimes());
         Check(() => new KdbxField());
         Check(() => new KdbxAttachment());
-        Check(() => new KdbxAutoType { Windows = { null! } });
+        Check(() => new KdbxAutoType { WindowList = { null! } });
         Check(() => new KdbxAutoTypeWindow());
         Check(() => new KdbxCustomData());
         Check(() => new KdbxIcon());
         Check(() => new KdbxDeletedObject());
         Check(() => new KdbxMeta());
         Check(() => new KdbxMemoryProtection());
-        Check(() => new KdbxList<KdbxEntry> { Items = { null! } });
+        Check(() => new KdbxList<KdbxEntry> { ItemList = { null! } });
         var text = new string('a', 1000);
         Assert.InRange(Allocated(() => new string('b', 1001)), 1, ModelSize.Of(text) + 8);
         Assert.InRange(

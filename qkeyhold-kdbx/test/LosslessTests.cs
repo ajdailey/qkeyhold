@@ -97,6 +97,90 @@ public sealed class LosslessTests
         Assert.Equal([ReadOnlyReason.UnknownContent], MockDocument.Reasons(file));
     }
 
+    /// <summary>
+    /// What a save would lose or put elsewhere is a reason to read only. The names are of the format, so
+    /// programs would take one or the other of two, and some look past a namespace.
+    /// </summary>
+    [Theory]
+    [InlineData("<Name>a</Name><Name>b</Name>")]
+    [InlineData("<Name a=\"1\">a</Name>")]
+    [InlineData("<Times a=\"1\"/>")]
+    [InlineData("<Times/><Times/>")]
+    [InlineData("text")]
+    [InlineData("<DeletedObjects/>")]
+    [InlineData("<Entry xmlns=\"mock\"><UUID>AgAAAAAAAAAAAAAAAAAAAA==</UUID></Entry>")]
+    [InlineData("<m:Name xmlns:m=\"mock\">a</m:Name>")]
+    // The number of an attachment, which a save counts anew, wherever a program put it.
+    [InlineData("<Mock Ref=\"0\"/>")]
+    [InlineData("<Mock><Inner><Mock m:Ref=\"0\" xmlns:m=\"mock\"/></Inner></Mock>")]
+    public void Content_a_save_would_change_is_flagged(string inGroup) =>
+        Assert.Equal(
+            [ReadOnlyReason.UnknownContent],
+            MockDocument.Reasons(MockFile.Version4(MockFile.Wrap(inGroup)))
+        );
+
+    /// <summary>A name that only looks like one of the format is unknown and stays.</summary>
+    [Theory]
+    [InlineData("<name/>")]
+    [InlineData("<Entry.Mock/>")]
+    [InlineData("<m:Mock xmlns:m=\"mock\" m:a=\"1\"><m:Inner/></m:Mock>")]
+    [InlineData("<Mock><Entry/><Name>a</Name></Mock>")]
+    [InlineData("<Mock ref=\"0\" Reference=\"0\"/>")]
+    public void Unknown_content_is_not_flagged(string inGroup) =>
+        Assert.Empty(MockDocument.Reasons(MockFile.Version4(MockFile.Wrap(inGroup))));
+
+    /// <summary>
+    /// Only the attachments of entries are written, and get new numbers. The reference would name
+    /// another content or none.
+    /// </summary>
+    [Fact]
+    public void An_attachment_of_unknown_content_makes_the_database_read_only()
+    {
+        const string Of = "<Binary><Key>f</Key><Value Ref=\"{0}\"/></Binary>";
+        var file = MockFile.Version4(
+            MockFile.Wrap(
+                MockFile.Entry(
+                    Of.Replace("{0}", "1", StringComparison.Ordinal)
+                        + $"<Mock>{Of.Replace("{0}", "0", StringComparison.Ordinal)}</Mock>"
+                )
+            )
+        );
+        file.InnerFields.Add((3, [0, (byte)'a']));
+        file.InnerFields.Add((3, [0, (byte)'b']));
+        using var database = MockDocument.Open(file);
+
+        Assert.Equal([ReadOnlyReason.UnknownContent], database.ReadOnlyReasons);
+        using var key = Saved.Key();
+        Assert.Equal(
+            new WriteResult.Refused(WriteError.ReadOnly),
+            Saved.Write(database, key).Result
+        );
+    }
+
+    /// <summary>
+    /// The list of the attachments and two fields of the header have another meaning or none in KDBX 4.
+    /// </summary>
+    [Fact]
+    public void Content_a_conversion_would_change_is_flagged()
+    {
+        const string Hash = "<HeaderHash>{hash}</HeaderHash>";
+        var document = MockFile.Wrap("<Mock/>", Hash + "<Mock/>");
+        Assert.Empty(MockDocument.Reasons(MockFile.Version3(document).Plus(77, [1])));
+        Assert.Equal(
+            [ReadOnlyReason.UnknownContent],
+            MockDocument.Reasons(
+                MockFile.Version3(MockFile.Wrap("", Hash + "<Binaries><Mock/></Binaries>"))
+            )
+        );
+        foreach (var id in (byte[])[11, 12])
+        {
+            Assert.Equal(
+                [ReadOnlyReason.UnknownHeaderItem],
+                MockDocument.Reasons(MockFile.Version3().Plus(id, [1]))
+            );
+        }
+    }
+
     [Theory]
     [InlineData("us-ascii")]
     [InlineData("iso-8859-1")]

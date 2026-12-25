@@ -12,6 +12,12 @@ public abstract class KdbxNode
     public IReadOnlyList<UnknownElement> UnknownElements => _unknown ?? [];
 
     internal void AddUnknown(UnknownElement element) => (_unknown ??= []).Add(element);
+
+    /// <summary>
+    /// Takes over the unknown elements of another node. Both share the list, which nothing changes once
+    /// the file is read.
+    /// </summary>
+    internal void ShareUnknown(KdbxNode from) => _unknown = from._unknown;
 }
 
 /// <summary>A list in the document, which can hold unknown elements too.</summary>
@@ -19,7 +25,9 @@ public abstract class KdbxNode
 public sealed class KdbxList<T> : KdbxNode
 {
     /// <summary>The items in the order of the file.</summary>
-    public IList<T> Items { get; } = new List<T>();
+    public IReadOnlyList<T> Items => ItemList;
+
+    internal List<T> ItemList { get; } = [];
 }
 
 /// <summary>An element kept as it was in the file.</summary>

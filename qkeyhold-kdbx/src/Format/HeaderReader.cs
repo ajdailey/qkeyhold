@@ -8,6 +8,7 @@ namespace QKeyhold.Kdbx.Format;
 
 /// <summary>The header of a file and the values only the reader needs.</summary>
 /// <param name="Header">The settings.</param>
+/// <param name="Salt">The salt of the key derivation.</param>
 /// <param name="Bytes">The header as it is in the file.</param>
 /// <param name="Hmac">KDBX 4: the HMAC of the header, not verified yet.</param>
 /// <param name="MasterSeed">The seed of the keys.</param>
@@ -16,6 +17,7 @@ namespace QKeyhold.Kdbx.Format;
 /// <param name="StartBytes">KDBX 3.1: what the decrypted content starts with.</param>
 internal sealed record FileHeader(
     KdbxHeader Header,
+    ReadOnlyMemory<byte> Salt,
     byte[] Bytes,
     byte[] Hmac,
     byte[] MasterSeed,
@@ -131,7 +133,12 @@ internal sealed class HeaderReader(KdbxLimits limits, Findings findings, Cancell
             }
             if (!IsKnown(id, major))
             {
-                findings.Add(ReadOnlyReason.UnknownHeaderItem);
+                // A field of the other version: a KDBX 4 file with it can be refused by other programs or
+                // opened with another key, also after a conversion.
+                if (IsKnown(id, 3) || IsKnown(id, 4))
+                {
+                    findings.Add(ReadOnlyReason.UnknownHeaderItem);
+                }
                 _unknown.Add(new UnknownField(number, value.Span.ToArray()));
             }
             else if (!_fields.TryAdd(id, value.Span.ToArray()))
@@ -169,17 +176,14 @@ internal sealed class HeaderReader(KdbxLimits limits, Findings findings, Cancell
 
     private FileHeader Interpret(int major, int minor, byte[] bytes, byte[] hmac)
     {
-        var id = new Guid(Field(HeaderField.Cipher, 16), bigEndian: true);
-        var cipher =
-            id == new Guid("31C1F2E6-BF71-4350-BE58-05216AFC5AFF") ? DatabaseCipher.Aes256
-            : id == new Guid("D6038A2B-8B6F-4CB5-A524-339A31DBB59A") ? DatabaseCipher.ChaCha20
-            : throw new KdbxException(DatabaseError.UnsupportedCipher);
+        var cipher = CipherIds.Find(new Guid(Field(HeaderField.Cipher, 16), bigEndian: true))
+            ?? throw new KdbxException(DatabaseError.UnsupportedCipher);
         var compression = Number(HeaderField.Compression);
         if (compression > 1)
         {
             throw new KdbxException(DatabaseError.UnsupportedCompression);
         }
-        var derivation =
+        var (cost, salt) =
             major == 4
                 ? KeyDerivationReader.Read(
                     VariantReader.Read(
@@ -188,7 +192,7 @@ internal sealed class HeaderReader(KdbxLimits limits, Findings findings, Cancell
                         findings
                     )
                 )
-                : new KeyDerivationSettings(
+                : (
                     new KeyDerivationCost(
                         KeyDerivationFunction.AesKdf,
                         BinaryPrimitives.ReadUInt64LittleEndian(
@@ -197,13 +201,11 @@ internal sealed class HeaderReader(KdbxLimits limits, Findings findings, Cancell
                         0,
                         1
                     ),
-                    Field(HeaderField.TransformSeed, SeedBytes),
-                    0
+                    Field(HeaderField.TransformSeed, SeedBytes)
                 );
         var header = new KdbxHeader
         {
-            Summary = new DatabaseHeader(major, minor, cipher, compression == 1, derivation.Cost),
-            KeyDerivation = derivation,
+            Summary = new DatabaseHeader(major, minor, cipher, compression == 1, cost),
             PublicCustomData = _fields.TryGetValue(HeaderField.PublicCustomData, out var data)
                 ? VariantReader.Read(data, limits.DictionaryItems, findings)
                 : null,
@@ -211,6 +213,7 @@ internal sealed class HeaderReader(KdbxLimits limits, Findings findings, Cancell
         };
         return new FileHeader(
             header,
+            salt,
             bytes,
             hmac,
             Field(HeaderField.MasterSeed, SeedBytes),

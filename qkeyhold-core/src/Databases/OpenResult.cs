@@ -7,7 +7,11 @@ public abstract record OpenResult
 
     /// <summary>The database is open.</summary>
     /// <param name="Database">The receiver disposes it.</param>
-    public sealed record Opened(IOpenDatabase Database) : OpenResult;
+    /// <param name="Key">
+    /// The key the file was opened with, for <see cref="IDatabaseWriter.Write"/>. The receiver disposes
+    /// it, at once when it will not write.
+    /// </param>
+    public sealed record Opened(IOpenDatabase Database, DerivedKey Key) : OpenResult;
 
     /// <summary>
     /// The key derivation costs more than the limits allow, and nothing was derived. Show the cost

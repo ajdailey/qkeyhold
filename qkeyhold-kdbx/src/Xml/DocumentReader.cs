@@ -19,7 +19,7 @@ internal sealed class DocumentReader(
 {
     /// <summary>Reads the whole document.</summary>
     /// <param name="file">Receives unknown children of the root element.</param>
-    internal (KdbxMeta Meta, KdbxRoot Root, DatabaseContents Contents) Read(KdbxNode file)
+    internal (KdbxMeta Meta, KdbxRoot Root) Read(KdbxNode file)
     {
         var entries = new EntryReader(cursor);
         KdbxMeta? meta = null;
@@ -47,7 +47,7 @@ internal sealed class DocumentReader(
             throw new KdbxException(DatabaseError.InvalidContent);
         }
         entries.Resolve(attachments);
-        return (meta, root, entries.Contents);
+        return (meta, root);
     }
 
     private KdbxMeta ReadMeta()
@@ -207,6 +207,8 @@ internal sealed class DocumentReader(
             }
             else
             {
+                // The list is not written, so its children lose their place.
+                cursor.Note(ReadOnlyReason.UnknownContent);
                 children.Unknown();
             }
         }
@@ -334,7 +336,7 @@ internal sealed class DocumentReader(
         {
             if (children.Name == name)
             {
-                list.Items.Add(read());
+                list.ItemList.Add(read());
                 cursor.CheckObjects(list.Items.Count);
             }
             else

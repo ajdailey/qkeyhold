@@ -45,6 +45,18 @@ internal static class ModelSize
             : size;
     }
 
+    /// <summary>An attribute with its name and its value.</summary>
+    internal static long OfAttribute(string name, string value) =>
+        Attribute
+        + OfName(name)
+        + Of(value)
+        // The parser keeps the address of a namespace like a name.
+        + (
+            name == "xmlns" || name.StartsWith("xmlns:", StringComparison.Ordinal)
+                ? NamePlace + Of(value)
+                : 0
+        );
+
     /// <summary>A node without its texts, its values and its unknown elements.</summary>
     internal static long Of(KdbxNode node) =>
         node switch

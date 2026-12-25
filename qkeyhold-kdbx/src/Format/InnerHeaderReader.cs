@@ -22,19 +22,11 @@ internal sealed record InnerHeader(
 /// <summary>Reads the decrypted fields that stand before the document in KDBX 4.</summary>
 internal static class InnerHeaderReader
 {
-    private const byte End = 0;
-    private const byte Cipher = 1;
-    private const byte Key = 2;
-    private const byte Attachment = 3;
-
-    /// <summary>The flag of an attachment to be protected; no other is known.</summary>
-    private const byte ProtectedFlag = 1;
-
     /// <summary>Reads the fields.</summary>
     /// <param name="content">The decrypted and expanded content.</param>
     /// <param name="pool">Keeps the attachments and the unknown fields.</param>
     /// <param name="budget">Bounds their number and memory.</param>
-    /// <param name="findings">Learns of unknown fields and flags.</param>
+    /// <param name="findings">Learns of unknown flags.</param>
     /// <param name="cancel">Ends the reading.</param>
     internal static InnerHeader Read(
         Stream content,
@@ -56,7 +48,7 @@ internal static class InnerHeaderReader
             id = source.ReadByte();
             var size = source.ReadInt32();
             Demand(size >= 0);
-            var isAttachment = id == Attachment;
+            var isAttachment = id == InnerField.Attachment;
             byte flags = 0;
             if (isAttachment)
             {
@@ -68,38 +60,37 @@ internal static class InnerHeaderReader
             source.Read(value, size);
             switch (id)
             {
-                case End:
+                case InnerField.End:
                     Demand(size == 0);
                     break;
-                case Cipher:
+                case InnerField.Cipher:
                     Demand(kind is null && size == sizeof(int));
                     kind = (InnerCipherKind)BinaryPrimitives.ReadInt32LittleEndian(value.Span);
                     break;
-                case Key:
+                case InnerField.Key:
                     Demand(key.Length == 0 && size > 0);
                     value.Span.CopyTo(key.GetSpan(size));
                     key.Advance(size);
                     break;
-                case Attachment:
-                    if ((flags & ~ProtectedFlag) != 0)
+                case InnerField.Attachment:
+                    if ((flags & ~InnerField.ProtectedFlag) != 0)
                     {
                         findings.Add(ReadOnlyReason.UnknownInnerHeaderItem);
                     }
                     budget.Retain(ModelSize.AttachmentPlace);
                     attachments.Add(
                         attachments.Count,
-                        pool.Take(value, (flags & ProtectedFlag) != 0)
+                        pool.Take(value, (flags & InnerField.ProtectedFlag) != 0)
                     );
                     budget.CheckObjects(attachments.Count);
                     break;
                 default:
-                    findings.Add(ReadOnlyReason.UnknownInnerHeaderItem);
                     budget.Retain(ModelSize.UnknownPart);
                     unknown.Add(new UnknownInnerField(id, pool.Take(value, false)));
                     budget.CheckObjects(unknown.Count);
                     break;
             }
-        } while (id != End);
+        } while (id != InnerField.End);
         Demand(kind is not null && key.Length > 0);
         return new InnerHeader(
             kind!.Value,

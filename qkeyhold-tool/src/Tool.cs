@@ -8,18 +8,20 @@ namespace QKeyhold.Tool;
 
 /// <summary>Runs one command. It shows settings and counts, and never a name or a value.</summary>
 /// <param name="reader">Reads the database.</param>
+/// <param name="writer">Writes it.</param>
 /// <param name="passwords">Gives the password.</param>
 /// <param name="output">Receives the result.</param>
 /// <param name="error">Receives an error.</param>
 internal sealed class Tool(
     IDatabaseReader reader,
+    IDatabaseWriter writer,
     IPasswordSource passwords,
     TextWriter output,
     TextWriter error
 )
 {
     internal const int Success = 0;
-    internal const int NotRead = 1;
+    internal const int Failure = 1;
     internal const int UsageError = 2;
 
     /// <summary>A key file is small. A larger one is most likely another file by mistake.</summary>
@@ -32,10 +34,19 @@ internal sealed class Tool(
         uint.MaxValue
     );
 
+    private volatile bool _isWriting;
+
+    /// <summary>
+    /// True while there can be a part of a target. A program that ends then must cancel the run and
+    /// wait for it, or the part stays.
+    /// </summary>
+    internal bool IsWriting => _isWriting;
+
     /// <summary>Runs a command line and returns the exit status.</summary>
     /// <param name="arguments">The arguments.</param>
     /// <param name="folder">What a relative path starts from.</param>
-    internal int Run(IReadOnlyList<string> arguments, string folder)
+    /// <param name="cancel">Ends the writing of a target.</param>
+    internal int Run(IReadOnlyList<string> arguments, string folder, CancellationToken cancel)
     {
         if (arguments is ["-h" or "--help"])
         {
@@ -51,15 +62,22 @@ internal sealed class Tool(
         try
         {
             using var file = Open(parsed.File, folder);
-            return parsed.IsCheck ? Check(file, parsed, folder) : Inspect(file);
+            return parsed.Command == ToolCommand.Info
+                ? Inspect(file)
+                : Open(file, parsed, folder, cancel);
+        }
+        catch (OperationCanceledException)
+        {
+            error.WriteLine("Canceled.");
+            return Failure;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             // Only messages of the tool itself: another one can hold a path.
             error.WriteLine(
-                e is ToolException ? e.Message : $"Cannot read a file: {e.GetType().Name}"
+                e is ToolException ? e.Message : $"Cannot read or write a file: {e.GetType().Name}"
             );
-            return NotRead;
+            return Failure;
         }
     }
 
@@ -81,7 +99,8 @@ internal sealed class Tool(
         }
     }
 
-    private int Check(Stream file, ToolArguments arguments, string folder)
+    /// <summary>Opens the database for <c>check</c> and <c>rewrite</c>.</summary>
+    private int Open(Stream file, ToolArguments arguments, string folder, CancellationToken cancel)
     {
         using var credentials = Credentials(arguments, folder);
         var result = reader.Open(
@@ -92,20 +111,136 @@ internal sealed class Tool(
         );
         switch (result)
         {
-            case OpenResult.Opened(var database):
+            case OpenResult.Opened(var database, var key):
                 using (database)
+                using (key)
                 {
+                    if (arguments.Command == ToolCommand.Rewrite)
+                    {
+                        return Rewrite(database, key, arguments, folder, cancel);
+                    }
                     Describe(database.Header);
                     Describe(database);
                 }
                 return Success;
             case OpenResult.OverLimit(var cost, _):
                 error.WriteLine($"Over the limit: {Describe(cost)}. Use --any-cost to go on.");
-                return NotRead;
+                return Failure;
             case OpenResult.Refused(var reason):
                 return Refuse(reason);
             default:
                 throw new InvalidOperationException("Unknown result.");
+        }
+    }
+
+    /// <summary>
+    /// Writes the database to a file that must not exist. After a failure the file is deleted again.
+    /// </summary>
+    private int Rewrite(
+        IOpenDatabase database,
+        DerivedKey key,
+        ToolArguments arguments,
+        string folder,
+        CancellationToken cancel
+    )
+    {
+        var os = OsTraits.Current;
+        var path = ConfiguredPath.Resolve(arguments.Target, folder, PathKind.FileOrMissing, os);
+        WriteResult result;
+        _isWriting = true;
+        try
+        {
+            using var target = Create(path, os);
+            result = Write(database, target, path, key, arguments.Converts, cancel);
+            if (result is not WriteResult.Written)
+            {
+                Remove(target, path);
+            }
+        }
+        finally
+        {
+            _isWriting = false;
+        }
+        switch (result)
+        {
+            case WriteResult.Written(var header, var newer):
+                Describe(header);
+                output.WriteLine(
+                    $"Needs KDBX 4.1: {(newer.Count == 0 ? "no" : string.Join(", ", newer))}"
+                );
+                return Success;
+            case WriteResult.Refused(var reason):
+                error.WriteLine($"Not written: {reason}");
+                return Failure;
+            default:
+                throw new InvalidOperationException("Unknown result.");
+        }
+    }
+
+    private WriteResult Write(
+        IOpenDatabase database,
+        FileStream target,
+        string path,
+        DerivedKey key,
+        bool converts,
+        CancellationToken cancel
+    )
+    {
+        var isDone = false;
+        try
+        {
+            var result = writer.Write(database, target, key, converts, cancel);
+            isDone = true;
+            return result;
+        }
+        catch (ArgumentOutOfRangeException)
+        {
+            // What .NET throws when the system limits the size of a file.
+            throw new ToolException("The target is larger than the system allows.");
+        }
+        finally
+        {
+            if (!isDone)
+            {
+                Remove(target, path);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Empties the file through its handle and deletes only an empty file: another program can have put
+    /// a file of its own under the name, and .NET has no way to delete the file a handle has open.
+    /// </summary>
+    private static void Remove(FileStream target, string path)
+    {
+        target.SetLength(0);
+        target.Dispose();
+        var left = new FileInfo(path);
+        if (left.Exists && left.Length == 0)
+        {
+            OsTraits.Current.DeleteFile(path, OsTraits.Patience);
+        }
+    }
+
+    private static FileStream Create(string path, OsTraits os)
+    {
+        try
+        {
+            return os.OpenOwnerOnly(
+                path,
+                new FileStreamOptions
+                {
+                    Mode = FileMode.CreateNew,
+                    Access = FileAccess.Write,
+                    Share = FileShare.None,
+                    // Nothing is left to write in Dispose, which could fail before the delete.
+                    BufferSize = 0,
+                }
+            );
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            throw new ToolException("The target cannot be created, or it exists already.");
         }
     }
 
@@ -152,7 +287,7 @@ internal sealed class Tool(
     private int Refuse(DatabaseError reason)
     {
         error.WriteLine($"Not read: {reason}");
-        return NotRead;
+        return Failure;
     }
 
     private void Describe(DatabaseHeader header)

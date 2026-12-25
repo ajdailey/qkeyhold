@@ -23,7 +23,11 @@ public sealed record KeyDerivationCost(
     ulong Passes,
     ulong Memory,
     uint Lanes
-);
+)
+{
+    /// <summary>The version of Argon2, 0x10 or 0x13. Without a meaning for AES-KDF.</summary>
+    public uint Argon2Version { get; init; } = 0x13;
+}
 
 /// <summary>
 /// The most a key derivation may cost. The values come from a file nobody has authenticated yet,

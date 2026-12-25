@@ -19,6 +19,42 @@ public sealed class SecretBytesTests
         Assert.Throws<ObjectDisposedException>(() => secret.Span.Length);
     }
 
+    /// <summary>
+    /// A copy is whole or there is none, on a processor that reorders memory accesses too.
+    /// </summary>
+    [Fact]
+    public async Task A_copy_during_a_dispose_is_whole_or_refused()
+    {
+        var expected = Enumerable.Repeat((byte)1, 4096).ToArray();
+        for (var i = 0; i < 2000; i++)
+        {
+            var secret = new SecretBytes(expected);
+            using var start = new Barrier(2);
+            var copy = Task.Run(
+                () =>
+                {
+                    start.SignalAndWait(TestSettings.Bound);
+                    try
+                    {
+                        using var taken = secret.Copy();
+                        return taken.Span.ToArray();
+                    }
+                    catch (ObjectDisposedException)
+                    {
+                        return expected;
+                    }
+                },
+                TestContext.Current.CancellationToken
+            );
+            start.SignalAndWait(TestSettings.Bound, TestContext.Current.CancellationToken);
+            secret.Dispose();
+            Assert.Equal(
+                expected,
+                await copy.WaitAsync(TestSettings.Bound, TestContext.Current.CancellationToken)
+            );
+        }
+    }
+
     [Fact]
     public void Credentials_dispose_their_parts()
     {

@@ -55,22 +55,29 @@ public sealed class KdbxReader : IDatabaseReader
             using var composite = CompositeKey.Create(credentials, cancel);
             var cost = header.Header.Summary.KeyDerivation;
             // Before the caller is asked to accept a cost that nothing here can pay.
-            if (cost.Function != KeyDerivationFunction.AesKdf && !Argon2.Supports(cost))
-            {
-                throw new KdbxException(DatabaseError.UnsupportedKeyDerivation);
-            }
+            KeyDerivationRunner.Check(cost);
             if (!limits.Allow(cost))
             {
                 return new OpenResult.OverLimit(cost, limits);
             }
-            using var keys = DeriveKeys(header, composite, cancel);
-            var budget = new Budget(_limits, cancel);
-#pragma warning disable CA2000 // The receiver of the result disposes the database.
-            return new OpenResult.Opened(
-                header.Header.Summary.Major == 4
-                    ? OpenVersion4(file, header, keys, budget, findings, cancel)
-                    : OpenVersion3(file, header, keys, budget, findings, cancel)
-            );
+#pragma warning disable CA2000 // The receiver of the result disposes both; a failure disposes the key.
+            var derived = KeyDerivationRunner.Run(composite, cost, header.Salt, cancel);
+            try
+            {
+                using var keys = new DatabaseKeys(header.MasterSeed, derived.Key);
+                var budget = new Budget(_limits, cancel);
+                return new OpenResult.Opened(
+                    header.Header.Summary.Major == 4
+                        ? OpenVersion4(file, header, keys, budget, findings, cancel)
+                        : OpenVersion3(file, header, keys, budget, findings, cancel),
+                    derived
+                );
+            }
+            catch
+            {
+                derived.Dispose();
+                throw;
+            }
 #pragma warning restore CA2000
         }
         catch (KdbxException e)
@@ -91,20 +98,6 @@ public sealed class KdbxReader : IDatabaseReader
         {
             return new OpenResult.Refused(DatabaseError.NotEnoughMemory);
         }
-    }
-
-    private static DatabaseKeys DeriveKeys(
-        FileHeader header,
-        SecretBytes composite,
-        CancellationToken cancel
-    )
-    {
-        var settings = header.Header.KeyDerivation;
-        using var derived =
-            settings.Cost.Function == KeyDerivationFunction.AesKdf
-                ? AesKdf.Derive(composite, settings.Salt.Span, settings.Cost.Passes, cancel)
-                : Argon2.Derive(composite, settings, cancel);
-        return new DatabaseKeys(header.MasterSeed, derived);
     }
 
     private static KdbxDatabase OpenVersion4(
@@ -241,12 +234,10 @@ public sealed class KdbxReader : IDatabaseReader
         using var reader = XmlCursor.CreateReader(content);
         using var cursor = new XmlCursor(reader, parts.Cipher, parts.Pool, budget, findings);
         var file = new KdbxList<UnknownElement>();
-        var (meta, root, contents) = new DocumentReader(
-            cursor,
-            parts.HeaderHash,
-            parts.Attachments
-        ).Read(file);
-        return new DocumentParts(file, meta, root, contents);
+        var (meta, root) = new DocumentReader(cursor, parts.HeaderHash, parts.Attachments).Read(
+            file
+        );
+        return new DocumentParts(file, meta, root);
     }
 
     /// <summary>
@@ -294,7 +285,6 @@ public sealed class KdbxReader : IDatabaseReader
             Attachments = attachments,
             Meta = parts.Meta,
             Root = parts.Root,
-            Contents = parts.Contents,
             ReadOnlyReasons = findings.Reasons,
         };
         foreach (var element in parts.File.UnknownElements)
@@ -311,10 +301,5 @@ public sealed class KdbxReader : IDatabaseReader
         byte[]? HeaderHash
     );
 
-    private sealed record DocumentParts(
-        KdbxNode File,
-        KdbxMeta Meta,
-        KdbxRoot Root,
-        DatabaseContents Contents
-    );
+    private sealed record DocumentParts(KdbxNode File, KdbxMeta Meta, KdbxRoot Root);
 }
