@@ -80,14 +80,10 @@ public sealed class LogFileTests : IDisposable
     [Fact]
     public void A_link_under_the_name_of_a_second_log_file_is_not_followed_out()
     {
-        Assert.SkipWhen(Path.DirectorySeparatorChar == '\\', "Links need a privilege on Windows");
         var logs = Directory.CreateDirectory(_folder.File("logs")).FullName;
         var victim = _folder.File("victim");
         File.WriteAllText(victim, "old");
-        File.CreateSymbolicLink(
-            Path.Combine(logs, $"qkeyhold-{Environment.ProcessId}.log"),
-            victim
-        );
+        Links.ToFile(Path.Combine(logs, $"qkeyhold-{Environment.ProcessId}.log"), victim);
         var first = new LogFile(logs, OsTraits.Current);
         first.Open();
         try

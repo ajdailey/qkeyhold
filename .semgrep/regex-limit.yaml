@@ -3,8 +3,8 @@ rules:
     languages: [csharp]
     severity: ERROR
     message: >-
-      A regular expression can take exponential time. Use `RegexOptions.NonBacktracking` or a
-      time limit.
+      A regular expression can take exponential time. Give a fixed one `NonBacktracking` or a time
+      limit. One that is not fixed needs the limit and no `NonBacktracking`, which can overrun it.
     paths:
       include: ["qkeyhold-*/src/**"]
     pattern-either:
@@ -20,5 +20,15 @@ rules:
               - pattern: Regex.Split(...)
               - pattern: Regex.EnumerateSplits(...)
           - pattern-not-regex: (?s)NonBacktracking|TimeSpan|(?i:limit|timeout)
-      - pattern-regex: (?s)\bRegex\s+\w+\s*=\s*new\((?:(?!NonBacktracking|TimeSpan|(?i:limit|timeout)|\)\s*;).)*\)\s*;
+      - pattern-regex: (?s)\bRegex\s+\w+\s*(?:\((?:[^()]|\([^()]*\))*\)\s*)?=>?\s*new\((?:(?!NonBacktracking|TimeSpan|(?i:limit|timeout)|\)\s*;).)*\)\s*;
       - pattern-regex: (?s)\[(?:\w+\.)*GeneratedRegex\((?:(?!\)\s*\]|NonBacktracking|matchTimeoutMilliseconds).)*\)\s*\]
+      # The pattern is no literal. A static method has the text first.
+      - patterns:
+          - pattern-either:
+              - pattern: new Regex($PATTERN, ...)
+              - pattern: Regex.$METHOD($TEXT, $PATTERN, ...)
+          - metavariable-regex:
+              metavariable: $PATTERN
+              regex: (?![@$"])
+          - pattern-regex: NonBacktracking
+      - pattern-regex: (?s)\bRegex\s+\w+\s*(?:\((?:[^()]|\([^()]*\))*\)\s*)?=>?\s*new\(\s*(?![@$"\s])(?:(?!\)\s*;).)*NonBacktracking(?:(?!\)\s*;).)*\)\s*;

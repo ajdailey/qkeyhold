@@ -24,11 +24,10 @@ public sealed class AtomicFileTests : IDisposable
     [Fact]
     public void A_link_under_a_guessed_temporary_name_is_not_followed()
     {
-        Assert.SkipWhen(Path.DirectorySeparatorChar == '\\', "Links need a privilege on Windows");
         var victim = _folder.File("victim");
         File.WriteAllText(victim, "old");
         var path = _folder.File("a.conf");
-        File.CreateSymbolicLink($"{path}.{Environment.ProcessId}.tmp", victim);
+        Links.ToFile($"{path}.{Environment.ProcessId}.tmp", victim);
 
         AtomicFile.Write(path, "new", OsTraits.Current);
 

@@ -23,7 +23,8 @@
     <PublishDocumentationFile>false</PublishDocumentationFile>
     <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
     <Deterministic>true</Deterministic>
-    <PathMap>$(MSBuildThisFileDirectory)=/_/</PathMap>
+    <!-- The coverage collector finds sources by their real path and leaves a mapped module out. -->
+    <PathMap Condition="'$(COVERAGE)' != '1'">$(MSBuildThisFileDirectory)=/_/</PathMap>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <NuGetAudit>true</NuGetAudit>
     <NuGetAuditMode>all</NuGetAuditMode>

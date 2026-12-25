@@ -96,15 +96,6 @@ public sealed class SafePathTests : IDisposable
 
     private string Create(string name) => Directory.CreateDirectory(_folder.File(name)).FullName;
 
-    private void Link(string path, string target)
-    {
-        try
-        {
-            Directory.CreateSymbolicLink(_folder.File(path.Split('/')), target);
-        }
-        catch (IOException e) when (Path.DirectorySeparatorChar == '\\')
-        {
-            Assert.Skip("This Windows account may not create links: " + e.Message);
-        }
-    }
+    private void Link(string path, string target) =>
+        Links.ToFolder(_folder.File(path.Split('/')), target);
 }

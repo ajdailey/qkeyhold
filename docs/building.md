@@ -52,7 +52,7 @@ limit. The scan opens no network connection.
 | `child-path` | A path put together from a name that is not a constant |
 | `process-shell` | A process started through a shell or with one command string |
 | `accept-all` | A certificate, file or signature check that always succeeds |
-| `regex-limit` | A regular expression without `NonBacktracking` or a time limit |
+| `regex-limit` | A fixed regular expression without `NonBacktracking` or a time limit; any other one without a time limit, or with `NonBacktracking` |
 | `secret-compare` | A secret, tag or fingerprint compared by a call that stops early |
 | `secret-text` | A secret in a log, an exception or a text |
 | `silent-catch` | A `catch` that hides a failure without a comment that says why |
