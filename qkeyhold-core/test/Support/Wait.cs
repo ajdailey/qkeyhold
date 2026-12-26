@@ -44,10 +44,14 @@ internal static class Wait
     }
 
     /// <summary>Waits for a task.</summary>
-    internal static Task Bounded(this Task task) =>
-        task.WaitAsync(TestSettings.Bound, TestContext.Current.CancellationToken);
+    /// <param name="task">The task.</param>
+    /// <param name="bound">The longest wait; the shared bound by default.</param>
+    internal static Task Bounded(this Task task, TimeSpan? bound = null) =>
+        task.WaitAsync(bound ?? TestSettings.Bound, TestContext.Current.CancellationToken);
 
     /// <summary>Waits for a task and returns its result.</summary>
-    internal static Task<T> Bounded<T>(this Task<T> task) =>
-        task.WaitAsync(TestSettings.Bound, TestContext.Current.CancellationToken);
+    /// <param name="task">The task.</param>
+    /// <param name="bound">The longest wait; the shared bound by default.</param>
+    internal static Task<T> Bounded<T>(this Task<T> task, TimeSpan? bound = null) =>
+        task.WaitAsync(bound ?? TestSettings.Bound, TestContext.Current.CancellationToken);
 }

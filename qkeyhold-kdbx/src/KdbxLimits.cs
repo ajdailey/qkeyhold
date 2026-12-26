@@ -44,6 +44,15 @@ internal sealed record KdbxLimits
 
     /// <summary>Entries with their history, attachments, groups and unknown elements, each on its own.</summary>
     internal int Objects { get; init; } = 1_000_000;
+
+    /// <summary>
+    /// How long the reading of the file may go on after a cancel or a failure, to leave no content behind:
+    /// <see cref="IO.GzipContentStream"/>. A file that takes longer is large, or made to take long.
+    /// </summary>
+    internal TimeSpan EndTime { get; init; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>Measures <see cref="EndTime"/>.</summary>
+    internal TimeProvider Clock { get; init; } = TimeProvider.System;
 }
 
 /// <summary>Counts what one file has used of <see cref="KdbxLimits"/>.</summary>
@@ -69,8 +78,49 @@ internal sealed class Budget(KdbxLimits limits, CancellationToken cancel)
     /// <summary>The most elements of the document.</summary>
     internal int MostElements => limits.Elements;
 
-    /// <summary>Ends the work when it was canceled.</summary>
-    internal void CheckCancel() => cancel.ThrowIfCancellationRequested();
+    private bool _isEnding;
+
+    /// <summary>When a source first met the cancel, or the rest began to be read.</summary>
+    private long? _endStarted;
+
+    /// <summary>The expanded bytes that are left.</summary>
+    internal long BytesLeft => _bytes;
+
+    /// <summary>
+    /// Ends the work when it was canceled. After <see cref="StartEnd"/> only the time ends it.
+    /// </summary>
+    internal void CheckCancel()
+    {
+        if (_isEnding)
+        {
+            CheckSource();
+            return;
+        }
+        cancel.ThrowIfCancellationRequested();
+    }
+
+    /// <summary>
+    /// For what lies below the expansion of the content. A cancel in the middle of a block would leave the
+    /// rest unreadable, so here it only starts the time, and <see cref="CheckCancel"/> above ends the work.
+    /// </summary>
+    internal void CheckSource()
+    {
+        if (_endStarted is null)
+        {
+            if (!_isEnding && !cancel.IsCancellationRequested)
+            {
+                return;
+            }
+            _endStarted = limits.Clock.GetTimestamp();
+        }
+        if (limits.Clock.GetElapsedTime(_endStarted.Value) > limits.EndTime)
+        {
+            throw new OperationCanceledException(cancel);
+        }
+    }
+
+    /// <summary>The work has failed or was canceled, and only the rest is read.</summary>
+    internal void StartEnd() => _isEnding = true;
 
     /// <summary>Counts memory the open database will hold, before it is taken.</summary>
     internal void Retain(long bytes)

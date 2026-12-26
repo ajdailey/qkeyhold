@@ -1,5 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- For PinnedTextTests: a MemoryHandle takes a pointer. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
   <ItemGroup>
+    <!-- Only the tests compare with it. -->
+    <PackageReference Include="BouncyCastle.Cryptography" />
+    <ProjectReference Include="../../qkeyhold-crypto/src/QKeyhold.Crypto.csproj" />
     <ProjectReference Include="../src/QKeyhold.Kdbx.csproj" />
     <None Include="data/**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

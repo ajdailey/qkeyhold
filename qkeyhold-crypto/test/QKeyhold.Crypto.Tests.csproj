@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- Only the tests compare with it. -->
+    <PackageReference Include="BouncyCastle.Cryptography" />
+    <ProjectReference Include="../src/QKeyhold.Crypto.csproj" />
+  </ItemGroup>
+</Project>

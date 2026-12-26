@@ -128,10 +128,12 @@ public sealed class FixtureTests
     public void Inspecting_a_file_needs_no_key()
     {
         var header = Assert.IsType<InspectResult.Header>(
-            new KdbxReader().Inspect(
-                new MemoryStream(Fixture.Read("keepass-41-chacha-argon2id-both.kdbx")),
-                TestContext.Current.CancellationToken
-            )
+            Engine
+                .Reader()
+                .Inspect(
+                    new MemoryStream(Fixture.Read("keepass-41-chacha-argon2id-both.kdbx")),
+                    TestContext.Current.CancellationToken
+                )
         );
 
         Assert.Equal(

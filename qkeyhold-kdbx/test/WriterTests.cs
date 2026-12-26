@@ -81,7 +81,7 @@ public sealed class WriterTests
         }
         using var database = MockDocument.Open(file);
 
-        using var again = Saved.Reopened(database, new KdbxWriter());
+        using var again = Saved.Reopened(database, Engine.Writer());
 
         Assert.Empty(ModelComparison.Differences(database, again));
         Assert.Empty(again.ReadOnlyReasons);

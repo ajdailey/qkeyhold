@@ -8,9 +8,9 @@ namespace QKeyhold.Kdbx.IO;
 /// <see cref="DatabaseError.Truncated"/>.
 /// </summary>
 /// <param name="source">The data.</param>
-/// <param name="cancel">Asked before each read.</param>
+/// <param name="check">Called before each read, and ends the reading with an exception.</param>
 /// <param name="copy">Receives everything read, or null.</param>
-internal sealed class ByteReader(Stream source, CancellationToken cancel, Stream? copy = null)
+internal sealed class ByteReader(Stream source, Action check, Stream? copy = null)
 {
     /// <summary>Memory is taken in steps, so a length alone costs no more than this.</summary>
     private const int Step = 1 << 16;
@@ -20,7 +20,7 @@ internal sealed class ByteReader(Stream source, CancellationToken cancel, Stream
         var rest = target;
         while (rest.Length > 0)
         {
-            cancel.ThrowIfCancellationRequested();
+            check();
             var count = source.Read(rest);
             if (count <= 0)
             {

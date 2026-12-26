@@ -1,5 +1,5 @@
 using System.Security.Cryptography;
-using QKeyhold.Kdbx.Crypto;
+using QKeyhold.Core.Cryptography;
 
 namespace QKeyhold.Kdbx.IO;
 
@@ -81,7 +81,7 @@ internal sealed class AesEncryptionStream(WriteOnlyStream next, ICryptoTransform
 /// <summary>Encrypts with ChaCha20.</summary>
 /// <param name="next">Receives the encrypted bytes.</param>
 /// <param name="cipher">The cipher at its start; disposed with the stream.</param>
-internal sealed class ChaCha20EncryptionStream(WriteOnlyStream next, StreamCipher cipher)
+internal sealed class ChaCha20EncryptionStream(WriteOnlyStream next, IStreamCipher cipher)
     : EncryptionStream(next)
 {
     protected override void Encrypt(byte[] part, int count)

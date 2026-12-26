@@ -89,6 +89,9 @@ public sealed class StringRules
         );
 
     [Fact]
+    public void The_cryptography_makes_no_string() => Assert.Empty(Sites(Shipped.Crypto));
+
+    [Fact]
     public void The_rule_finds_every_sample() =>
         Assert.Equal(
             typeof(Samples)

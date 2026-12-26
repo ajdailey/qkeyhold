@@ -136,7 +136,7 @@ public abstract class SessionTest : IDisposable
 /// <summary>The writer, with something of the test before and after each write.</summary>
 internal sealed class HookedWriter : IDatabaseWriter
 {
-    private readonly KdbxWriter _writer = new();
+    private readonly KdbxWriter _writer = Engine.Writer();
 
     internal Action? Before { get; set; }
 
@@ -174,7 +174,7 @@ internal sealed class HookedWriter : IDatabaseWriter
 /// <summary>The reader, with something of the test in the place of what it opens.</summary>
 internal sealed class HookedReader : IDatabaseReader
 {
-    private readonly KdbxReader _reader = new();
+    private readonly KdbxReader _reader = Engine.Reader();
 
     /// <summary>Gives a result, or null for the real one.</summary>
     internal Func<OpenResult?>? Before { get; set; }

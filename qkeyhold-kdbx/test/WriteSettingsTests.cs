@@ -74,7 +74,7 @@ public sealed class WriteSettingsTests
 
         Assert.Equal(
             new DeriveResult.Refused(DatabaseError.UnsupportedKeyDerivation),
-            new KdbxWriter().DeriveKey(credentials, cost, TestContext.Current.CancellationToken)
+            Engine.Writer().DeriveKey(credentials, cost, TestContext.Current.CancellationToken)
         );
     }
 
@@ -84,7 +84,7 @@ public sealed class WriteSettingsTests
         using var none = Fixture.Credentials(null);
         Assert.Equal(
             new DeriveResult.Refused(DatabaseError.NoCredentials),
-            new KdbxWriter().DeriveKey(none, Argon2(0x13), TestContext.Current.CancellationToken)
+            Engine.Writer().DeriveKey(none, Argon2(0x13), TestContext.Current.CancellationToken)
         );
     }
 
@@ -110,7 +110,7 @@ public sealed class WriteSettingsTests
             Header = Mock.Settings.Header with { Minor = 1, Cipher = DatabaseCipher.ChaCha20 },
             HasRecycleBin = false,
         };
-        using var database = Assert.IsType<KdbxDatabase>(new KdbxWriter().Create(settings));
+        using var database = Assert.IsType<KdbxDatabase>(Engine.Writer().Create(settings));
 
         using var again = Saved.Reopened(database);
 
@@ -172,7 +172,7 @@ public sealed class WriteSettingsTests
                 ]
         )
         {
-            Assert.Throws<ArgumentException>(() => new KdbxWriter().Create(bad));
+            Assert.Throws<ArgumentException>(() => Engine.Writer().Create(bad));
         }
     }
 
@@ -201,7 +201,7 @@ public sealed class WriteSettingsTests
         using var cancel = new CancellationTokenSource(TestSettings.Bound);
         Assert.Equal(
             new DeriveResult.Refused(DatabaseError.UnsupportedKeyDerivation),
-            new KdbxWriter().DeriveKey(credentials, cost, cancel.Token)
+            Engine.Writer().DeriveKey(credentials, cost, cancel.Token)
         );
     }
 
@@ -236,13 +236,9 @@ public sealed class WriteSettingsTests
         {
             using var target = new MemoryStream();
             Assert.Throws<ArgumentException>(() =>
-                new KdbxWriter().Write(
-                    database,
-                    target,
-                    key,
-                    false,
-                    TestContext.Current.CancellationToken
-                )
+                Engine
+                    .Writer()
+                    .Write(database, target, key, false, TestContext.Current.CancellationToken)
             );
             Assert.Equal(0, target.Length);
         }
@@ -268,13 +264,13 @@ public sealed class WriteSettingsTests
         Assert.True(KeyDerivationLimits.Default.Allow(header.KeyDerivation));
 
         using var database = Assert.IsType<KdbxDatabase>(
-            new KdbxWriter().Create(Mock.Settings with { Header = header })
+            Engine.Writer().Create(Mock.Settings with { Header = header })
         );
         using var key = Saved.Key(header.KeyDerivation);
         // By the key: a second derivation at this cost takes seconds.
         using var file = new MemoryStream(Saved.Write(database, key).File);
         using var again = Fixture.Opened(
-            new KdbxReader().Open(file, key, TestContext.Current.CancellationToken)
+            Engine.Reader().Open(file, key, TestContext.Current.CancellationToken)
         );
         Assert.Equal(header, again.Header);
     }

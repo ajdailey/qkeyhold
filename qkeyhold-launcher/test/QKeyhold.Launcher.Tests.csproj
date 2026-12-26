@@ -1,9 +1,27 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- For the samples of PinRules, which use "fixed". -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="TngTech.ArchUnitNET" />
     <PackageReference Include="TngTech.ArchUnitNET.xUnitV3" />
+    <PackageReference Include="BouncyCastle.Cryptography" />
     <ProjectReference Include="../src/QKeyhold.Launcher.csproj" />
+    <ProjectReference Include="../../qkeyhold-crypto/src/QKeyhold.Crypto.csproj" />
     <ProjectReference Include="../../qkeyhold-kdbx/src/QKeyhold.Kdbx.csproj" />
     <ProjectReference Include="../../qkeyhold-tool/src/QKeyhold.Tool.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <None
+      Include="../../*/src/packages.lock.json"
+      Link="locks/$([System.IO.Path]::GetFileName($([System.IO.Path]::GetDirectoryName($([System.IO.Path]::GetDirectoryName('%(FullPath)')))))).json"
+      CopyToOutputDirectory="PreserveNewest"
+    />
+    <None
+      Include="packages.lock.json"
+      Link="locks/tests.json"
+      CopyToOutputDirectory="PreserveNewest"
+    />
   </ItemGroup>
 </Project>

@@ -50,7 +50,7 @@ internal static class KeyFile
         file.Length == KeyBytes
             ? new SecretBytes(file.Span)
             : (file.Length == 2 * KeyBytes ? TryReadHex(file.Span) : null)
-                ?? TryReadXml(file, cancel)
+                ?? TryParse(file, cancel)
                 ?? Hash(file);
 
     private static SecretBytes Hash(SecretBytes file)
@@ -77,7 +77,7 @@ internal static class KeyFile
     }
 
     /// <summary>Returns null when the file is no XML or has another root element.</summary>
-    private static SecretBytes? TryReadXml(SecretBytes file, CancellationToken cancel)
+    private static SecretBytes? TryParse(SecretBytes file, CancellationToken cancel)
     {
         // XML starts with a mark or a tag; this spares the parser the arbitrary files.
         var start = file.Span.IndexOfAnyExcept(" \t\r\n"u8);
@@ -85,28 +85,88 @@ internal static class KeyFile
         {
             return null;
         }
-        using var data = new SecretBuffer();
-        using var stream = new SecretStream(file, cancel);
-        using var reader = XmlReader.Create(stream, _settings);
         try
         {
-            if (reader.MoveToContent() != XmlNodeType.Element || reader.Name != "KeyFile")
-            {
-                return null;
-            }
-            var (version, check) = ReadElements(reader, data);
-            return Decode(version, check, data);
-        }
-        catch (XmlException)
-        {
-            // Both clients take the hash of a file that is not well-formed.
-            return null;
+            return TryReadUtf8(file, cancel, out var key) ? key : TryReadOther(file, cancel);
         }
         catch (KdbxException e) when (e.Error != DatabaseError.KeyFileTooLarge)
         {
             // An element where the key should be.
             throw new KdbxException(DatabaseError.DamagedKeyFile);
         }
+    }
+
+    /// <summary>
+    /// Reads a file in UTF-8, as both clients write it, and leaves nothing of it in the parser.
+    /// </summary>
+    /// <param name="file">The file.</param>
+    /// <param name="cancel">Ends the reading.</param>
+    /// <param name="key">The key, or null when the root element is another one.</param>
+    /// <returns>False when it names another encoding or is broken.</returns>
+    private static bool TryReadUtf8(
+        SecretBytes file,
+        CancellationToken cancel,
+        out SecretBytes? key
+    )
+    {
+        key = null;
+        using var stream = new SecretStream(file, cancel);
+        using var input = new ParserInput(stream);
+        try
+        {
+            // This reads the first part already.
+            using var reader = XmlReader.Create(input, _settings);
+            key = TryReadXml(reader, true);
+            return true;
+        }
+        catch (XmlException)
+        {
+            // The caller lets the parser read it another way.
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Leaves the encoding to the parser, which then keeps the text of the file in memory. Returns null for a
+    /// broken file too: both clients take the hash of one.
+    /// </summary>
+    private static SecretBytes? TryReadOther(SecretBytes file, CancellationToken cancel)
+    {
+        using var stream = new SecretStream(file, cancel);
+        try
+        {
+            using var reader = XmlReader.Create(stream, _settings);
+            return TryReadXml(reader, false);
+        }
+        catch (XmlException)
+        {
+            // Any file can be a key file, and one that is no XML has another key.
+            return null;
+        }
+    }
+
+    /// <summary>Returns null when the root element is another one.</summary>
+    /// <param name="reader">The parser, in front of everything.</param>
+    /// <param name="isUtf8">Whether to throw when the file names another encoding.</param>
+    private static SecretBytes? TryReadXml(XmlReader reader, bool isUtf8)
+    {
+        reader.Read();
+        if (
+            isUtf8
+            && reader.NodeType == XmlNodeType.XmlDeclaration
+            && reader.GetAttribute("encoding") is { } encoding
+            && !encoding.Equals("utf-8", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            throw new XmlException();
+        }
+        using var data = new SecretBuffer();
+        if (reader.MoveToContent() != XmlNodeType.Element || reader.Name != "KeyFile")
+        {
+            return null;
+        }
+        var (version, check) = ReadElements(reader, data);
+        return Decode(version, check, data);
     }
 
     private static (string Version, string? Check) ReadElements(XmlReader reader, SecretBuffer data)

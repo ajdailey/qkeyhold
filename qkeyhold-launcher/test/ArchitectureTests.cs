@@ -44,7 +44,7 @@ public sealed class ArchitectureTests
                 .ResideInAssembly(_core)
                 .Should()
                 .NotDependOnAnyTypesThat()
-                .ResideInNamespaceMatching(@"^QKeyhold\.(App|Kdbx|Tool|Ui|Launcher)(\.|$)")
+                .ResideInNamespaceMatching(@"^QKeyhold\.(App|Crypto|Kdbx|Tool|Ui|Launcher)(\.|$)")
         );
 
     [Fact]
@@ -55,17 +55,17 @@ public sealed class ArchitectureTests
                 .ResideInAssembly(_app)
                 .Should()
                 .NotDependOnAnyTypesThat()
-                .ResideInNamespaceMatching(@"^QKeyhold\.(Kdbx|Tool|Ui|Launcher)(\.|$)")
+                .ResideInNamespaceMatching(@"^QKeyhold\.(Crypto|Kdbx|Tool|Ui|Launcher)(\.|$)")
         );
 
     /// <summary>The modules of ours and the packages each may name, besides .NET's own.</summary>
     [Fact]
-    public void The_reader_uses_core_and_the_cryptography_library_only()
+    public void The_reader_uses_core_only()
     {
-        Assert.Equal(["BouncyCastle.Cryptography", "QKeyhold.Core"], References(Shipped.Kdbx));
-        Assert.Equal(["QKeyhold.Core", "QKeyhold.Kdbx"], References(Shipped.Tool));
-        Assert.All(_shipped.Except([Shipped.Kdbx]), assembly =>
-            Assert.DoesNotContain("BouncyCastle.Cryptography", References(assembly))
+        Assert.Equal(["QKeyhold.Core"], References(Shipped.Kdbx));
+        Assert.Equal(
+            ["QKeyhold.Core", "QKeyhold.Crypto", "QKeyhold.Kdbx"],
+            References(Shipped.Tool)
         );
     }
 

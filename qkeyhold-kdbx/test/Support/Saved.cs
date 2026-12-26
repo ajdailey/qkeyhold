@@ -15,7 +15,7 @@ internal static class Saved
         using var credentials = Fixture.Credentials(password);
         return Assert
             .IsType<DeriveResult.Derived>(
-                new KdbxWriter().DeriveKey(credentials, cost, TestContext.Current.CancellationToken)
+                Engine.Writer().DeriveKey(credentials, cost, TestContext.Current.CancellationToken)
             )
             .Key;
     }
@@ -28,7 +28,7 @@ internal static class Saved
     )
     {
         using var target = new MemoryStream();
-        var result = (writer ?? new KdbxWriter()).Write(
+        var result = (writer ?? Engine.Writer()).Write(
             database,
             target,
             key,
@@ -74,7 +74,7 @@ internal static class Saved
             return false;
         }
         using var credentials = Fixture.Credentials(Fixture.Password);
-        using var again = Fixture.Opened(Fixture.Open(file, credentials, new KdbxReader(limits)));
+        using var again = Fixture.Opened(Fixture.Open(file, credentials, Engine.Reader(limits)));
         Assert.Empty(ModelComparison.Differences(database, again));
         return true;
     }

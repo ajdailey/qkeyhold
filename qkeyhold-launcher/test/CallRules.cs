@@ -32,8 +32,8 @@ public sealed class CallRules
                 Shipped.All,
                 _background,
                 typeof(Core.Concurrency.Workers),
-                // It hands a factory to the library, whose call waits for every task.
-                Shipped.Kdbx.GetType("QKeyhold.Kdbx.Crypto.Argon2")!
+                // Its call waits for every helper at work, and its failure reaches the caller.
+                Shipped.Crypto.GetType("QKeyhold.Crypto.LaneCrew")!
             )
         );
 

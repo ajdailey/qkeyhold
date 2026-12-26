@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using QKeyhold.Core.Cryptography;
 using QKeyhold.Core.Databases;
 using QKeyhold.Kdbx.Crypto;
 using QKeyhold.Kdbx.IO;
@@ -14,7 +15,7 @@ namespace QKeyhold.Kdbx.Format;
 /// <param name="Unknown">Fields this program does not know.</param>
 internal sealed record InnerHeader(
     InnerCipherKind Kind,
-    StreamCipher Cipher,
+    IStreamCipher Cipher,
     Dictionary<int, SecretValue> Attachments,
     List<UnknownInnerField> Unknown
 );
@@ -27,16 +28,18 @@ internal static class InnerHeaderReader
     /// <param name="pool">Keeps the attachments and the unknown fields.</param>
     /// <param name="budget">Bounds their number and memory.</param>
     /// <param name="findings">Learns of unknown flags.</param>
+    /// <param name="ciphers">Start the key stream.</param>
     /// <param name="cancel">Ends the reading.</param>
     internal static InnerHeader Read(
         Stream content,
         SecretPool pool,
         Budget budget,
         Findings findings,
+        IStreamCiphers ciphers,
         CancellationToken cancel
     )
     {
-        var source = new ByteReader(content, cancel);
+        var source = new ByteReader(content, cancel.ThrowIfCancellationRequested);
         var attachments = new Dictionary<int, SecretValue>();
         var unknown = new List<UnknownInnerField>();
         InnerCipherKind? kind = null;
@@ -95,7 +98,7 @@ internal static class InnerHeaderReader
         return new InnerHeader(
             kind!.Value,
 #pragma warning disable CA2000 // The receiver disposes the key stream with the inner header.
-            InnerCipher.Start(kind.Value, key.Span),
+            InnerCipher.Start(ciphers, kind.Value, key.Span),
 #pragma warning restore CA2000
             attachments,
             unknown

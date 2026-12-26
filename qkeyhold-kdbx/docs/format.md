@@ -20,8 +20,8 @@ tried. No other source code of a KeePass program was read.
 | A newer minor version of 4 | Opens for reading only. Not seen |
 | Last field | Empty, or CR LF twice. KeeWeb writes `00 D0 AD 0A`; the value has no meaning. With other data the database opens for reading only. Not seen |
 | An unknown item in the key derivation | Refused: it would change the key, and the message would be about a wrong password |
-| Argon2 memory of 2 GiB or more | The published maximum is 0x7FFFFFFF bytes. Clients allow more, so the range here is that of RFC 9106, 2^32 - 1 KiB, and the limits of the caller decide. Above 16 GiB, the most BouncyCastle takes, the error is `UnsupportedKeyDerivation` |
-| Argon2 memory below 8 KiB for each lane | Refused: RFC 9106 forbids it, and BouncyCastle would take more memory than the file says |
+| Argon2 memory of 2 GiB or more | The published maximum is 0x7FFFFFFF bytes. Clients allow more, so the range here is that of RFC 9106, 2^32 - 1 KiB, and the limits of the caller decide. Above 16 GiB, the most `qkeyhold-crypto` takes, the error is `UnsupportedKeyDerivation` |
+| Argon2 memory below 8 KiB for each lane | Refused: RFC 9106 forbids it |
 
 ## Keys and blocks
 

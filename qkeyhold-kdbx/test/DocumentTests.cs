@@ -282,7 +282,7 @@ public sealed class DocumentTests
         {
             Assert.Equal(
                 new OpenResult.Refused(DatabaseError.TooLarge),
-                Fixture.Open(groups.Build(), credentials, new KdbxReader(limits))
+                Fixture.Open(groups.Build(), credentials, Engine.Reader(limits))
             );
         }
     }
@@ -315,7 +315,7 @@ public sealed class DocumentTests
                 Fixture.Open(
                     MockFile.Version4(MockFile.Wrap(element)).Build(),
                     credentials,
-                    new KdbxReader(limits)
+                    Engine.Reader(limits)
                 )
             );
         }
@@ -333,7 +333,7 @@ public sealed class DocumentTests
                     )
                     .Build(),
                 credentials,
-                new KdbxReader(limits)
+                Engine.Reader(limits)
             )
         );
         value.Database.Dispose();
@@ -350,7 +350,7 @@ public sealed class DocumentTests
                     .Version4(MockFile.Wrap(string.Concat(Enumerable.Repeat("<X/>", 200))))
                     .Build(),
                 credentials,
-                new KdbxReader(new KdbxLimits { Objects = 100 })
+                Engine.Reader(new KdbxLimits { Objects = 100 })
             )
         );
     }

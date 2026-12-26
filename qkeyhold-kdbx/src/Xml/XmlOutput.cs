@@ -5,8 +5,8 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Unicode;
+using QKeyhold.Core.Cryptography;
 using QKeyhold.Core.Databases;
-using QKeyhold.Kdbx.Crypto;
 using QKeyhold.Kdbx.IO;
 using QKeyhold.Kdbx.Memory;
 using QKeyhold.Kdbx.Model;
@@ -26,7 +26,7 @@ internal sealed class XmlOutput : IDisposable
     private const int PartBytes = 3 << 10;
 
     private readonly ContentOutput _output;
-    private readonly StreamCipher _cipher;
+    private readonly IStreamCipher _cipher;
     private readonly byte[] _part = GC.AllocateArray<byte>(PartBytes, pinned: true);
     private readonly SecretRead<int> _writeText;
     private readonly SecretRead<int> _writeBase64;
@@ -37,7 +37,7 @@ internal sealed class XmlOutput : IDisposable
     /// <summary>Creates the output.</summary>
     /// <param name="output">Receives the bytes.</param>
     /// <param name="cipher">The key stream of the protected values.</param>
-    internal XmlOutput(ContentOutput output, StreamCipher cipher)
+    internal XmlOutput(ContentOutput output, IStreamCipher cipher)
     {
         _output = output;
         _cipher = cipher;

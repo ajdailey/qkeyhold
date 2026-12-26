@@ -65,6 +65,14 @@ internal static partial class CompiledCode
         ];
     }
 
+    /// <summary>The method of the source, as <see cref="CompiledCall.Site"/> writes it.</summary>
+    internal static string SiteOf(MethodDefinition method) =>
+        $"{Outermost(method.DeclaringType).FullName["QKeyhold.".Length..]}#{Named(method)}";
+
+    /// <summary>A type in another one, or itself, in the same form.</summary>
+    internal static string SiteOf(TypeDefinition type) =>
+        $"{Outermost(type).FullName["QKeyhold.".Length..]}#{type.Name}";
+
     /// <summary>
     /// Names what an instruction calls. <c>ToString</c> on a structure is a call of
     /// <c>System.Object</c> behind a prefix with the type.

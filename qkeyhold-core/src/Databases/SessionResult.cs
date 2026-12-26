@@ -36,8 +36,8 @@ public abstract record CreateResult
 
     /// <summary>The database has no key.</summary>
     /// <param name="Reason">
-    /// <see cref="KeyChangeResult.NoKeyFile"/>, <see cref="KeyChangeResult.KeyFileIsDatabase"/> or
-    /// <see cref="KeyChangeResult.Refused"/>.
+    /// <see cref="KeyChangeResult.NoKeyFile"/>, <see cref="KeyChangeResult.KeyFileIsDatabase"/>,
+    /// <see cref="KeyChangeResult.OverLimit"/> or <see cref="KeyChangeResult.Refused"/>.
     /// </param>
     public sealed record NoKey(KeyChangeResult Reason) : CreateResult;
 
@@ -79,6 +79,15 @@ public abstract record KeyChangeResult
     /// lost with the old one. Nothing was saved.
     /// </summary>
     public sealed record KeyFileIsDatabase : KeyChangeResult;
+
+    /// <summary>
+    /// The new cost is above the limits under which files open without a question, and it is not the one the
+    /// database has. Nothing was derived or saved.
+    /// </summary>
+    /// <param name="Cost">What was asked for.</param>
+    /// <param name="Limits">The limits.</param>
+    public sealed record OverLimit(KeyDerivationCost Cost, KeyDerivationLimits Limits)
+        : KeyChangeResult;
 
     /// <summary>There is no new key. Nothing was saved.</summary>
     /// <param name="Error">Why.</param>

@@ -15,6 +15,8 @@ internal static class Shipped
 
     internal static readonly Assembly Core = typeof(Core.Util.Os.OsTraits).Assembly;
 
+    internal static readonly Assembly Crypto = typeof(Crypto.Argon2).Assembly;
+
     internal static readonly Assembly Kdbx = typeof(Kdbx.KdbxReader).Assembly;
 
     internal static readonly Assembly Tool = typeof(Tool.ToolArguments).Assembly;
@@ -25,5 +27,5 @@ internal static class Shipped
 
     internal static readonly Assembly Launcher = typeof(Program).Assembly;
 
-    internal static readonly Assembly[] All = [Core, Kdbx, Tool, App, Ui, Launcher];
+    internal static readonly Assembly[] All = [Core, Crypto, Kdbx, Tool, App, Ui, Launcher];
 }

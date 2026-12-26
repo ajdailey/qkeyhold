@@ -11,7 +11,7 @@ namespace QKeyhold.Kdbx.Tests.Support;
 
 /// <summary>
 /// Writes files with valid checksums around content that breaks the format, which no client does.
-/// The password is <see cref="Fixture.Password"/>, and all keys and salts are fixed mock values.
+/// All keys and salts but those a test sets are fixed mock values.
 /// </summary>
 internal sealed partial class MockFile
 {
@@ -22,6 +22,14 @@ internal sealed partial class MockFile
     private static readonly byte[] _innerKey = Repeat(0x33, 64);
     private static readonly byte[] _start = Repeat(0x44, 32);
 
+    /// <summary>The seed of the content key.</summary>
+    internal static byte[] Seed => _seed;
+
+    internal string Password { get; init; } = Fixture.Password;
+
+    /// <summary>The key in the key file, or nothing.</summary>
+    internal byte[] KeyFile { get; init; } = [];
+
     internal int Major { get; init; } = 4;
 
     internal int Minor { get; init; }
@@ -31,8 +39,8 @@ internal sealed partial class MockFile
     internal int BlockSize { get; init; } = 200;
 
     /// <summary>
-    /// The document. <c>{p:text}</c> becomes the text encrypted with the key stream, in Base64, and
-    /// <c>{hash}</c> the hash of the header.
+    /// The document. <c>{p:text}</c> becomes the text encrypted with the key stream, in Base64,
+    /// <c>{z:text}</c> the same of the compressed text, and <c>{hash}</c> the hash of the header.
     /// </summary>
     internal string Document { get; init; } = Wrap("");
 
@@ -196,6 +204,7 @@ internal sealed partial class MockFile
     private byte[] Content(byte[] header)
     {
         using var cipher = InnerCipher.Start(
+            Engine.Ciphers,
             Major < 4 ? InnerCipherKind.Salsa20 : InnerCipherKind.ChaCha20,
             _innerKey
         );
@@ -208,7 +217,8 @@ internal sealed partial class MockFile
                         {
                             return Convert.ToBase64String(SHA256.HashData(header));
                         }
-                        var bytes = Encoding.UTF8.GetBytes(match.Groups[1].Value);
+                        var bytes = Encoding.UTF8.GetBytes(match.Groups[2].Value);
+                        bytes = match.Groups[1].Value == "z" ? Compress(bytes) : bytes;
                         cipher.Process(bytes);
                         return Convert.ToBase64String(bytes);
                     })
@@ -286,7 +296,7 @@ internal sealed partial class MockFile
     }
 
     /// <summary>A block of KDBX 4 with its HMAC.</summary>
-    private static byte[] Block4(ulong index, byte[] block)
+    private byte[] Block4(ulong index, byte[] block)
     {
         byte[] tail = [.. Int32(block.Length), .. block];
         return
@@ -300,15 +310,18 @@ internal sealed partial class MockFile
     }
 
     /// <summary>The keys of a file with one round of AES-KDF.</summary>
-    private static DatabaseKeys Keys()
+    private DatabaseKeys Keys()
     {
         using var derived = Derived();
         return new DatabaseKeys(_seed, derived);
     }
 
-    private static SecretBytes Derived()
+    private SecretBytes Derived()
     {
-        var key = SHA256.HashData(SHA256.HashData(Encoding.UTF8.GetBytes(Fixture.Password)));
+        var key = SHA256.HashData([
+            .. SHA256.HashData(Encoding.UTF8.GetBytes(Password)),
+            .. KeyFile,
+        ]);
         using var composite = new SecretBytes(key);
         return Kdbx.Crypto.AesKdf.Derive(
             composite,
@@ -319,7 +332,7 @@ internal sealed partial class MockFile
     }
 
     /// <summary>Computed here from the published formula, not by the code under test.</summary>
-    private static byte[] HmacKey(ulong index)
+    private byte[] HmacKey(ulong index)
     {
         using var derived = Derived();
         var secret = SHA512.HashData([.. _seed, .. derived.Span, 1]);
@@ -340,6 +353,6 @@ internal sealed partial class MockFile
         return [field.Id, .. size, .. field.Value];
     }
 
-    [GeneratedRegex(@"\{p:([^}]*)\}|\{hash\}")]
+    [GeneratedRegex(@"\{([pz]):([^}]*)\}|\{hash\}")]
     private static partial Regex Placeholder();
 }

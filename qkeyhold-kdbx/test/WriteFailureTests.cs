@@ -34,13 +34,9 @@ public sealed class WriteFailureTests
         {
             using var target = new StopStream(left, () => throw new IOException("Full."));
             Assert.Throws<IOException>(() =>
-                new KdbxWriter().Write(
-                    database,
-                    target,
-                    key,
-                    false,
-                    TestContext.Current.CancellationToken
-                )
+                Engine
+                    .Writer()
+                    .Write(database, target, key, false, TestContext.Current.CancellationToken)
             );
             var file = target.ToArray();
             Assert.InRange(file.Length, 0, left);
@@ -67,7 +63,7 @@ public sealed class WriteFailureTests
             using var target = new StopStream(left, source.Cancel);
             try
             {
-                new KdbxWriter().Write(database, target, key, false, source.Token);
+                Engine.Writer().Write(database, target, key, false, source.Token);
                 Assert.Fail("Not canceled.");
             }
             catch (OperationCanceledException)
@@ -88,11 +84,11 @@ public sealed class WriteFailureTests
         var canceled = new CancellationToken(canceled: true);
         using var target = new MemoryStream();
         Assert.ThrowsAny<OperationCanceledException>(() =>
-            new KdbxWriter().Write(database, target, key, false, canceled)
+            Engine.Writer().Write(database, target, key, false, canceled)
         );
         Assert.IsNotType<OpenResult.Opened>(Fixture.Open(target.ToArray(), credentials));
         Assert.ThrowsAny<OperationCanceledException>(() =>
-            new KdbxWriter().DeriveKey(credentials, database.Header.KeyDerivation, canceled)
+            Engine.Writer().DeriveKey(credentials, database.Header.KeyDerivation, canceled)
         );
     }
 
@@ -112,13 +108,9 @@ public sealed class WriteFailureTests
             var database = Large();
             using var key = Saved.Key();
             using var target = new StopStream(left, database.Dispose);
-            var result = new KdbxWriter().Write(
-                database,
-                target,
-                key,
-                false,
-                TestContext.Current.CancellationToken
-            );
+            var result = Engine
+                .Writer()
+                .Write(database, target, key, false, TestContext.Current.CancellationToken);
             database.Dispose();
             seen.Add(result is WriteResult.Written);
             if (result is WriteResult.Written)
@@ -144,13 +136,9 @@ public sealed class WriteFailureTests
         using var target = new MemoryStream();
 
         Assert.Throws<ObjectDisposedException>(() =>
-            new KdbxWriter().Write(
-                database,
-                target,
-                key,
-                false,
-                TestContext.Current.CancellationToken
-            )
+            Engine
+                .Writer()
+                .Write(database, target, key, false, TestContext.Current.CancellationToken)
         );
         Assert.Equal(0, target.Length);
     }
@@ -194,7 +182,7 @@ public sealed class WriteFailureTests
                 ? new AesEncryptionStream(blocks, aes.CreateEncryptor(new byte[32], new byte[16]))
                 : new ChaCha20EncryptionStream(
                     blocks,
-                    StreamCipher.ChaCha20(new byte[32], new byte[12])
+                    Engine.Ciphers.ChaCha20(new byte[32], new byte[12])
                 );
 #pragma warning restore CA5401
             using (encryption)
@@ -222,7 +210,7 @@ public sealed class WriteFailureTests
             blocks,
             new Budget(new KdbxLimits(), CancellationToken.None)
         );
-        using var cipher = StreamCipher.ChaCha20(new byte[32], new byte[12]);
+        using var cipher = Engine.Ciphers.ChaCha20(new byte[32], new byte[12]);
         using var document = new XmlOutput(output, cipher);
         document.Value("Value"u8, pool.Take(bytes, isProtected: true));
         Assert.False(output.IsCleared);
@@ -334,13 +322,9 @@ public sealed class WriteFailureTests
         using var key = Saved.Key();
         using var target = new FlushStream();
         Assert.Throws<IOException>(() =>
-            new KdbxWriter().Write(
-                database,
-                target,
-                key,
-                false,
-                TestContext.Current.CancellationToken
-            )
+            Engine
+                .Writer()
+                .Write(database, target, key, false, TestContext.Current.CancellationToken)
         );
         using var again = MockDocument.Open(target.ToArray());
         Assert.Empty(ModelComparison.Differences(database, again));

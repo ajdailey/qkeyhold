@@ -257,6 +257,28 @@ public sealed class IntegrityTests
         );
     }
 
+    /// <summary>Above the 4 MiB of one step of the parser, which has read all of it before.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_large_attachment_opens(bool isCompressed)
+    {
+        var content = new SeededRandom(1).Bytes(5 << 20);
+        var text = Convert.ToBase64String(isCompressed ? MockFile.Compress(content) : content);
+        var file = MockFile.Version3(
+            MockFile.Wrap(
+                MockFile.Entry("<Binary><Key>a</Key><Value Ref=\"0\"/></Binary>"),
+                "<HeaderHash>{hash}</HeaderHash><Binaries>"
+                    + $"<Binary ID=\"0\" Compressed=\"{isCompressed}\">{text}</Binary></Binaries>"
+            )
+        );
+
+        using var database = MockDocument.Open(file);
+
+        Assert.Empty(database.ReadOnlyReasons);
+        Assert.True(database.Attachments[0].Bytes().AsSpan().SequenceEqual(content));
+    }
+
     /// <summary>The checksum and the length at the end count too.</summary>
     [Fact]
     public void Compressed_content_that_is_cut_or_no_gzip_is_refused()
@@ -359,7 +381,7 @@ public sealed class IntegrityTests
         using var credentials = Fixture.Credentials(Fixture.Password);
         return Assert
             .IsType<OpenResult.Refused>(
-                Fixture.Open(file.Build(), credentials, new KdbxReader(limits))
+                Fixture.Open(file.Build(), credentials, Engine.Reader(limits))
             )
             .Error;
     }

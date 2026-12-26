@@ -4,7 +4,6 @@
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="QKeyhold.Kdbx.Tests" />
-    <PackageReference Include="BouncyCastle.Cryptography" />
     <ProjectReference Include="../../qkeyhold-core/src/QKeyhold.Core.csproj" />
   </ItemGroup>
 </Project>

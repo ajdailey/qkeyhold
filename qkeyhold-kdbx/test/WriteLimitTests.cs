@@ -180,7 +180,7 @@ public sealed class WriteLimitTests
         using var credentials = Fixture.Credentials(Fixture.Password);
         Assert.Equal(
             new OpenResult.Refused(DatabaseError.TooLarge),
-            Fixture.Open(Saved.File(database), credentials, new KdbxReader(limits(taken - 1)))
+            Fixture.Open(Saved.File(database), credentials, Engine.Reader(limits(taken - 1)))
         );
     }
 

@@ -21,7 +21,8 @@ public interface IDatabaseWriter
     /// <param name="credentials">At least one part; the caller keeps and disposes them.</param>
     /// <param name="cost">
     /// The function and what it may cost. One that other programs refuse is
-    /// <see cref="DatabaseError.UnsupportedKeyDerivation"/>; the limits for opening do not apply.
+    /// <see cref="DatabaseError.UnsupportedKeyDerivation"/>. <see cref="KeyDerivationLimits"/> do not apply
+    /// here: the caller checks them first, as <see cref="DatabaseSession"/> does.
     /// </param>
     /// <param name="cancel">Ends the work; <see cref="OperationCanceledException"/> follows.</param>
     DeriveResult DeriveKey(

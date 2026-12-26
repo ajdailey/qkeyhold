@@ -26,6 +26,17 @@ internal static class SessionKey
         : null;
 
     /// <summary>
+    /// Tells that a new cost is too high, or returns null. Without the limits the system could end the
+    /// program for lack of memory, and changes that are not saved would be lost.
+    /// </summary>
+    /// <param name="cost">The new cost, or null to keep the present one.</param>
+    /// <param name="present">What the database has: it was accepted when that was opened.</param>
+    internal static KeyChangeResult? Refuse(KeyDerivationCost? cost, KeyDerivationCost? present) =>
+        cost is null || cost == present || KeyDerivationLimits.Default.Allow(cost)
+            ? null
+            : new KeyChangeResult.OverLimit(cost, KeyDerivationLimits.Default);
+
+    /// <summary>
     /// Reads a key file; null when there is none to read, it cannot be read or is too long.
     /// </summary>
     internal static async Task<SecretBytes?> ReadFileAsync(

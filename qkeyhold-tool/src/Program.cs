@@ -1,4 +1,5 @@
 using QKeyhold.Core.Util.Os;
+using QKeyhold.Crypto;
 using QKeyhold.Kdbx;
 
 namespace QKeyhold.Tool;
@@ -8,9 +9,11 @@ internal static class Program
 {
     private static int Main(string[] arguments)
     {
+        var argon2 = new Argon2();
+        var ciphers = new StreamCiphers();
         var tool = new Tool(
-            new KdbxReader(),
-            new KdbxWriter(),
+            new KdbxReader(argon2, ciphers),
+            new KdbxWriter(argon2, ciphers),
             new ConsolePassword(),
             Console.Out,
             Console.Error

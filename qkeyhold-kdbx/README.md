@@ -2,8 +2,10 @@
 
 Reads KeePass databases (`.kdbx`) of version 3.1, 4.0 and 4.1, changes them in memory
 and writes them to a stream as 4.0 or 4.1. It opens and replaces no file itself.
-The module references `qkeyhold-core` and BouncyCastle, and nothing in the program
-uses it yet; [`qkeyhold-tool`](../qkeyhold-tool/README.md) does.
+The module references `qkeyhold-core` only. Its reader and writer get Argon2 and the
+stream ciphers as `IArgon2` and `IStreamCiphers`, which
+[`qkeyhold-crypto`](../qkeyhold-crypto/README.md) implements. Nothing in the program uses
+the module yet; [`qkeyhold-tool`](../qkeyhold-tool/README.md) does.
 
 | Namespace | Contents |
 |---|---|
@@ -11,7 +13,7 @@ uses it yet; [`qkeyhold-tool`](../qkeyhold-tool/README.md) does.
 | `Model` | `KdbxDatabase` and everything a file holds. Other modules read it; only `Editing` changes it |
 | `Editing` | `KdbxEditor`: every change of a database |
 | `Format` | Header, dictionaries, key derivation settings, inner header |
-| `Crypto` | Composite key, key files, AES-KDF, Argon2, keys of the file, ChaCha20, Salsa20 |
+| `Crypto` | Composite key, key files, AES-KDF, the range of Argon2, keys of the file, the inner cipher |
 | `IO` | Blocks, encryption and gzip in both directions, the count of expanded bytes, `SecretBuffer` |
 | `Memory` | `SecretPool`: the values of an open database. `ModelSize`: the memory its parts take |
 | `Xml` | The document, read and written once from start to end |
@@ -60,8 +62,8 @@ memory or time is spent. A value over a limit is refused, never lowered.
 |---|---|---|
 | AES-KDF rounds | 500 million | 28 s on the busy test computer. KeePass 2.62 suggests 600,000 |
 | Argon2 memory | 1 GiB | KeePass 2.62 suggests 64 MiB with 2 passes; more endangers a computer with 4 GiB |
-| Argon2 memory times passes | 16 GiB | 14 to 43 s on the busy test computer, by the number of lanes |
-| Argon2 lanes | 64 | Each is a task |
+| Argon2 memory times passes | 16 GiB | 1 GiB takes 1.7 to 1.9 s of processor time on the test computer, and lanes share it |
+| Argon2 lanes | 64 | Each can run on a thread |
 
 `KdbxLimits`, which are fixed:
 
@@ -97,13 +99,14 @@ doubling and the value is then copied:
 | One value of 500 MiB | 1.6 GiB | 0.5 GiB |
 | 94,000 entries with 4 older versions each | 0.7 GiB | 0.6 GiB |
 
-BouncyCastle takes at most 16 GiB for Argon2. `Open` refuses more as
+`qkeyhold-crypto` takes at most 16 GiB for Argon2. `Open` refuses more as
 `UnsupportedKeyDerivation`, whatever the caller's limits.
 
 `KdbxReader.Open` and `Inspect` take a `CancellationToken` and ask it before each read
-of the file. AES-KDF stops within 65,536 rounds,
-Argon2 with two lanes or more at the next quarter of a pass. BouncyCastle cannot be
-stopped in Argon2 with one lane: that call runs to its end, and the result is dropped.
+of the file. AES-KDF stops within 65,536 rounds, Argon2 within 64 KiB of each lane.
+After a cancel or a failure in compressed content, `Open` reads the rest for up to 1 s
+(`KdbxLimits.EndTime`) before it returns, to overwrite what the expansion holds. A block
+that is being read when the cancel comes is read to its end within the same second.
 
 ## The model
 
@@ -120,7 +123,7 @@ stopped in Argon2 with one lane: that call runs to its end, and the result is dr
   `KdbxWriter` refuse the database while it is not empty.
 - What the model cannot hold and no known client writes is refused as `InvalidContent`: a
   comment, a processing instruction, an encoding other than UTF-8, Base64 with extra
-  characters, data behind the compressed content.
+  characters, compressed content that is not one gzip member and nothing else.
 - `SecretValue.Read` gives the bytes to a function; `ToBytes` and `ToText` return a copy
   the caller disposes. Any thread may read, and any thread may dispose the database. A
   read that is running sees its whole value, and the clearing follows it. A later read
@@ -226,27 +229,55 @@ returned, so that no key derivation runs, or a new one of `DeriveKey` with a new
 
 `SecretText`, `SecretBytes`, `SecretBuffer` and `SecretPool` hold pinned arrays and
 clear them. The places below keep a copy that nothing here can clear. It stays until
-the garbage collector reuses the memory.
+the memory is used again. The garbage collector can also move such an array and leave
+the old bytes, so the number of copies has no bound.
 
-| Place | Keeps |
+| Place | Keeps | Gives away |
+|---|---|---|
+| `XmlReader`, when a name, a character reference or the blanks in a tag are longer than 4,096 characters | The start of that text and nothing in front of it, when a collection moved the longer array before it was held | No value. No known program writes such a text |
+| `XmlReader`, for an XML key file that names another encoding than UTF-8 or is broken | The text of the file | The key file |
+| `GZipStream`, when `Open` ends early and the rest of the content is damaged, too large for 1 s or the limit, or cannot be read | The last 32 KiB of the content, in native memory. Zeros follow as far as the expansion takes them | What is in that part. In KDBX 4 the start of the content has the key of the protected values |
+| `Aes`, `HMACSHA256`, `IncrementalHash` of .NET | Keys in native memory. .NET clears them on `Dispose` | Nothing after that |
+| `KdbxHeader`, the inner key of KDBX 3.1 | The key of the protected values, which that format stores unencrypted | Every protected value whose encrypted form is known |
+| What [`qkeyhold-crypto`](../qkeyhold-crypto/README.md) lists | Parts of single blocks, registers | See there |
+| The stack, where the compiler keeps registers | Seen in 2 of 24 runs with a key file: half of its key | Nothing without the other half |
+
+`GZipStream` and `DeflateStream` free their native memory without clearing it, and give
+back their array for compressed data, 8 KiB from the shared pool, as it is.
+`GzipContentStream` and `GzipWriter` therefore give them zeros or noise behind the
+content, which write over both. After a cancel or a failure `GzipContentStream.Dispose`
+reads the rest first. `ParserInput` gets the array of `XmlReader`, which the parser
+hands to its `TextReader`, while it is still empty. `PinnedText` holds it in place, clears
+it and then lets it go. It is the only class that may pin memory of a library.
+`GzipBuffers` holds arrays that all attachments of a document share. `LibraryBuffer` puts
+a pinned array into the pool for `GZipStream` and `DeflateStream` and clears it. `AesStream` reads into a buffer of its own,
+because `CryptoStream.Read` of a span borrows a shared array and returns it with the
+content.
+
+These tests check this on Linux:
+
+| Test | Shows |
 |---|---|
-| BouncyCastle, Argon2 | The first hash of the composite key and the state of its Blake2b. The memory blocks are cleared after a normal end, not after a cancel |
-| BouncyCastle, `KeyParameter` | The key of the ChaCha20 or Salsa20 stream |
-| `Aes`, `HMACSHA256`, `IncrementalHash` of .NET | Keys in native memory; .NET clears them on `Dispose` |
-| `CryptoStream`, `DeflateStream` | A few KiB of decrypted content, still compressed when the database is |
-| `GZipStream` | In native memory, up to 64 KiB of the content after a write and 32 KiB after a read |
-| `XmlReader` | Its text buffers: every value that is not protected, and protected ones as Base64 of the encrypted bytes. For an XML key file: the text of the file, with the key |
-| `KdbxHeader`, the inner key of KDBX 3.1 | The key of the protected values, which that format stores unencrypted |
+| `KeyMemoryTests` | What stays: searches the memory of a process that opened, saved and closed a database of KDBX 4 or 3.1, with collections forced during each key derivation |
+| `DocumentMemoryTests` | What stays of 900 protected values, plain and encrypted, in KDBX 4 and 3.1: after a close, a cancel, a broken document and a damaged block without compression |
+| `KeyCopyTests` | What was made: holds the garbage collector back and counts the arrays and strings with a secret, short-lived ones included. It does not see stacks and native memory |
+| `GzipEndTests` | What the expansion leaves in native memory after a cancel at the start, in the middle and right before the end, or in a block, after a broken document, after a save that fails or is canceled, and after small contents |
 
-A search of the memory of a Linux process, for a mock database with a password and a key
-file, found after a save, a canceled save, a new key and `Dispose`:
+Found with mock databases of KDBX 4 and 3.1, a password and a key file:
 
-| Searched | Found after `Dispose` |
-|---|---|
-| Password as UTF-8 and UTF-16, its hash, the composite key, the derived key, the key in the key file | Nothing |
-| Protected fields | Nothing |
-| Text of an XML key file | One or two copies, in `XmlReader` |
-| Titles | 107 to 199 of 300, in the native memory of `GZipStream` and in `XmlReader` |
+| Searched | Stays | Arrays and strings made |
+|---|---|---|
+| Password as UTF-8 and UTF-16, its hash, the composite key, the first hash of Argon2 | Nothing | 0 |
+| Derived key, keys of the content and the HMAC; in KDBX 4 the key of the protected values | Nothing | 0 |
+| Protected values, the start and the end of the compressed content | Nothing | 0 |
+| The key in a key file | Not whole; half of it on a stack, rarely | 0 |
+| Text of an XML key file in UTF-8 | Nothing | 0 |
+| Titles, in a search by hand | Nothing: 0 of 300, 6 runs | Not counted |
+
+`DocumentMemoryTests` was also run by hand, with XML key files added. Another thread did
+nothing, allocated memory or forced collections without a pause, 260 cases each. No
+protected value and no key was found. Without the pin, something was found in 0 of 40,
+12 of 100 and 9 of 40 cases.
 
 These are strings and are not cleared, because the program shows, sorts and compares
 them: names of groups, fields, attachments, icons and the database; notes of groups;

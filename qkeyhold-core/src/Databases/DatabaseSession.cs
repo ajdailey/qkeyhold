@@ -58,9 +58,7 @@ public sealed class DatabaseSession : IDisposable
     /// </summary>
     public bool HasUnsavedChanges => _state.HasUnsavedChanges;
 
-    /// <summary>
-    /// True after <see cref="SaveResult.Unknown"/>, until a look at the file tells which version it has.
-    /// </summary>
+    /// <summary>True after <see cref="SaveResult.Unknown"/>, until the file shows its version.</summary>
     public bool IsUnsettled => _state.IsUnsettled;
 
     /// <summary>
@@ -84,9 +82,12 @@ public sealed class DatabaseSession : IDisposable
     )
     {
         using var keyBytes = await SessionKey.ReadFileAsync(keyFile, cancel).ConfigureAwait(false);
-        if (SessionKey.Refuse(services, keyFile, keyBytes) is { } reason)
+        var cost = settings.Header.KeyDerivation;
+        var refused = SessionKey.Refuse(cost, null)
+            ?? SessionKey.Refuse(services, keyFile, keyBytes);
+        if (refused is not null)
         {
-            return new CreateResult.NoKey(reason);
+            return new CreateResult.NoKey(refused);
         }
 #pragma warning disable CA2000 // The caller keeps the password; the session disposes the rest.
         var credentials = SessionKey.Join(password, keyBytes);
@@ -94,11 +95,7 @@ public sealed class DatabaseSession : IDisposable
         DatabaseSession? session = null;
         try
         {
-            var result = services.Writer.DeriveKey(
-                credentials,
-                settings.Header.KeyDerivation,
-                cancel
-            );
+            var result = services.Writer.DeriveKey(credentials, cost, cancel);
             if (result is not DeriveResult.Derived(var key))
             {
                 return new CreateResult.NoKey(
@@ -291,7 +288,7 @@ public sealed class DatabaseSession : IDisposable
     /// <summary>
     /// Clears the key and the database, on any thread and without waiting. An operation that is running
     /// ends with a failure, or with a whole file when the new version was already checked. A key
-    /// derivation with one lane runs to its end first, and its key is dropped.
+    /// derivation ends early too.
     /// </summary>
     public void Dispose() => _state.Dispose();
 
@@ -315,9 +312,11 @@ public sealed class DatabaseSession : IDisposable
             using var keyBytes = await SessionKey
                 .ReadFileAsync(keyFile, ends.Token)
                 .ConfigureAwait(false);
-            if (SessionKey.Refuse(_services, keyFile, keyBytes) is { } reason)
+            var refused = SessionKey.Refuse(cost, _state.Key.Cost)
+                ?? SessionKey.Refuse(_services, keyFile, keyBytes);
+            if (refused is not null)
             {
-                return reason;
+                return refused;
             }
 #pragma warning disable CA2000 // The caller keeps the password, and the key file is disposed above.
             var credentials = SessionKey.Join(password, keyBytes);

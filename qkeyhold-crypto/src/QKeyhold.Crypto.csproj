@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>QKeyhold.Crypto</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="QKeyhold.Crypto.Tests" />
+    <ProjectReference Include="../../qkeyhold-core/src/QKeyhold.Core.csproj" />
+  </ItemGroup>
+</Project>

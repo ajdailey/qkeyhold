@@ -25,7 +25,9 @@ public sealed class SecretRules
 
     [Fact]
     public void The_cryptography_library_is_in_no_public_signature() =>
-        Assert.Empty(Shipped.Kdbx.GetExportedTypes().SelectMany(Exposed));
+        Assert.Empty(
+            Shipped.All.SelectMany(assembly => assembly.GetExportedTypes()).SelectMany(Exposed)
+        );
 
     [Fact]
     public void The_rule_on_names_finds_every_sample() =>

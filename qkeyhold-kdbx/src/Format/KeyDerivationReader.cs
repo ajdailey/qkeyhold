@@ -47,7 +47,7 @@ internal static class KeyDerivationReader
         DemandOnly(parameters, ["$UUID", "V", "S", "I", "M", "P"]);
         var salt = parameters.GetBytes("S");
         Demand(
-            salt is { Length: >= Argon2.LeastSalt }
+            salt is { Length: >= Argon2Range.LeastSalt }
                 && parameters.GetUInt64("I") is not null
                 && parameters.GetUInt64("M") is not null
                 && parameters.GetUInt32("P") is not null
@@ -62,7 +62,7 @@ internal static class KeyDerivationReader
         {
             Argon2Version = parameters.GetUInt32("V")!.Value,
         };
-        Demand(Argon2.IsInRange(cost));
+        Demand(Argon2Range.Holds(cost));
         if (cost.Argon2Version is not (0x10 or 0x13))
         {
             throw new KdbxException(DatabaseError.UnsupportedKeyDerivation);

@@ -47,7 +47,7 @@ internal sealed class HeaderReader(KdbxLimits limits, Findings findings, Cancell
     internal FileHeader Read(Stream file)
     {
         using var copy = new MemoryStream();
-        var source = new ByteReader(file, cancel, copy);
+        var source = new ByteReader(file, cancel.ThrowIfCancellationRequested, copy);
         var (major, minor) = ReadVersion(source);
         ReadFields(source, major);
         var bytes = copy.ToArray();

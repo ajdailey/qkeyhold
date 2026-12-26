@@ -36,7 +36,7 @@ public sealed record KeyDerivationCost(
 /// <param name="Rounds">The most rounds of AES-KDF.</param>
 /// <param name="Memory">The most memory of Argon2 in bytes.</param>
 /// <param name="Work">The most bytes Argon2 fills: memory times passes.</param>
-/// <param name="Lanes">The most lanes of Argon2, each of which is a task.</param>
+/// <param name="Lanes">The most lanes of Argon2, each of which can run on a thread.</param>
 public sealed record KeyDerivationLimits(ulong Rounds, ulong Memory, ulong Work, uint Lanes)
 {
     /// <summary>What opens without a question. The module README of the reader has the reasons.</summary>

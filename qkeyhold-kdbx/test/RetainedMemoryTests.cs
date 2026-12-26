@@ -86,7 +86,7 @@ public sealed class RetainedMemoryTests
             Fixture.Open(
                 file,
                 credentials,
-                new KdbxReader(new KdbxLimits { RetainedBytes = least * Count })
+                Engine.Reader(new KdbxLimits { RetainedBytes = least * Count })
             )
         );
     }
@@ -129,7 +129,7 @@ public sealed class RetainedMemoryTests
             Fixture.Open(
                 file.Build(),
                 credentials,
-                new KdbxReader(new KdbxLimits { RetainedBytes = 1700 * 1000 })
+                Engine.Reader(new KdbxLimits { RetainedBytes = 1700 * 1000 })
             )
         );
         opened.Database.Dispose();
@@ -189,7 +189,7 @@ public sealed class RetainedMemoryTests
                     .Version4(MockFile.Wrap(string.Concat(Enumerable.Repeat(entry, 1000))))
                     .Build(),
                 credentials,
-                new KdbxReader(
+                Engine.Reader(
                     limits with
                     {
                         ExpandedBytes = limits.ExpandedBytes / Part,
@@ -329,7 +329,7 @@ public sealed class RetainedMemoryTests
                 Fixture.Open(
                     file.Build(),
                     credentials,
-                    new KdbxReader(new KdbxLimits { RetainedBytes = Limit })
+                    Engine.Reader(new KdbxLimits { RetainedBytes = Limit })
                 )
             )
             .Error;

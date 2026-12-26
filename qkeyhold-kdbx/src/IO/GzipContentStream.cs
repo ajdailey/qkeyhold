@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using QKeyhold.Core.Databases;
@@ -6,26 +5,46 @@ using QKeyhold.Core.Databases;
 namespace QKeyhold.Kdbx.IO;
 
 /// <summary>
-/// Expands gzip data that is one member and nothing else. <see cref="GZipStream"/> drops bytes behind
-/// the data and ends without an error where the data is cut; here both are
-/// <see cref="DatabaseError.InvalidContent"/>, a wrong checksum or length too.
+/// Expands gzip data that is one member and nothing else. <see cref="GZipStream"/> joins members and drops
+/// other bytes behind them; here both are <see cref="DatabaseError.InvalidContent"/>.
 /// </summary>
+/// <remarks>
+/// <see cref="GZipStream"/> frees its native memory without clearing it, and the last 32 KiB of the
+/// content are in it, with the key of the protected values in a small database. So the expansion gets a
+/// second member of zeros behind the data, which writes over them. It takes one
+/// only behind the end of the data, so after a cancel or a failure of the caller <see cref="Dispose"/>
+/// reads the rest first. When the rest cannot be read, the expansion gets zeros in its place, which write
+/// over a part at best: the source fails, the budget has no bytes or no time for it, or the data is
+/// damaged, where even that has no effect. What is left stays until the memory is used again.
+/// </remarks>
 internal sealed class GzipContentStream : ReadOnlyStream
 {
-    private readonly DeflatedPart _part;
-    private readonly DeflateStream _expanded;
-    private uint _checksum = Crc32.Start;
-    private uint _length;
+    /// <summary>What the expansion keeps of its output, four times.</summary>
+    private const int MostBlanks = 1 << 17;
+
+    private readonly Budget _budget;
+    private readonly GzipBuffers _buffers;
+    private readonly GzipSource _source;
+    private readonly GZipStream _expanded;
+    private bool _hasArray;
+    private bool _hasContent;
     private bool _ended;
+    private bool _hasFailed;
 
     /// <summary>Creates the stream.</summary>
     /// <param name="source">The compressed data, which stays the caller's.</param>
-    /// <param name="budget">Asked for a cancel with each read of the source.</param>
-    internal GzipContentStream(Stream source, Budget budget)
+    /// <param name="budget">Asked for a cancel with each read of the source, and bounds the reading of the rest.</param>
+    /// <param name="buffers">Used by this stream alone until it is disposed; the caller's.</param>
+    internal GzipContentStream(Stream source, Budget budget, GzipBuffers buffers)
     {
-        _part = new DeflatedPart(source, budget);
-        _expanded = new DeflateStream(_part, CompressionMode.Decompress);
+        _budget = budget;
+        _buffers = buffers;
+        _source = new GzipSource(source, budget, buffers.Compressed);
+        _expanded = new GZipStream(_source, CompressionMode.Decompress, leaveOpen: true);
     }
+
+    /// <summary>How often the expansion was called, for tests.</summary>
+    internal int Calls { get; private set; }
 
     public override int Read(Span<byte> buffer)
     {
@@ -33,119 +52,118 @@ internal sealed class GzipContentStream : ReadOnlyStream
         {
             return 0;
         }
-        var count = _expanded.Read(buffer);
-        if (count > 0)
+        if (!_hasArray)
         {
-            _checksum = Crc32.Add(_checksum, buffer[..count]);
-            // The format counts modulo 2^32.
-            _length = unchecked(_length + (uint)count);
-            return count;
+            // The expansion takes its array in its first read.
+            _hasArray = true;
+            _buffers.Library.Provide();
         }
-        _ended = true;
-        _part.CheckEnd(~_checksum, _length);
-        return 0;
+        try
+        {
+            var count = Expand(buffer);
+            _hasContent = true;
+            if (!_source.IsAtZeros)
+            {
+                // Without a byte the data ended before its last one.
+                Check(count > 0);
+                _source.Count(buffer[..count]);
+                return count;
+            }
+            ReadZeros(buffer[..count]);
+            _ended = true;
+            return 0;
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            _hasFailed = true;
+            throw;
+        }
     }
 
     protected override void Dispose(bool disposing)
     {
         if (disposing)
         {
+            if (_hasContent && !_ended)
+            {
+                ReadRest();
+            }
             _expanded.Dispose();
-            _part.Dispose();
+            LibraryBuffer.Clear();
+            _source.Dispose();
         }
         base.Dispose(disposing);
     }
 
-    /// <summary>
-    /// Hands out what stands between the gzip header and the 8 bytes at the end. The last byte goes
-    /// out alone: the expansion asks for it only when the data does not end before it, and asks for
-    /// more only when the data does not end with it.
-    /// </summary>
-    private sealed class DeflatedPart(Stream source, Budget budget) : ReadOnlyStream
+    private int Expand(Span<byte> buffer)
     {
-        private const int HeaderBytes = 10;
-        private const int TrailerBytes = 8;
+        Calls++;
+        return _expanded.Read(buffer);
+    }
 
-        private readonly byte[] _bytes = GC.AllocateArray<byte>(1 << 14, pinned: true);
-        private int _start;
-        private int _end;
-        private bool _headerRead;
-        private bool _sourceEnded;
-        private bool _wantsMore;
-
-        private int Held => _end - _start;
-
-        public override int Read(Span<byte> buffer)
+    /// <summary>Reads what the caller left, and the zeros behind it. Throws nothing.</summary>
+    private void ReadRest()
+    {
+        _budget.StartEnd();
+        try
         {
-            if (!_headerRead)
+            var left = _hasFailed ? -1 : _budget.BytesLeft;
+            while (left >= 0 && !_ended)
             {
-                ReadHeader();
+                _budget.CheckCancel();
+                left -= Read(_buffers.Rest);
             }
-            Fill(TrailerBytes + 2);
-            var count = Math.Min(buffer.Length, Math.Max(Held - TrailerBytes - 1, 0));
-            if (count == 0 && Held > TrailerBytes)
-            {
-                count = 1;
-            }
-            _wantsMore = count == 0;
-            _bytes.AsSpan(_start, count).CopyTo(buffer);
-            _start += count;
-            return count;
         }
-
-        /// <summary>Checks that the data ended where the trailer starts, and the trailer.</summary>
-        internal void CheckEnd(uint checksum, uint length)
+#pragma warning disable CA1031 // The caller is on its way out with a failure or a cancel of its own.
+        catch (Exception)
+#pragma warning restore CA1031
         {
-            var trailer = _bytes.AsSpan(_start, Held);
-            if (
-                _wantsMore
-                || trailer.Length != TrailerBytes
-                || BinaryPrimitives.ReadUInt32LittleEndian(trailer) != checksum
-                || BinaryPrimitives.ReadUInt32LittleEndian(trailer[sizeof(uint)..]) != length
+            // Zeros follow, as the class describes.
+        }
+        try
+        {
+            _source.GiveZeros();
+            for (
+                int left = _ended ? 0 : MostBlanks, count = 1;
+                left > 0 && count > 0;
+                left -= count
             )
             {
-                throw new KdbxException(DatabaseError.InvalidContent);
+                count = Expand(_buffers.Rest);
             }
         }
-
-        protected override void Dispose(bool disposing)
+#pragma warning disable CA1031 // As above.
+        catch (Exception)
+#pragma warning restore CA1031
         {
-            CryptographicOperations.ZeroMemory(_bytes);
-            base.Dispose(disposing);
+            // The expansion takes nothing any more.
         }
+        CryptographicOperations.ZeroMemory(_buffers.Rest);
+    }
 
-        /// <summary>Accepts deflate without a name, a comment or other optional parts.</summary>
-        private void ReadHeader()
+    /// <summary>
+    /// Reads the member of zeros to its end. Other bytes show that the expansion took its start for data
+    /// it was still waiting for.
+    /// </summary>
+    /// <param name="part">What the last read gave.</param>
+    private void ReadZeros(ReadOnlySpan<byte> part)
+    {
+        // Into a large array: the caller's can have room for a byte.
+        var rest = GzipSource.Zeros;
+        while (part.Length > 0)
         {
-            Fill(HeaderBytes);
-            if (
-                Held < HeaderBytes
-                || !_bytes.AsSpan(0, 4).SequenceEqual((byte[])[0x1F, 0x8B, 8, 0])
-            )
-            {
-                throw new KdbxException(DatabaseError.InvalidContent);
-            }
-            _start = HeaderBytes;
-            _headerRead = true;
+            rest -= part.Length;
+            Check(rest >= 0 && !part.ContainsAnyExcept((byte)0));
+            part = _buffers.Rest.AsSpan(0, Expand(_buffers.Rest));
         }
+        Check(rest == 0);
+    }
 
-        /// <summary>Reads until so many bytes are held or the source ends.</summary>
-        private void Fill(int least)
+    private static void Check(bool isRight)
+    {
+        if (!isRight)
         {
-            if (Held >= least)
-            {
-                return;
-            }
-            _bytes.AsSpan(_start, Held).CopyTo(_bytes);
-            _end = Held;
-            _start = 0;
-            while (_end < least && !_sourceEnded)
-            {
-                budget.CheckCancel();
-                var count = source.Read(_bytes.AsSpan(_end));
-                _end += count;
-                _sourceEnded = count <= 0;
-            }
+            throw new KdbxException(DatabaseError.InvalidContent);
         }
     }
 }

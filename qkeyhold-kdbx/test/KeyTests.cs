@@ -1,6 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
-using Org.BouncyCastle.Crypto.Parameters;
+using QKeyhold.Core.Cryptography;
 using QKeyhold.Core.Databases;
 using QKeyhold.Core.Security;
 using QKeyhold.Kdbx.Crypto;
@@ -74,7 +74,9 @@ public sealed class KeyTests
         var failure = Record.Exception(() => KeyFile.ReadKey(file, cancel.Token).Dispose());
 
         Assert.Equal(cancels, failure is OperationCanceledException);
-        Assert.False(Assert.Single(made).AsSpan().ContainsAnyExcept('\0'));
+        // A broken file is read twice.
+        Assert.NotEmpty(made);
+        Assert.All(made, each => Assert.False(each.AsSpan().ContainsAnyExcept('\0')));
     }
 
     [Fact]
@@ -99,6 +101,33 @@ public sealed class KeyTests
                 Assert.Equal(SHA256.HashData(bytes), Key(bytes));
             }
         );
+
+    /// <summary>The parser reads them itself.</summary>
+    [Fact]
+    public void A_key_file_in_another_encoding_has_the_same_key()
+    {
+        var text = Xml("2.0", $"<Data>{Digits}</Data>");
+        var key = Key(Encoding.UTF8.GetBytes(text));
+        Assert.All(
+            (Encoding[])
+                [
+                    new UTF8Encoding(true),
+                    Encoding.Latin1,
+                    new UnicodeEncoding(false, true),
+                    new UnicodeEncoding(true, true),
+                ],
+            encoding =>
+            {
+                var name = encoding is UnicodeEncoding ? "utf-16" : encoding.WebName;
+                var file =
+                    $"<?xml version=\"1.0\" encoding=\"{name}\"?><!-- \u00e9 -->"
+                    + text[text.IndexOf("<KeyFile", StringComparison.Ordinal)..];
+                Assert.Equal(key, Key([.. encoding.GetPreamble(), .. encoding.GetBytes(file)]));
+            }
+        );
+        byte[] broken = [.. "<?xml version=\"1.0\" encoding=\"utf-16\"?>"u8, 0xFF];
+        Assert.Equal(SHA256.HashData(broken), Key(broken));
+    }
 
     [Fact]
     public void A_key_file_without_a_usable_key_is_refused() =>
@@ -235,15 +264,16 @@ public sealed class KeyTests
     /// cancel comes from another thread while the derivation runs.
     /// </summary>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task A_cancel_ends_the_derivation(bool isArgon2)
+    [InlineData(false, 1)]
+    [InlineData(true, 1)]
+    [InlineData(true, 2)]
+    public async Task A_cancel_ends_the_derivation(bool isArgon2, uint lanes)
     {
         var file = MockFile
             .Version4()
             .With(
                 11,
-                isArgon2 ? MockFile.Argon2(1_000_000, 16 << 20, 2) : MockFile.AesKdf(1UL << 50)
+                isArgon2 ? MockFile.Argon2(1_000_000, 16 << 20, lanes) : MockFile.AesKdf(1UL << 50)
             )
             .Build();
         using var credentials = Fixture.Credentials(Fixture.Password);
@@ -251,7 +281,7 @@ public sealed class KeyTests
         using var stream = new SignalStream(file);
         var limits = new KeyDerivationLimits(ulong.MaxValue, ulong.MaxValue, ulong.MaxValue, 64);
         var open = Task.Run(
-            () => new KdbxReader().Open(stream, credentials, limits, cancel.Token),
+            () => Engine.Reader().Open(stream, credentials, limits, cancel.Token),
             TestContext.Current.CancellationToken
         );
         await stream.HeaderRead.Bounded();
@@ -267,26 +297,27 @@ public sealed class KeyTests
         foreach (var file in (MockFile[])[MockFile.Version3(), MockFile.Version4()])
         {
             Assert.ThrowsAny<OperationCanceledException>(() =>
-                new KdbxReader().Open(
-                    new MemoryStream(file.Build()),
-                    credentials,
-                    KeyDerivationLimits.Default,
-                    new CancellationToken(true)
-                )
+                Engine
+                    .Reader()
+                    .Open(
+                        new MemoryStream(file.Build()),
+                        credentials,
+                        KeyDerivationLimits.Default,
+                        new CancellationToken(true)
+                    )
             );
         }
     }
 
     /// <summary>
-    /// One step above what the library takes, with every limit lifted and with the default ones: nobody
+    /// One step above what Argon2 takes here, with every limit lifted and with the default ones: nobody
     /// is asked to accept a cost that cannot be paid.
     /// </summary>
     [Theory]
     [InlineData(1, (1L << 34) + 1024, 1)]
     [InlineData(1, (1L << 42) - 1024, 1)]
     [InlineData(1, 1L << 37, 0x00FFFFFF)]
-    [InlineData(int.MaxValue + 1L, 8192, 1)]
-    public void A_cost_the_library_cannot_pay_is_refused(long passes, long memory, int lanes)
+    public void A_cost_nothing_here_can_pay_is_refused(long passes, long memory, int lanes)
     {
         var file = MockFile
             .Version4()
@@ -308,28 +339,47 @@ public sealed class KeyTests
         }
     }
 
-    /// <summary>The values the library is asked for at the boundary, without the memory.</summary>
+    /// <summary>
+    /// A lock during the derivation: the key is that of the credentials, not of zeros, which everybody
+    /// could compute.
+    /// </summary>
     [Fact]
-    public void The_library_takes_every_supported_cost()
+    public void Credentials_disposed_during_the_derivation_give_their_key()
     {
-        var most = new KeyDerivationCost(
-            KeyDerivationFunction.Argon2id,
-            int.MaxValue,
-            1UL << 34,
-            0x00FFFFFF
-        );
-        Assert.True(Argon2.Supports(most));
-        Assert.False(Argon2.Supports(most with { Memory = most.Memory + 1024 }));
-        Assert.False(Argon2.Supports(most with { Passes = most.Passes + 1 }));
-        var builder = new Argon2Parameters.Builder(Argon2Parameters.Argon2id)
-            .WithSalt(new byte[1 << 20])
-            .WithIterations((int)most.Passes)
-            .WithMemoryAsKB((int)(most.Memory / 1024))
-            .WithParallelism((int)most.Lanes);
-        Assert.NotNull(builder.Build());
-        Assert.Throws<ArgumentOutOfRangeException>(() =>
-            builder.WithMemoryAsKB((int)(most.Memory / 1024) + 1).Build()
-        );
+        var cost = new KeyDerivationCost(KeyDerivationFunction.Argon2id, 1, 8192, 1);
+        using var credentials = Fixture.Credentials(Fixture.Password, Fixture.KeyFile);
+        var argon2 = new MeanwhileArgon2(credentials.Dispose);
+        using var key = Assert
+            .IsType<DeriveResult.Derived>(
+                new KdbxWriter(argon2, Engine.Ciphers).DeriveKey(
+                    credentials,
+                    cost,
+                    TestContext.Current.CancellationToken
+                )
+            )
+            .Key;
+
+        Assert.Throws<ObjectDisposedException>(() => credentials.KeyFile!.Span.Length);
+        using var again = Fixture.Credentials(Fixture.Password, Fixture.KeyFile);
+        Assert.Null(Engine.Reader().Check(again, key, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Runs something of the test when it has its input, then derives the key.</summary>
+    private sealed class MeanwhileArgon2(Action meanwhile) : IArgon2
+    {
+        public bool Supports(Argon2Cost cost) => Engine.Argon2.Supports(cost);
+
+        public SecretBytes Derive(
+            ReadOnlySpan<byte> password,
+            ReadOnlySpan<byte> salt,
+            Argon2Cost cost,
+            int tagLength,
+            CancellationToken cancel
+        )
+        {
+            meanwhile();
+            return Engine.Argon2.Derive(password, salt, cost, tagLength, cancel);
+        }
     }
 
     [Fact]
@@ -495,12 +545,14 @@ public sealed class KeyTests
         DatabaseCredentials credentials,
         KeyDerivationLimits limits
     ) =>
-        new KdbxReader().Open(
-            new MemoryStream(file),
-            credentials,
-            limits,
-            TestContext.Current.CancellationToken
-        );
+        Engine
+            .Reader()
+            .Open(
+                new MemoryStream(file),
+                credentials,
+                limits,
+                TestContext.Current.CancellationToken
+            );
 
     /// <summary>
     /// Tells when the header is read. The derivation is what comes next, and it reads nothing.
@@ -528,7 +580,7 @@ public sealed class KeyTests
         private static long HeaderEnd(byte[] file)
         {
             using var stream = new MemoryStream(file);
-            Assert.IsType<InspectResult.Header>(new KdbxReader().Inspect(stream, default));
+            Assert.IsType<InspectResult.Header>(Engine.Reader().Inspect(stream, default));
             return stream.Position;
         }
     }

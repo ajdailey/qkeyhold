@@ -26,13 +26,13 @@ internal static class Mock
         };
 
     internal static KdbxDatabase New() =>
-        Assert.IsType<KdbxDatabase>(new KdbxWriter().Create(Settings));
+        Assert.IsType<KdbxDatabase>(Engine.Writer().Create(Settings));
 
     /// <summary>A new database whose edits count against other limits.</summary>
     internal static KdbxDatabase New(KdbxLimits limits) =>
         Assert.IsType<KdbxDatabase>(Writer(limits).Create(Settings));
 
-    internal static KdbxWriter Writer(KdbxLimits limits) => new(limits);
+    internal static KdbxWriter Writer(KdbxLimits limits) => Engine.Writer(limits);
 
     internal static KdbxEditor Editor(KdbxDatabase database, MockClock? clock = null) =>
         new(database, clock ?? new MockClock());

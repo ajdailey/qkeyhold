@@ -16,7 +16,7 @@ internal static class MockDocument
     internal static KdbxDatabase Open(byte[] file, KdbxLimits limits)
     {
         using var credentials = Fixture.Credentials(Fixture.Password);
-        return Fixture.Opened(Fixture.Open(file, credentials, new KdbxReader(limits)));
+        return Fixture.Opened(Fixture.Open(file, credentials, Engine.Reader(limits)));
     }
 
     /// <summary>Opens a file and returns why it is for reading only.</summary>

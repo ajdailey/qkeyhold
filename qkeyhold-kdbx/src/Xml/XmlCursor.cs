@@ -2,9 +2,9 @@ using System.Buffers;
 using System.Buffers.Text;
 using System.Text;
 using System.Xml;
+using QKeyhold.Core.Cryptography;
 using QKeyhold.Core.Databases;
 using QKeyhold.Core.Security;
-using QKeyhold.Kdbx.Crypto;
 using QKeyhold.Kdbx.IO;
 using QKeyhold.Kdbx.Memory;
 using QKeyhold.Kdbx.Model;
@@ -22,7 +22,7 @@ namespace QKeyhold.Kdbx.Xml;
 /// <param name="findings">Learns of what this program does not know.</param>
 internal sealed class XmlCursor(
     XmlReader reader,
-    StreamCipher cipher,
+    IStreamCipher cipher,
     SecretPool pool,
     Budget budget,
     Findings findings
@@ -34,6 +34,9 @@ internal sealed class XmlCursor(
 
     /// <summary>Parts of a text, one array for the whole document.</summary>
     private readonly SecretCharacters _characters = NewPart();
+
+    /// <summary>For compressed attachments, or null before the first.</summary>
+    private GzipBuffers? _gzip;
 
     private int _unknown;
 
@@ -50,14 +53,11 @@ internal sealed class XmlCursor(
 
     /// <summary>
     /// Opens a document in UTF-8. Bytes that are none end it with an <see cref="XmlException"/>, and so
-    /// does UTF-16, which the parser would detect by itself.
+    /// does UTF-16.
     /// </summary>
-    internal static XmlReader CreateReader(Stream document) =>
-        XmlReader.Create(
-            document,
-            _settings,
-            new XmlParserContext(null, null, null, XmlSpace.None, new UTF8Encoding(true, true))
-        );
+    /// <param name="document">The caller disposes it, behind the reader.</param>
+    internal static XmlReader CreateReader(ParserInput document) =>
+        XmlReader.Create(document, _settings);
 
     /// <summary>The name of the element, or empty when it is in a namespace.</summary>
     internal string Name => reader.NamespaceURI.Length == 0 ? LocalName : "";
@@ -209,10 +209,12 @@ internal sealed class XmlCursor(
         }
         using var expanded = new SecretBuffer();
         using var stream = _value.AsStream();
-        using var gzip = new GzipContentStream(stream, budget);
+        using var gzip = new GzipContentStream(stream, budget, _gzip ??= new GzipBuffers());
         int count;
         while ((count = gzip.Read(expanded.GetSpan())) > 0)
         {
+            // The parser has read all of it already; the limit on all expanded bytes holds.
+            budget.StartStep();
             budget.SpendBytes(count);
             expanded.Advance(count);
         }
@@ -349,6 +351,7 @@ internal sealed class XmlCursor(
     {
         _value.Dispose();
         _characters.Dispose();
+        _gzip?.Dispose();
     }
 
     /// <summary>

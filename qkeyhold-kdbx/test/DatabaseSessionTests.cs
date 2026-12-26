@@ -224,7 +224,7 @@ public sealed class DatabaseSessionTests : SessionTest
         var name = Fixture.Names.First(each =>
         {
             using var file = new MemoryStream(Fixture.Read(each));
-            return new KdbxReader().Inspect(file, Cancel) is InspectResult.Header({ Major: 3 })
+            return Engine.Reader().Inspect(file, Cancel) is InspectResult.Header({ Major: 3 })
                 && OpensWithPassword(each);
         });
         var old = Fixture.Read(name);

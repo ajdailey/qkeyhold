@@ -1,6 +1,7 @@
 using System.Text;
 using QKeyhold.Core.Databases;
 using QKeyhold.Core.Security;
+using QKeyhold.Crypto;
 using QKeyhold.Kdbx;
 
 namespace QKeyhold.Tool.Tests;
@@ -10,6 +11,9 @@ public sealed class ToolTests : IDisposable
     private const string Password = "mock-password";
 
     private static readonly string _data = Path.Combine(AppContext.BaseDirectory, "data");
+
+    private static readonly KdbxReader _reader = new(new Argon2(), new StreamCiphers());
+    private static readonly KdbxWriter _writer = new(new Argon2(), new StreamCiphers());
 
     private readonly StringWriter _output = new();
     private readonly StringWriter _error = new();
@@ -93,7 +97,7 @@ public sealed class ToolTests : IDisposable
     public void A_cost_over_the_limit_is_shown_and_can_be_accepted()
     {
         var reader = new CostlyReader();
-        var tool = new Tool(reader, new KdbxWriter(), _passwords, _output, _error);
+        var tool = new Tool(reader, _writer, _passwords, _output, _error);
         string[] arguments = ["check", "key-xml2.keyx"];
 
         Assert.Equal(1, tool.Run(arguments, _data, TestContext.Current.CancellationToken));
@@ -185,7 +189,7 @@ public sealed class ToolTests : IDisposable
                 };
             }
         );
-        tool = new Tool(new KdbxReader(), writer, _passwords, _output, _error);
+        tool = new Tool(_reader, writer, _passwords, _output, _error);
 
         Assert.Equal(1, tool.Run(Rewrite(folder.File("a")), _data, cancel.Token));
 
@@ -213,7 +217,7 @@ public sealed class ToolTests : IDisposable
                 throw new IOException("Full.");
             }
         );
-        var tool = new Tool(new KdbxReader(), writer, _passwords, _output, _error);
+        var tool = new Tool(_reader, writer, _passwords, _output, _error);
 
         Assert.Equal(1, tool.Run(Rewrite(path), _data, TestContext.Current.CancellationToken));
 
@@ -410,7 +414,7 @@ public sealed class ToolTests : IDisposable
         new(character, key, false, false, false);
 
     private int Run(params string[] arguments) =>
-        new Tool(new KdbxReader(), new KdbxWriter(), _passwords, _output, _error).Run(
+        new Tool(_reader, _writer, _passwords, _output, _error).Run(
             arguments,
             _data,
             TestContext.Current.CancellationToken

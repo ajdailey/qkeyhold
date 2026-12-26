@@ -14,6 +14,12 @@ internal static class TestSettings
     );
 
     /// <summary>
+    /// The longest wait for all that a process of its own does: its start, the work and a search of its
+    /// memory. On a busy computer that takes longer than one event. It is below <see cref="HangLimit"/>.
+    /// </summary>
+    internal static readonly TimeSpan ProcessBound = 3 * Bound;
+
+    /// <summary>
     /// The time after which <see cref="HangWatchdog"/> ends the process: 120 s unless
     /// <see cref="Bound"/> is raised. A test that fails in a wait ends after one bound or two, so a
     /// test past four waits for something without one.

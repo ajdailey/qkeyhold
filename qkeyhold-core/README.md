@@ -11,6 +11,7 @@ Types with no user interface and no Avalonia reference.
 | `Logging` | `LogHub` (the logger factory), `RecentLog`, `LogFile`, `CrashLog` |
 | `IO` | `AtomicFile`: replaces a file as a whole, for this account only. `SteadyFile`, `FileStamp`: see [Files that others write](#files-that-others-write). `SafePath`, `ConfiguredPath`: see [Paths](#paths) |
 | `Security` | `SecretText`, `SecretBytes`, `SecretCharacters`: a password, a key or another secret that is cleared |
+| `Cryptography` | `IArgon2`, `IStreamCiphers` and `IStreamCipher`: the algorithms .NET does not have. `qkeyhold-crypto` implements them |
 | `Databases` | `IDatabaseReader`, `IDatabaseWriter` and `IOpenDatabase`: reading and writing a database, whatever its format. `qkeyhold-kdbx` implements them. `DatabaseSession`: see [Sessions](#sessions) |
 | `Storage` | `IDatabaseStore`: where databases are kept. `LocalStore` and `DatabaseBackups` keep them in files, see [Saving](#saving) |
 
@@ -253,6 +254,9 @@ does not keep the password. Call it from `Workers`, one operation at a time.
 - `KeyFileIsDatabase`: a KeePass database cannot become a key file, nor stay one with
   another cost. Each save gives it another content, and the key would be gone. A database
   that has one opens and is saved.
+- `OverLimit`: a new database or another cost stays within `KeyDerivationLimits.Default`, the
+  limits under which files open without a question. A database that has a higher cost keeps
+  it when only the password or key file changes.
 - A key file has at most `LongestKeyFile`, 64 MiB.
 - The file read back has to have the content in memory, the cipher and compression of
   before, the cost asked for, and no lower version.
@@ -269,7 +273,7 @@ does not keep the password. Call it from `Workers`, one operation at a time.
   has the new one.
 - `Dispose` clears the key and the database on any thread. A save that has not finished its
   check then ends with `Refused` and `WriteError.Closed`, without another copy of the
-  content; a later one ends whole. A key derivation with one lane runs to its end first.
+  content; a later one ends whole. A key derivation ends early too.
 
 ## Secrets
 

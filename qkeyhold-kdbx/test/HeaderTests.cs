@@ -36,7 +36,7 @@ public sealed class HeaderTests
         Assert.Equal(error, Fixture.Refusal(file));
         Assert.Equal(
             new InspectResult.Refused(error),
-            new KdbxReader().Inspect(new MemoryStream(file), TestContext.Current.CancellationToken)
+            Engine.Reader().Inspect(new MemoryStream(file), TestContext.Current.CancellationToken)
         );
     }
 
@@ -159,7 +159,7 @@ public sealed class HeaderTests
     {
         var file = new MockFile();
         file.Fields.AddRange(Enumerable.Repeat(((byte)200, Array.Empty<byte>()), 1000));
-        var reader = new KdbxReader(new KdbxLimits { HeaderBytes = 2000 });
+        var reader = Engine.Reader(new KdbxLimits { HeaderBytes = 2000 });
         using var credentials = Fixture.Credentials(Fixture.Password);
 
         Assert.Equal(
@@ -194,7 +194,7 @@ public sealed class HeaderTests
         using var stream = new CancelStream(file, 1000, cancel);
 
         Assert.ThrowsAny<OperationCanceledException>(() =>
-            new KdbxReader().Inspect(stream, cancel.Token)
+            Engine.Reader().Inspect(stream, cancel.Token)
         );
         Assert.InRange(stream.Position, 1000, 200_000);
     }
@@ -234,7 +234,7 @@ public sealed class HeaderTests
         );
 
     private static InspectResult Inspect(byte[] file) =>
-        new KdbxReader().Inspect(new MemoryStream(file), TestContext.Current.CancellationToken);
+        Engine.Reader().Inspect(new MemoryStream(file), TestContext.Current.CancellationToken);
 
     /// <summary>Version, items, and the error, or the reason to read only.</summary>
     [Theory]

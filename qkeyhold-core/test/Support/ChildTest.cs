@@ -89,15 +89,22 @@ internal static class ChildTest
     private static async Task<(int Code, string Text)> RunAsync(ProcessStartInfo start)
     {
         using var process = Process.Start(start)!;
+        var texts = Task.WhenAll(
+            process.StandardOutput.ReadToEndAsync(CancellationToken.None),
+            process.StandardError.ReadToEndAsync(CancellationToken.None)
+        );
         try
         {
-            var texts = await Task.WhenAll(
-                    process.StandardOutput.ReadToEndAsync(CancellationToken.None),
-                    process.StandardError.ReadToEndAsync(CancellationToken.None)
-                )
-                .Bounded();
+            await texts.Bounded(TestSettings.ProcessBound);
             await process.WaitForExitAsync(CancellationToken.None).Bounded();
-            return (process.ExitCode, string.Concat(texts));
+            return (process.ExitCode, string.Concat(await texts));
+        }
+        catch (TimeoutException)
+        {
+            process.Kill(entireProcessTree: true);
+            var text = string.Concat(await texts.Bounded());
+            Assert.Fail($"Not at its end after {TestSettings.ProcessBound}: {text}");
+            throw;
         }
         finally
         {

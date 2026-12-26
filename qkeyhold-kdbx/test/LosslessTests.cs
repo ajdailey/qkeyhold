@@ -269,7 +269,8 @@ public sealed class LosslessTests
         {
             var bytes = random.Bytes(length);
             using var source = new MemoryStream(MockFile.Compress(bytes));
-            using var stream = new GzipContentStream(source, budget);
+            using var buffers = new GzipBuffers();
+            using var stream = new GzipContentStream(source, budget, buffers);
             using var target = new MemoryStream();
             stream.CopyTo(target);
             Assert.Equal(bytes, target.ToArray());
@@ -360,7 +361,7 @@ public sealed class LosslessTests
         using var cancel = new CancellationTokenSource();
         using var stream = new CancelStream(file, place, cancel);
         Assert.ThrowsAny<OperationCanceledException>(() =>
-            new KdbxReader().Open(stream, credentials, KeyDerivationLimits.Default, cancel.Token)
+            Engine.Reader().Open(stream, credentials, KeyDerivationLimits.Default, cancel.Token)
         );
         return stream.Position;
     }

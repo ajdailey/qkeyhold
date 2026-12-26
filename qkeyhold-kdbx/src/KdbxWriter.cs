@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using QKeyhold.Core.Cryptography;
 using QKeyhold.Core.Databases;
 using QKeyhold.Core.Security;
 using QKeyhold.Kdbx.Crypto;
@@ -23,15 +24,26 @@ public sealed class KdbxWriter : IDatabaseWriter
     /// <summary>The length the format recommends for ChaCha20.</summary>
     private const int InnerKeyBytes = 64;
 
+    private readonly KeyDerivationRunner _derivation;
+    private readonly IStreamCiphers _ciphers;
     private readonly KdbxLimits _limits;
 
     /// <summary>Creates a writer.</summary>
-    public KdbxWriter()
-        : this(new KdbxLimits()) { }
+    /// <param name="argon2">Derives keys.</param>
+    /// <param name="ciphers">Encrypt content and protected values.</param>
+    public KdbxWriter(IArgon2 argon2, IStreamCiphers ciphers)
+        : this(argon2, ciphers, new KdbxLimits()) { }
 
     /// <summary>Creates a writer with other limits, for tests.</summary>
+    /// <param name="argon2">Derives keys.</param>
+    /// <param name="ciphers">Encrypt content and protected values.</param>
     /// <param name="limits">The limits of the reader that is to open the files.</param>
-    internal KdbxWriter(KdbxLimits limits) => _limits = limits;
+    internal KdbxWriter(IArgon2 argon2, IStreamCiphers ciphers, KdbxLimits limits)
+    {
+        _derivation = new KeyDerivationRunner(argon2);
+        _ciphers = ciphers;
+        _limits = limits;
+    }
 
     /// <inheritdoc/>
     public IOpenDatabase Create(NewDatabase settings) =>
@@ -46,11 +58,11 @@ public sealed class KdbxWriter : IDatabaseWriter
     {
         try
         {
-            KeyDerivationRunner.CheckNew(cost);
+            _derivation.CheckNew(cost);
             using var composite = CompositeKey.Create(credentials, cancel);
 #pragma warning disable CA2000 // The receiver of the result disposes the key.
             return new DeriveResult.Derived(
-                KeyDerivationRunner.Run(
+                _derivation.Run(
                     composite,
                     // As it is read back: AES-KDF stores nothing but the passes.
                     cost.Function == KeyDerivationFunction.AesKdf
@@ -137,9 +149,9 @@ public sealed class KdbxWriter : IDatabaseWriter
                 key.Cost.Function == KeyDerivationFunction.AesKdf
                     ? key.Salt.Length == SaltBytes
                     : Enum.IsDefined(key.Cost.Function)
-                        && Argon2.IsInRange(key.Cost)
+                        && Argon2Range.Holds(key.Cost)
                         && key.Cost.Argon2Version is 0x10 or 0x13
-                        && key.Salt.Length >= Argon2.LeastSalt
+                        && key.Salt.Length >= Argon2Range.LeastSalt
             )
         )
         {
@@ -192,7 +204,7 @@ public sealed class KdbxWriter : IDatabaseWriter
         output.Complete();
     }
 
-    private static EncryptionStream Encrypt(
+    private EncryptionStream Encrypt(
         WriteOnlyStream next,
         DatabaseCipher cipher,
         DatabaseKeys keys,
@@ -202,7 +214,7 @@ public sealed class KdbxWriter : IDatabaseWriter
 #pragma warning disable CA2000 // The stream disposes the cipher.
         if (cipher == DatabaseCipher.ChaCha20)
         {
-            return new ChaCha20EncryptionStream(next, StreamCipher.ChaCha20(keys.Cipher.Span, iv));
+            return new ChaCha20EncryptionStream(next, _ciphers.ChaCha20(keys.Cipher.Span, iv));
         }
         using var aes = Aes.Create();
         aes.SetKey(keys.Cipher.Span);
@@ -213,11 +225,11 @@ public sealed class KdbxWriter : IDatabaseWriter
 #pragma warning restore CA2000
     }
 
-    private static void WriteContent(KdbxDatabase database, ContentOutput output)
+    private void WriteContent(KdbxDatabase database, ContentOutput output)
     {
         using var innerKey = new SecretBytes(InnerKeyBytes);
         RandomNumberGenerator.Fill(innerKey.Span);
-        using var cipher = InnerCipher.Start(InnerCipherKind.ChaCha20, innerKey.Span);
+        using var cipher = InnerCipher.Start(_ciphers, InnerCipherKind.ChaCha20, innerKey.Span);
         var attachments = Attachments(database);
         InnerHeaderWriter.Write(
             output,

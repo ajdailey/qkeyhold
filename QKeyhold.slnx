@@ -1,6 +1,8 @@
 <Solution>
   <Project Path="qkeyhold-core/src/QKeyhold.Core.csproj" />
   <Project Path="qkeyhold-core/test/QKeyhold.Core.Tests.csproj" />
+  <Project Path="qkeyhold-crypto/src/QKeyhold.Crypto.csproj" />
+  <Project Path="qkeyhold-crypto/test/QKeyhold.Crypto.Tests.csproj" />
   <Project Path="qkeyhold-kdbx/src/QKeyhold.Kdbx.csproj" />
   <Project Path="qkeyhold-kdbx/test/QKeyhold.Kdbx.Tests.csproj" />
   <Project Path="qkeyhold-tool/src/QKeyhold.Tool.csproj" />

@@ -45,7 +45,7 @@ internal static class Fixture
     }
 
     internal static OpenResult Open(byte[] file, DatabaseCredentials credentials) =>
-        Open(file, credentials, new KdbxReader());
+        Open(file, credentials, Engine.Reader());
 
     internal static OpenResult Open(
         byte[] file,
