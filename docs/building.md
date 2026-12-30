@@ -119,4 +119,5 @@ Add `--rebuild` before the command after a change to `docker/Dockerfile`,
 
 `tools/icons.sh` renders the PNG, `.ico` and `.icns` files from
 `qkeyhold-dist/src/icons/qkeyhold.svg` and `qkeyhold-light.svg`. It needs
-ImageMagick 6 and Python 3 with Pillow. The build uses the committed files.
+`icotool` and Python 3 with Pillow, PyGObject and the SVG loader of librsvg. The build uses
+the committed files.
