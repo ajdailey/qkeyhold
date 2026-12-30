@@ -20,7 +20,8 @@ internal class LinuxFile : UnixFile
 
     /// <summary>
     /// By <c>statx</c>, whose structure is the same on every processor: the group is a number at 24, the
-    /// mode one of 16 bits at 28, the node at 32, the length at 40 and the device at 136.
+    /// mode one of 16 bits at 28, the node at 32, the length at 40 and the device at 136. A device has its own
+    /// number in two fields at 128 and 132.
     /// </summary>
     private protected override UnixStatus? StatusOf(int number)
     {
@@ -35,7 +36,8 @@ internal class LinuxFile : UnixFile
                 BitConverter.ToInt32(status, 24),
                 BitConverter.ToInt64(status, 136),
                 BitConverter.ToInt64(status, 32),
-                BitConverter.ToInt64(status, 40)
+                BitConverter.ToInt64(status, 40),
+                (BitConverter.ToUInt32(status, 128), BitConverter.ToUInt32(status, 132)) == (1, 3)
             );
     }
 

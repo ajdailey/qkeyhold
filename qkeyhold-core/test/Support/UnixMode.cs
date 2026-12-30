@@ -42,7 +42,7 @@ internal static class UnixMode
         var (program, arguments) = OperatingSystem.IsMacOS()
             ? ("chmod", new[] { "+a", "guest deny write", probe })
             : ("setfacl", ["-m", "u:0:r", probe]);
-        var (code, text) = await ChildTest.TryAsync(program, arguments);
+        var (code, _, text) = await ChildTest.TryAsync(program, arguments);
         File.Delete(probe);
         Assert.SkipWhen(
             code != 0 && text.Contains("not supported", StringComparison.OrdinalIgnoreCase),

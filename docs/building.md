@@ -27,7 +27,8 @@ prints `HANG:` with the name of the test and ends the test process, so the run
 fails. The report of `dotnet test` can take another minute.
 
 Every test project compiles the files in `qkeyhold-core/test/Support/`: the
-watchdog, `TestSettings`, `TemporaryFolder` and `Wait`.
+watchdog, `TestSettings`, `TemporaryFolder`, `Wait` and `ChildProcess`, through which every test
+starts another process.
 
 | Command | Does |
 |---|---|
@@ -99,6 +100,19 @@ Any system publishes every target. The bundles are unsigned.
 `.github/scripts/check-bundle.sh <target>` (Linux and macOS) and
 `check-bundle.ps1 <target>` (Windows) start a bundle on its own platform and
 check that it opens.
+
+### License notices
+
+Each bundle has `LICENSE`, `NOTICE` and `THIRD-PARTY-NOTICES.txt`, which names every
+package in the bundles and has the license texts. `NoticesTests` fails when the lock file of
+the launcher and that list differ. After a package or SDK change:
+
+1. `scripts/publish.sh linux-x86_64` fetches the packages and the .NET runtime. Its last step
+   fails while the notices are out of date.
+2. `scripts/notices.py` writes the file. It opens no network connection and names what it lacks:
+   a package without a part in `PARTS`, or one whose texts in `qkeyhold-dist/src/notices/` are
+   from another commit.
+3. For the second, take the texts from the repository and commit that the package names.
 
 ## Container build
 

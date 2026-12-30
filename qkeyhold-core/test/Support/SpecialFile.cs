@@ -25,7 +25,7 @@ internal static class SpecialFile
         switch (kind)
         {
             case SpecialKind.Pipe:
-                var (code, text) = await ChildTest.TryAsync("mkfifo", [path]);
+                var (code, _, text) = await ChildTest.TryAsync("mkfifo", [path]);
                 Assert.SkipWhen(
                     code != 0
                         && (

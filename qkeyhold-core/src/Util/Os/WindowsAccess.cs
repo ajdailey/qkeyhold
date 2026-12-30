@@ -218,6 +218,30 @@ internal static class WindowsAccess
         );
     }
 
+    /// <summary>Whether an open file is one or a folder, and not a pipe, a socket or a device.</summary>
+    internal static bool IsOnDisk(SafeFileHandle file)
+    {
+        const uint disk = 1;
+        return GetFileType(file) == disk;
+    }
+
+    /// <summary>Whether an open file is <c>NUL</c>. False when the system does not say.</summary>
+    internal static bool IsNullDevice(SafeFileHandle file)
+    {
+        const int deviceInformation = 4;
+        const uint nullDevice = 0x15;
+        // The type of the device, then its characteristics.
+        var device = new uint[2];
+        return QueryVolume(
+                file,
+                new nint[2],
+                device,
+                device.Length * sizeof(uint),
+                deviceInformation
+            ) == 0
+            && device[0] == nullDevice;
+    }
+
     /// <summary>
     /// Asks the volume of a folder, or of the nearest parent that exists. True when it does not
     /// answer, as nothing is known against it.
@@ -268,6 +292,21 @@ internal static class WindowsAccess
         [Out] char[] path,
         int length,
         uint flags
+    );
+
+    [DllImport("kernel32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern uint GetFileType(SafeFileHandle file);
+
+    /// <summary>The second value gets the status and the count of bytes, each as wide as an address.</summary>
+    [DllImport("ntdll.dll", EntryPoint = "NtQueryVolumeInformationFile")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern int QueryVolume(
+        SafeFileHandle file,
+        [Out] nint[] result,
+        [Out] uint[] information,
+        int length,
+        int kind
     );
 
     [DllImport("kernel32.dll", EntryPoint = "GetVolumePathNameW", CharSet = CharSet.Unicode)]

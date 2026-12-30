@@ -142,9 +142,6 @@ public sealed class ProgramTests : IDisposable
             ["exec", typeof(Program).Assembly.Location, .. options]
         )
         {
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
             WorkingDirectory = folder.Path,
         };
         start.Environment["HOME"] = home;
@@ -159,29 +156,9 @@ public sealed class ProgramTests : IDisposable
         {
             start.Environment["DISPLAY"] = display;
         }
-        using var process = Process.Start(start)!;
-        try
-        {
-            process.StandardInput.Close();
-            var texts = await Task.WhenAll(
-                    process.StandardOutput.ReadToEndAsync(CancellationToken.None),
-                    process.StandardError.ReadToEndAsync(CancellationToken.None)
-                )
-                .Bounded();
-            await process.WaitForExitAsync(CancellationToken.None).Bounded();
+        var result = await ChildProcess.RunAsync(start);
 
-            Assert.Equal("", texts[0]);
-            Assert.Equal(Messages.Get(message) + "\n", texts[1]);
-            Assert.Equal(StartFailure.Status, process.ExitCode);
-        }
-        finally
-        {
-            if (!process.HasExited)
-            {
-                process.Kill(entireProcessTree: true);
-                await process.WaitForExitAsync(CancellationToken.None).Bounded();
-            }
-        }
+        Assert.Equal((StartFailure.Status, "", Messages.Get(message) + "\n"), result);
     }
 
     private int Run(string argument) =>

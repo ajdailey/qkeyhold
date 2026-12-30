@@ -47,6 +47,8 @@ What they do not protect against:
 - On Linux and macOS, a pipe, socket or device under a configured path passes as a
   file. Open the file with `OsTraits.OpenExisting`, which refuses it at once: an
   ordinary open of a pipe waits for a writer, and no cancel ends that.
+  `RequireRegularFile` checks a file opened in another way. `NotAFileException.IsNullDevice`
+  tells `/dev/null` and `NUL` from the others.
 - `ConfiguredPath` accepts links and network shares, because the user chose the path.
   It expands neither `~` nor variables.
 

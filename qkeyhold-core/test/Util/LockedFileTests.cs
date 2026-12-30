@@ -69,8 +69,7 @@ public sealed class LockedFileTests : IDisposable
                     {
                         for (var i = 0; i < 200 && !end.IsCancellationRequested; i++)
                         {
-                            using var process = Process.Start("true");
-                            await process.WaitForExitAsync(CancellationToken.None).Bounded();
+                            await ChildProcess.RunAsync(new ProcessStartInfo("true"));
                         }
                     },
                     CancellationToken.None

@@ -49,6 +49,12 @@ internal static class CryptographyRuleSamples
     internal static Func<Vector128<uint>, Vector128<uint>> OwnVectorInLambda() =>
         value => Vector128.Shuffle(value, Vector128.Create(1u, 2, 3, 0));
 
+    internal static Vector128<byte> OwnByteShuffle(Vector128<byte> value) =>
+        Vector128.Shuffle(value, Vector128<byte>.Zero);
+
+    internal static Func<Vector128<sbyte>, Vector128<sbyte>> OwnByteShuffleInLambda() =>
+        value => Vector128.Shuffle(value, Vector128<sbyte>.Zero);
+
     internal static Type[] NamesAlgorithms() =>
         [typeof(OwnHash), typeof(OwnRandom), typeof(OwnTransform)];
 

@@ -12,12 +12,16 @@ namespace QKeyhold.Core.Util.Os;
 /// <param name="Device">With <paramref name="Node"/>, tells it from every other file that exists.</param>
 /// <param name="Node">Its number on the device; null when the drive has a new one at each question.</param>
 /// <param name="Length">Its bytes.</param>
+/// <param name="IsNullDevice">
+/// Whether a device is the null device, by its number, which is the same on every Linux and every macOS.
+/// </param>
 internal readonly record struct UnixStatus(
     int Mode,
     int Group,
     long Device,
     long? Node,
-    long Length
+    long Length,
+    bool IsNullDevice
 );
 
 /// <summary>How a file got a name that nothing had.</summary>
@@ -49,6 +53,7 @@ internal abstract class UnixFile
     private const int _ownerBits = 0x1C0;
     private const int _folder = 0x4000;
     private const int _regular = 0x8000;
+    private const int _device = 0x2000;
 
     private const int _writeOnly = 1;
     private const int _readWrite = 2;
@@ -120,17 +125,8 @@ internal abstract class UnixFile
 #pragma warning restore CA2000
         try
         {
-            var number = UnixCalls.Number(handle);
-            switch (Status(number).Mode & _kindBits)
-            {
-                case _regular:
-                    break;
-                case _folder:
-                    throw UnixCalls.Failure(UnixCalls.IsFolder);
-                default:
-                    throw new NotAFileException();
-            }
-            Lock(number, share);
+            RequireFile(handle);
+            Lock(UnixCalls.Number(handle), share);
             return new LockedFile(handle, access, Unlock);
         }
         catch
@@ -138,6 +134,22 @@ internal abstract class UnixFile
             Unlock(handle);
             handle.Dispose();
             throw;
+        }
+    }
+
+    /// <summary>Checks an open file as <see cref="OsTraits.RequireRegularFile"/> says.</summary>
+    /// <exception cref="UnauthorizedAccessException">It is a folder.</exception>
+    internal void RequireFile(SafeFileHandle handle)
+    {
+        var status = Status(handle);
+        var kind = status.Mode & _kindBits;
+        if (kind == _folder)
+        {
+            throw UnixCalls.Failure(UnixCalls.IsFolder);
+        }
+        if (kind != _regular)
+        {
+            throw new NotAFileException(kind == _device && status.IsNullDevice);
         }
     }
 
@@ -157,7 +169,7 @@ internal abstract class UnixFile
             UnixCalls.Number(from.SafeFileHandle),
             UnixCalls.Number(to.SafeFileHandle)
         );
-        var (mode, group, _, _, _) = Status(old);
+        var (mode, group, _, _, _, _) = Status(old);
         // The group first, or the list would give its rights to another one for a moment. The list in any
         // case: the mode below puts one from the folder into effect.
         var isWhole = group == Status(now).Group || UnixCalls.SetOwner(now, -1, group) == 0;
@@ -247,7 +259,7 @@ internal abstract class UnixFile
         try
         {
             using var folder = OpenHandle(path, NameOnly);
-            var (_, _, device, node, _) = StatusAt(folder, path);
+            var (_, _, device, node, _, _) = StatusAt(folder, path);
             return string.Create(CultureInfo.InvariantCulture, $"{device}:{node}");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -263,7 +275,7 @@ internal abstract class UnixFile
         try
         {
             using var file = OpenHandle(path, NameOnly);
-            var (_, _, device, node, _) = StatusAt(file, path);
+            var (_, _, device, node, _, _) = StatusAt(file, path);
             return node is null
                 ? ""
                 : string.Create(CultureInfo.InvariantCulture, $"{device}:{node}");

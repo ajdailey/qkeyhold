@@ -59,7 +59,7 @@ Each algorithm has a form with plain numbers and one with vectors of 128 bits; A
 ChaCha20 also one of 256 bits. The processor decides which runs. All give the same result, and
 the tests run all of them on every processor.
 
-CPU time on an 8700B (AVX2) under load, the shortest of 3 to 9 runs:
+CPU time with the .NET runtime on an 8700B (AVX2) under load, the shortest of 3 to 9 runs:
 
 | Work | BouncyCastle 2.7.0 | Here |
 |---|---|---|
@@ -69,6 +69,23 @@ CPU time on an 8700B (AVX2) under load, the shortest of 3 to 9 runs:
 | Argon2id, 1 GiB, 1 pass, 4 lanes | 4,441 ms | 1,881 ms |
 | ChaCha20, 256 MiB | 1,183 ms | 106 ms |
 | Salsa20, 256 MiB | 1,290 ms | 382 ms |
+
+### Native build
+
+A native build for x86-64 runs on every such processor and takes the form of 128 bits, also where the
+processor has AVX2. Time on an i7-7700 (AVX2) under load, one lane, the median of 5 runs:
+
+| Work | Runtime, 256 bits | Native, 128 bits | Native, plain |
+|---|---|---|---|
+| Argon2id, 64 MiB, 2 passes | 91 ms | 186 ms | 248 ms |
+| Argon2id, 256 MiB, 8 passes | 1,373 ms | 3,032 ms | 3,574 ms |
+| Argon2id, 1 GiB, 2 passes | 1,906 ms | 4,410 ms | 5,200 ms |
+| ChaCha20, 256 MiB | 128 ms | 898 ms | 2,301 ms |
+
+- Move bytes with `Vectors.Shuffle`, not `Vector128.Shuffle`. The compiler turns the latter into a
+  loop there, with which the form of 128 bits takes twice the time of the plain one.
+- `IlcInstructionSet=avx2` brings the form of 256 bits: 109 ms for the first row. That program
+  ends at its start on a processor without AVX2.
 
 ## Secrets in memory
 

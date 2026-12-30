@@ -68,6 +68,14 @@ public abstract class OsTraits
     public abstract FileStream OpenExisting(string path, FileAccess access, FileShare share);
 
     /// <summary>
+    /// Requires that an open file is one. For a file opened in another way than by <see cref="OpenExisting"/>.
+    /// </summary>
+    /// <param name="file">The open file.</param>
+    /// <exception cref="NotAFileException">It is a pipe, a socket or a device.</exception>
+    /// <exception cref="UnauthorizedAccessException">It is a folder.</exception>
+    public abstract void RequireRegularFile(FileStream file);
+
+    /// <summary>
     /// Tells whether a failure can come from a file that another program holds, so that another try can
     /// succeed. A missing file is never held, nor is a pipe or a device.
     /// </summary>

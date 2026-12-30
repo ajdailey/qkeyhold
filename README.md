@@ -94,3 +94,4 @@ Each bundle carries the .NET runtime, so it needs no installed .NET.
 | [`docs/ci.md`](docs/ci.md) | CI jobs and targets, coverage badge |
 | [`SECURITY.md`](SECURITY.md) | Reporting a security problem privately |
 | [`LICENSE`](LICENSE), [`NOTICE`](NOTICE) | The Apache License 2.0; licenses of shipped components |
+| [`THIRD-PARTY-NOTICES.txt`](THIRD-PARTY-NOTICES.txt) | The license texts of those components |

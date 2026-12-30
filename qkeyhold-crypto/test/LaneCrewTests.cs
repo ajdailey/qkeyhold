@@ -11,10 +11,14 @@ public sealed class LaneCrewTests
         const int Lanes = 7;
         const int Steps = 2000;
         var done = new int[Lanes];
-        var isWrong = false;
+        var wrong = 0;
         var crew = new LaneCrew(Lanes, 3, (step, lane, _) =>
-            isWrong |= Interlocked.Increment(ref done[lane]) != step + 1
-        );
+        {
+            if (Interlocked.Increment(ref done[lane]) != step + 1)
+            {
+                Interlocked.Increment(ref wrong);
+            }
+        });
         for (var step = 0; step < Steps; step++)
         {
             crew.Run(step, alone: false);
@@ -22,17 +26,20 @@ public sealed class LaneCrewTests
         }
         crew.Close();
 
-        Assert.False(isWrong);
+        Assert.Equal(0, wrong);
     }
 
     [Fact]
     public void No_two_threads_have_one_number()
     {
         var busy = new int[4];
-        var isWrong = false;
+        var wrong = 0;
         var crew = new LaneCrew(16, 3, (_, _, worker) =>
         {
-            isWrong |= Interlocked.Increment(ref busy[worker]) != 1;
+            if (Interlocked.Increment(ref busy[worker]) != 1)
+            {
+                Interlocked.Increment(ref wrong);
+            }
             Thread.Yield();
             Interlocked.Decrement(ref busy[worker]);
         });
@@ -42,7 +49,7 @@ public sealed class LaneCrewTests
         }
         crew.Close();
 
-        Assert.False(isWrong);
+        Assert.Equal(0, wrong);
     }
 
     /// <summary>A helper in the middle of a lane while the caller fails.</summary>
@@ -71,6 +78,30 @@ public sealed class LaneCrewTests
         crew.Close();
 
         Assert.True(Volatile.Read(ref ended));
+    }
+
+    /// <summary>The caller fails with lanes left. A helper that took one would write to memory that was cleared.</summary>
+    [Fact]
+    public void A_helper_that_starts_after_the_end_finds_no_work()
+    {
+        var asked = new List<IThreadPoolWorkItem>();
+        var count = 0;
+        var crew = new LaneCrew(
+            4,
+            1,
+            (_, _, _) =>
+            {
+                count++;
+                throw new PlannedException();
+            },
+            asked.Add
+        );
+
+        Assert.Throws<PlannedException>(() => crew.Run(0, alone: false));
+        crew.Close();
+        Assert.Single(asked).Execute();
+
+        Assert.Equal(1, count);
     }
 
     [Fact]

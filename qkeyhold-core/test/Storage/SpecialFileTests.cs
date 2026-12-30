@@ -47,6 +47,56 @@ public sealed class SpecialFileTests : StoreTest
         Assert.Equal(new LoadResult.Failed(LoadError.NotAFile), result);
     }
 
+    /// <summary>Asked of the open file, whatever has opened it. .NET takes a device for a file with a position.</summary>
+    [Fact]
+    public async Task A_device_that_the_caller_opens_is_refused()
+    {
+        await SpecialFile.MakeAsync(SpecialKind.Device, SpecialPath);
+        using var open = File.OpenRead(SpecialPath);
+        Assert.True(open.CanSeek);
+
+        Assert.False(Refused(open).IsNullDevice);
+        await Assert.ThrowsAsync<NotAFileException>(() =>
+            new SteadyFile(SpecialPath, 1 << 20, OsTraits.Current).UseAsync(
+                () => File.OpenRead(SpecialPath),
+                (_, _) => Task.FromResult(0),
+                Cancel
+            )
+        );
+    }
+
+    [Fact]
+    public void The_null_device_is_named()
+    {
+        var path = OperatingSystem.IsWindows() ? @"\\.\NUL" : "/dev/null";
+        Assert.True(Refused(path).IsNullDevice);
+        using var open = new FileStream(
+            path,
+            FileMode.Open,
+            FileAccess.ReadWrite,
+            FileShare.ReadWrite
+        );
+        Assert.True(Refused(open).IsNullDevice);
+    }
+
+    [Fact]
+    public void A_link_to_the_null_device_is_told_by_what_is_open()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Windows has none in a folder.");
+        Links.ToFile(SpecialPath, "/dev/null");
+        // The name alone means nothing.
+        var file = Path.Combine(Home, "null");
+        File.WriteAllText(file, "mock");
+
+        Assert.True(Refused(SpecialPath).IsNullDevice);
+        using var open = OsTraits.Current.OpenExisting(
+            file,
+            FileAccess.Read,
+            OsTraits.Current.Reader
+        );
+        OsTraits.Current.RequireRegularFile(open);
+    }
+
     /// <summary>It took the place of the database.</summary>
     [Theory]
     [MemberData(nameof(Kinds))]
@@ -118,6 +168,14 @@ public sealed class SpecialFileTests : StoreTest
             );
         }
     }
+
+    private static NotAFileException Refused(string path) =>
+        Assert.Throws<NotAFileException>(() =>
+            OsTraits.Current.OpenExisting(path, FileAccess.Read, OsTraits.Current.Reader).Dispose()
+        );
+
+    private static NotAFileException Refused(FileStream open) =>
+        Assert.Throws<NotAFileException>(() => OsTraits.Current.RequireRegularFile(open));
 
     /// <summary>Runs on another thread, which a blocked open would not give back.</summary>
     private async Task<T> RunAsync<T>(SpecialKind kind, Func<Task<T>> work, string? path = null)

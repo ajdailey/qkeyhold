@@ -5,6 +5,8 @@ namespace QKeyhold.Testing;
 /// <summary>Runs a test of this assembly, or a program, in a process of its own.</summary>
 internal static class ChildTest
 {
+    private const string _bash = "/bin/bash";
+
     /// <summary>Runs one explicit test to its end.</summary>
     /// <param name="type">The test class.</param>
     /// <param name="method">A test with <c>Explicit = true</c>.</param>
@@ -29,92 +31,67 @@ internal static class ChildTest
         (string Name, string Value)[] variables
     )
     {
-        var runner = Environment.ProcessPath!;
-        string[] program =
-            Path.GetFileNameWithoutExtension(runner) == "dotnet" ? [type.Assembly.Location] : [];
-        string[] arguments =
-        [
-            .. program,
-            "-method",
-            $"{type.FullName}.{method}",
-            "-explicit",
-            "only",
-            "-noColor",
-        ];
+        var start = Program(type, method);
         if (kilobytes is { } limit)
         {
-            // Bash counts in units of 1,024 bytes; other shells differ.
-            arguments = ["-c", $"ulimit -f {limit}; exec \"$0\" \"$@\"", runner, .. arguments];
-            runner = "/bin/bash";
-        }
-        var start = new ProcessStartInfo(runner, arguments)
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        // Its pipe and socket in the folder for temporary files stay when a test ends its process.
-        start.Environment["DOTNET_EnableDiagnostics"] = "0";
-        if (kilobytes is not null)
-        {
+            // Bash counts in units of 1,024 bytes; other shells differ. The text holds one number, and what it
+            // starts comes as arguments.
+            string[] shell = ["-c", $"ulimit -f {limit}; exec \"$0\" \"$@\"", start.FileName];
+            start = new ProcessStartInfo(_bash, [.. shell, .. start.ArgumentList]);
             // The runtime makes a file of 2 GiB in memory for it.
             start.Environment["DOTNET_EnableWriteXorExecute"] = "0";
         }
+        var (code, output, errors) = await RunAsync(start, variables);
+        return (code, output + errors);
+    }
+
+    /// <summary>What runs one explicit test of this assembly.</summary>
+    /// <param name="type">The test class.</param>
+    /// <param name="method">A test with <c>Explicit = true</c>.</param>
+    internal static ProcessStartInfo Program(Type type, string method)
+    {
+        var runner = Environment.ProcessPath!;
+        string[] program =
+            Path.GetFileNameWithoutExtension(runner) == "dotnet" ? [type.Assembly.Location] : [];
+        return new ProcessStartInfo(
+            runner,
+            [.. program, "-method", $"{type.FullName}.{method}", "-explicit", "only", "-noColor"]
+        );
+    }
+
+    /// <summary>Runs a program of the system, which has to succeed.</summary>
+    /// <returns>Its output, without its errors.</returns>
+    internal static async Task<string> OutputAsync(
+        string program,
+        string[] arguments,
+        params (string Name, string Value)[] variables
+    )
+    {
+        var since = Stopwatch.GetTimestamp();
+        var (code, output, errors) = await TryAsync(program, arguments, variables);
+        Assert.True(
+            code == 0,
+            $"{program} ended with {code} after {Stopwatch.GetElapsedTime(since)}: {output}{errors}"
+        );
+        return output;
+    }
+
+    /// <summary>Runs a program of the system, which can fail.</summary>
+    internal static Task<(int Code, string Output, string Errors)> TryAsync(
+        string program,
+        string[] arguments,
+        params (string Name, string Value)[] variables
+    ) => RunAsync(new ProcessStartInfo(program, arguments), variables);
+
+    private static Task<(int Code, string Output, string Errors)> RunAsync(
+        ProcessStartInfo start,
+        (string Name, string Value)[] variables
+    )
+    {
         foreach (var (name, value) in variables)
         {
             start.Environment[name] = value;
         }
-        return await RunAsync(start);
-    }
-
-    /// <summary>Runs a program of the system, which has to succeed.</summary>
-    /// <returns>What it wrote.</returns>
-    internal static async Task<string> OutputAsync(string program, string[] arguments)
-    {
-        var (code, text) = await TryAsync(program, arguments);
-        Assert.True(code == 0, $"{program}: {code} {text}");
-        return text;
-    }
-
-    /// <summary>Runs a program of the system, which can fail.</summary>
-    internal static async Task<(int Code, string Text)> TryAsync(
-        string program,
-        string[] arguments
-    ) =>
-        await RunAsync(
-            new ProcessStartInfo(program, arguments)
-            {
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-            }
-        );
-
-    private static async Task<(int Code, string Text)> RunAsync(ProcessStartInfo start)
-    {
-        using var process = Process.Start(start)!;
-        var texts = Task.WhenAll(
-            process.StandardOutput.ReadToEndAsync(CancellationToken.None),
-            process.StandardError.ReadToEndAsync(CancellationToken.None)
-        );
-        try
-        {
-            await texts.Bounded(TestSettings.ProcessBound);
-            await process.WaitForExitAsync(CancellationToken.None).Bounded();
-            return (process.ExitCode, string.Concat(await texts));
-        }
-        catch (TimeoutException)
-        {
-            process.Kill(entireProcessTree: true);
-            var text = string.Concat(await texts.Bounded());
-            Assert.Fail($"Not at its end after {TestSettings.ProcessBound}: {text}");
-            throw;
-        }
-        finally
-        {
-            if (!process.HasExited)
-            {
-                process.Kill();
-                await process.WaitForExitAsync(CancellationToken.None).Bounded();
-            }
-        }
+        return ChildProcess.RunAsync(start);
     }
 }

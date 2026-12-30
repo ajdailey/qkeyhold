@@ -25,6 +25,9 @@ public sealed class CryptographyRules
     /// </summary>
     private const string _ownBases = @"^System\.Security\.Cryptography\.\w+(?<!Exception|Stream)$";
 
+    /// <summary>With bytes as the result: a loop in a native build for x86-64.</summary>
+    private const string _shuffle = @"^System\.Runtime\.Intrinsics\.Vector128::Shuffle$";
+
     /// <summary>The bits of a number.</summary>
     private static readonly int[] _sizes = [8, 16, 32, 64];
 
@@ -40,6 +43,18 @@ public sealed class CryptographyRules
             OwnCryptography(Shipped.Crypto)
                 .Select(site => Regex.Match(site, @"\w+(?=#)").Value)
                 .ToHashSet()
+        );
+
+    /// <summary>All results stay right without it, so no other test shows it.</summary>
+    [Fact]
+    public void Bytes_are_moved_by_one_method_that_asks_the_processor() =>
+        Assert.Equal(["Crypto.Vectors#Shuffle"], ByteShuffles(Shipped.Crypto).Distinct());
+
+    [Fact]
+    public void The_rule_on_moved_bytes_finds_every_sample() =>
+        Assert.Equal(
+            Samples("OwnByteShuffle"),
+            Found(ByteShuffles(typeof(CryptographyRuleSamples).Assembly))
         );
 
     [Fact]
@@ -144,6 +159,15 @@ public sealed class CryptographyRules
         CompiledCode
             .Calls(assembly)
             .Where(call => Regex.IsMatch(call.Target, _library))
+            .Select(call => call.Site);
+
+    private static IEnumerable<string> ByteShuffles(Assembly assembly) =>
+        CompiledCode
+            .Calls(assembly)
+            .Where(call =>
+                Regex.IsMatch(call.Target, _shuffle)
+                && call.Result.Contains("Byte", StringComparison.Ordinal)
+            )
             .Select(call => call.Site);
 
     private static IEnumerable<string> OwnCryptography(Assembly assembly) =>

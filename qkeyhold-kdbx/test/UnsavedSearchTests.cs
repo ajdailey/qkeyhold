@@ -37,7 +37,7 @@ public sealed class UnsavedSearchTests : RecoveryTest
         }
         else if (way != "path")
         {
-            var (code, text) = await ChildTest.TryAsync("ln", [file, path]);
+            var (code, _, text) = await ChildTest.TryAsync("ln", [file, path]);
             Assert.True(code == 0, text);
         }
         var services = With(new HookedTraits { HasNumbers = hasNumbers });

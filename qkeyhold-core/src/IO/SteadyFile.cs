@@ -135,10 +135,7 @@ public sealed class SteadyFile(string path, int longest, OsTraits os)
         CancellationToken cancel
     )
     {
-        if (!file.CanSeek)
-        {
-            throw new NotAFileException();
-        }
+        os.RequireRegularFile(file);
         if (file.Length > longest)
         {
             throw new InvalidDataException("The file is too long.");

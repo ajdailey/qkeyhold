@@ -133,7 +133,7 @@ public sealed class UnixFileTests : IDisposable
         var (source, target) = (_folder.File("closed", "source"), _folder.File("target"));
         var closed = Directory.CreateDirectory(_folder.File("closed")).FullName;
         File.WriteAllText(source, "ours");
-        var (code, text) = await ChildTest.TryAsync("ln", [source, _folder.File("other")]);
+        var (code, _, text) = await ChildTest.TryAsync("ln", [source, _folder.File("other")]);
         Assert.SkipUnless(code == 0, $"This drive has no links: {text}");
         UnixMode.Set(closed, UnixFileMode.UserRead | UnixFileMode.UserExecute);
 

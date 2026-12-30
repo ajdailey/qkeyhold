@@ -210,6 +210,10 @@ public abstract class UnixTraits : OsTraits
     public override FileStream OpenExisting(string path, FileAccess access, FileShare share) =>
         Files.Open(path, access, share);
 
+    /// <inheritdoc/>
+    public override void RequireRegularFile(FileStream file) =>
+        Files.RequireFile(file.SafeFileHandle);
+
     /// <summary>Asks by opening the file for writing, which covers access lists and changes nothing.</summary>
     /// <param name="path">An existing file.</param>
     public override bool CanWrite(string path)

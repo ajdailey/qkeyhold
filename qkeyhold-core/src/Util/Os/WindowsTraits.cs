@@ -64,29 +64,42 @@ public sealed class WindowsTraits : OsTraits
             && (uint)failure.HResult is 0x80070020 or 0x80070021 or 0x8007012F or 0x800704C8;
 
     /// <summary>
-    /// An open waits for nothing here. .NET refuses a device itself or opens it, as it does a pipe, as a
-    /// stream without a position.
+    /// An open waits for nothing here. .NET refuses a device itself or opens it, as it does a pipe.
     /// </summary>
     /// <param name="path">The full path.</param>
     /// <param name="access">Reading, writing or both.</param>
     /// <param name="share">What others may do meanwhile.</param>
     public override FileStream OpenExisting(string path, FileAccess access, FileShare share)
     {
+        FileStream file;
         try
         {
-            var file = new FileStream(path, FileMode.Open, access, share, bufferSize: 0);
-            if (file.CanSeek)
-            {
-                return file;
-            }
-            file.Dispose();
+            file = new FileStream(path, FileMode.Open, access, share, bufferSize: 0);
         }
         catch (Exception e)
             when (e is NotSupportedException or IOException { HResult: _allPipesBusy })
         {
-            // The exception below says it.
+            throw new NotAFileException();
         }
-        throw new NotAFileException();
+        try
+        {
+            RequireRegularFile(file);
+            return file;
+        }
+        catch
+        {
+            file.Dispose();
+            throw;
+        }
+    }
+
+    /// <inheritdoc/>
+    public override void RequireRegularFile(FileStream file)
+    {
+        if (!WindowsAccess.IsOnDisk(file.SafeFileHandle))
+        {
+            throw new NotAFileException(WindowsAccess.IsNullDevice(file.SafeFileHandle));
+        }
     }
 
     /// <summary>The errors 39, 112 and 1295: two for a full drive, one for the quota.</summary>

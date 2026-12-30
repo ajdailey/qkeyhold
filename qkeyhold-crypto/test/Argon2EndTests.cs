@@ -125,6 +125,10 @@ public sealed class Argon2EndTests
     [InlineData(true)]
     public void A_failure_reaches_the_caller_and_clears_every_buffer(bool isHelper)
     {
+        Assert.SkipWhen(
+            isHelper && Environment.ProcessorCount == 1,
+            "One processor has no helper."
+        );
         using var watched = new WatchedMemory();
         using var helping = new ManualResetEventSlim();
         var caller = Environment.CurrentManagedThreadId;

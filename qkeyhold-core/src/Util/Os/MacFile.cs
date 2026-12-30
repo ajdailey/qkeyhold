@@ -14,7 +14,7 @@ internal sealed class MacFile : UnixFile
 
     /// <summary>
     /// By <c>fstat</c>, on both processors: the device is a number at 0, the mode one of 16 bits
-    /// at 4, the node at 8, the group at 20 and the length at 96.
+    /// at 4, the node at 8, the group at 20, the own number of a device at 24 and the length at 96.
     /// </summary>
     private protected override UnixStatus? StatusOf(int number)
     {
@@ -30,7 +30,8 @@ internal sealed class MacFile : UnixFile
                 BitConverter.ToInt32(status, 20),
                 BitConverter.ToInt32(status, 0),
                 BitConverter.ToInt64(status, 8),
-                BitConverter.ToInt64(status, 96)
+                BitConverter.ToInt64(status, 96),
+                BitConverter.ToUInt32(status, 24) == 0x03000002
             );
     }
 

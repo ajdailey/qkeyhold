@@ -20,6 +20,8 @@ internal abstract class PassThroughTraits : OsTraits
     public override FileStream OpenExisting(string path, FileAccess access, FileShare share) =>
         Current.OpenExisting(path, access, share);
 
+    public override void RequireRegularFile(FileStream file) => Current.RequireRegularFile(file);
+
     public override bool CanBeHeld(Exception failure) => Current.CanBeHeld(failure);
 
     public override bool IsDiskFull(Exception failure) => Current.IsDiskFull(failure);

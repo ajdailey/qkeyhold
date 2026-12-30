@@ -20,6 +20,7 @@ public sealed class KdbxEditor(KdbxDatabase database, TimeProvider clock)
     private readonly RecycleBin _bin = new(database);
     private readonly DeletionLog _log = new(database);
     private readonly Duplicator _duplicator = new(database);
+    private readonly Mover _mover = new(database);
 
     private KdbxGroup Root => database.Root.Group;
 
@@ -143,7 +144,7 @@ public sealed class KdbxEditor(KdbxDatabase database, TimeProvider clock)
         {
             var parent = _tree.Parent(entry);
             GroupTree.CheckDepth(_tree.Level(target), ModelDepth.Of(entry));
-            return Move(entry, parent, target, now);
+            return _mover.Move(entry, parent, target, now);
         });
 
     /// <summary>Moves a group with its content behind the others of a group, as for an entry.</summary>
@@ -154,7 +155,7 @@ public sealed class KdbxEditor(KdbxDatabase database, TimeProvider clock)
         {
             var parent = _tree.Parent(group);
             _tree.CheckMove(group, target);
-            return Move(group, parent, target, now);
+            return _mover.Move(group, parent, target, now);
         });
 
     /// <summary>Adds a copy of an entry with a new identity and without its history.</summary>
@@ -207,7 +208,7 @@ public sealed class KdbxEditor(KdbxDatabase database, TimeProvider clock)
             }
             var bin = _bin.Group;
             GroupTree.CheckDepth(bin is null ? 2 : _tree.Level(bin), ModelDepth.Of(entry));
-            return Move(entry, parent, bin ?? _bin.Add(binName, now), now);
+            return _mover.Move(entry, parent, bin ?? _bin.Add(binName, now), now);
         });
 
     /// <summary>Moves a group with its content to the recycle bin, as for an entry.</summary>
@@ -232,7 +233,7 @@ public sealed class KdbxEditor(KdbxDatabase database, TimeProvider clock)
                 // The new one is below the root group.
                 GroupTree.CheckRoom(2, group);
             }
-            return Move(group, parent, bin ?? _bin.Add(binName, now), now);
+            return _mover.Move(group, parent, bin ?? _bin.Add(binName, now), now);
         });
 
     /// <summary>
@@ -285,11 +286,11 @@ public sealed class KdbxEditor(KdbxDatabase database, TimeProvider clock)
         Edit(now =>
         {
             var parent = _tree.Parent(entry);
-            var target = Origin(entry.PreviousParentGroup);
+            var target = _mover.Origin(entry.PreviousParentGroup);
             if (target != parent)
             {
                 GroupTree.CheckDepth(_tree.Level(target), ModelDepth.Of(entry));
-                Move(entry, parent, target, now);
+                _mover.Move(entry, parent, target, now);
             }
             return target;
         });
@@ -301,7 +302,7 @@ public sealed class KdbxEditor(KdbxDatabase database, TimeProvider clock)
         Edit(now =>
         {
             var parent = _tree.Parent(group);
-            var target = Origin(group.PreviousParentGroup);
+            var target = _mover.Origin(group.PreviousParentGroup);
             if (group.WithGroups().Contains(target))
             {
                 target = Root;
@@ -309,7 +310,7 @@ public sealed class KdbxEditor(KdbxDatabase database, TimeProvider clock)
             if (target != parent)
             {
                 _tree.CheckMove(group, target);
-                Move(group, parent, target, now);
+                _mover.Move(group, parent, target, now);
             }
             return target;
         });
@@ -463,37 +464,6 @@ public sealed class KdbxEditor(KdbxDatabase database, TimeProvider clock)
             entry.CustomIcon = null;
         }
     }
-
-    private bool Move(KdbxEntry entry, KdbxGroup parent, KdbxGroup target, DateTime now)
-    {
-        database.Counter.CheckMove(parent, target);
-        parent.EntryList.Remove(entry);
-        target.EntryList.Add(entry);
-        if (parent == target)
-        {
-            return true;
-        }
-        entry.PreviousParentGroup = parent.Id;
-        (entry.Times ??= new KdbxTimes()).LocationChanged = now;
-        return true;
-    }
-
-    private bool Move(KdbxGroup group, KdbxGroup parent, KdbxGroup target, DateTime now)
-    {
-        database.Counter.CheckMove(parent, target);
-        parent.GroupList.Remove(group);
-        target.GroupList.Add(group);
-        if (parent == target)
-        {
-            return true;
-        }
-        group.PreviousParentGroup = parent.Id;
-        (group.Times ??= new KdbxTimes()).LocationChanged = now;
-        return true;
-    }
-
-    private KdbxGroup Origin(Guid? id) =>
-        id is { } known && _tree.FindGroup(known) is { } group && !_bin.Holds(group) ? group : Root;
 
     private static void CheckVersion(KdbxEntry entry, KdbxEntry version)
     {

@@ -63,6 +63,16 @@ internal static class Vectors
                 SecondFirst(a.GetUpper(), b.GetUpper())
             );
 
+    /// <summary>
+    /// Moves bytes. The common name of .NET is slow in a native build for x86-64: that has to run without the
+    /// instruction, so it calls a loop instead of asking the processor, as the first line does.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <param name="from">The place each byte comes from, below 16.</param>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Vector128<byte> Shuffle(Vector128<byte> value, Vector128<byte> from) =>
+        Ssse3.IsSupported ? Ssse3.Shuffle(value, from) : Vector128.Shuffle(value, from);
+
     /// <summary>Moves bytes within each half.</summary>
     /// <param name="value">The value.</param>
     /// <param name="from">The place each of the 16 bytes comes from.</param>
@@ -70,10 +80,7 @@ internal static class Vectors
     internal static Vector256<byte> Shuffle(Vector256<byte> value, Vector128<byte> from) =>
         Avx2.IsSupported
             ? Avx2.Shuffle(value, Vector256.Create(from, from))
-            : Vector256.Create(
-                Vector128.Shuffle(value.GetLower(), from),
-                Vector128.Shuffle(value.GetUpper(), from)
-            );
+            : Vector256.Create(Shuffle(value.GetLower(), from), Shuffle(value.GetUpper(), from));
 
     /// <summary>Rotates each number to the right.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -88,7 +95,7 @@ internal static class Vectors
     /// <inheritdoc cref="RotateRight32(Vector128{ulong})"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static Vector128<ulong> RotateRight24(Vector128<ulong> value) =>
-        Vector128.Shuffle(value.AsByte(), By24).AsUInt64();
+        Shuffle(value.AsByte(), By24).AsUInt64();
 
     /// <inheritdoc cref="RotateRight32(Vector128{ulong})"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -98,7 +105,7 @@ internal static class Vectors
     /// <inheritdoc cref="RotateRight32(Vector128{ulong})"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static Vector128<ulong> RotateRight16(Vector128<ulong> value) =>
-        Vector128.Shuffle(value.AsByte(), By16).AsUInt64();
+        Shuffle(value.AsByte(), By16).AsUInt64();
 
     /// <inheritdoc cref="RotateRight32(Vector128{ulong})"/>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

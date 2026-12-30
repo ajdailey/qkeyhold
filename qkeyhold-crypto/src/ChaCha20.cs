@@ -130,12 +130,12 @@ internal sealed class ChaCha20 : BlockCipherStream
     )
     {
         a += b;
-        d = Vector128.Shuffle((d ^ a).AsByte(), By16).AsUInt32();
+        d = Vectors.Shuffle((d ^ a).AsByte(), By16).AsUInt32();
         c += d;
         b ^= c;
         b = (b << 12) | (b >>> 20);
         a += b;
-        d = Vector128.Shuffle((d ^ a).AsByte(), By8).AsUInt32();
+        d = Vectors.Shuffle((d ^ a).AsByte(), By8).AsUInt32();
         c += d;
         b ^= c;
         b = (b << 7) | (b >>> 25);

@@ -78,8 +78,9 @@ property, a parameter, a call, an `async` body and an `async` lambda.
 | Rule | Why |
 |---|---|
 | Only `qkeyhold-crypto` holds cryptography of its own | One place to review, with one set of rules for clearing |
+| In it, only `Vectors.Shuffle` calls `Vector128.Shuffle` on bytes | A native build for x86-64 replaces that call by a loop. Argon2 then takes twice as long as without vectors, and every result stays right |
 
-It finds:
+The first rule finds:
 
 - Calls that rotate a number, on `IBinaryInteger` too.
 - A rotation of 8, 16, 32 or 64 bits written with two shifts by constants, signed or not.
@@ -87,7 +88,7 @@ It finds:
 - Classes with a base or an interface of `System.Security.Cryptography`, such as `HashAlgorithm`,
   `RandomNumberGenerator` and `ICryptoTransform`.
 
-What the rule does not see:
+It does not see:
 
 - A rotation by a distance in a variable, by a multiplication, on `UInt128`, or with its two shifts
   in different methods.

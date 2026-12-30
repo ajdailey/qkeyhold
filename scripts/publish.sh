@@ -35,5 +35,9 @@ for target in "$@"; do
         --self-contained true -p:DebugType=none -o "$out"
     # The graphics packages carry their debug symbols, 105 MB on Windows.
     find "$out" -name '*.pdb' -delete
-    cp LICENSE NOTICE "$out/"
+    cp LICENSE NOTICE THIRD-PARTY-NOTICES.txt "$out/"
 done
+# The texts are the same for every system, so one that has Python 3 checks them.
+if [ "$(uname)" = Linux ]; then
+    scripts/notices.py --check
+fi
