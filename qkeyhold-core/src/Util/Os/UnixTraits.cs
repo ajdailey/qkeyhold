@@ -16,6 +16,9 @@ public abstract class UnixTraits : OsTraits
     private const UnixFileMode _file = UnixFileMode.UserRead | UnixFileMode.UserWrite;
     private const UnixFileMode _folder = _file | UnixFileMode.UserExecute;
 
+    /// <summary>Reading, writing and executing, without the bits that change who runs a file.</summary>
+    private const UnixFileMode _permissions = (UnixFileMode)0b111_111_111;
+
     /// <inheritdoc/>
     public override bool IsFileName(string name) =>
         name is not ("" or "." or "..") && !name.AsSpan().ContainsAny('/', '\0');
@@ -162,6 +165,29 @@ public abstract class UnixTraits : OsTraits
     /// <inheritdoc/>
     public override string? FolderId(string folder) => Files.FolderId(folder);
 
+    /// <inheritdoc/>
+    public override string? FileId(string path) => Files.FileId(path);
+
+    /// <inheritdoc/>
+    /// <remarks>A folder that mounts a share at its first use counts, and so does FUSE without a drive.</remarks>
+    public override bool IsOnNetwork(string path)
+    {
+        try
+        {
+            var drive = new DriveInfo(DriveOf(path));
+            return drive.DriveType == DriveType.Network
+                || (
+                    drive.DriveFormat.StartsWith("fuse", StringComparison.Ordinal)
+                    && drive.DriveFormat != "fuseblk"
+                );
+        }
+        catch (Exception e) when (IsOfDrive(e))
+        {
+            // The caller asks the user.
+            return true;
+        }
+    }
+
     /// <summary>Never disposed: a registration nobody holds would end with the next collection.</summary>
     private static PosixSignalRegistration? _sizeLimit;
 
@@ -231,7 +257,12 @@ public abstract class UnixTraits : OsTraits
     public override void CreateOwnerOnlyFolder(string path)
     {
         var missing = new Stack<string>();
-        for (var part = path; !Directory.Exists(part); part = Path.GetDirectoryName(part)!)
+        // A full path ends at the root, which exists; a relative one would not end.
+        for (
+            var part = Path.GetFullPath(path);
+            !Directory.Exists(part);
+            part = Path.GetDirectoryName(part)!
+        )
         {
             missing.Push(part);
         }
@@ -278,6 +309,40 @@ public abstract class UnixTraits : OsTraits
         catch (Exception e) when (IsMissing(e) || e is UnauthorizedAccessException)
         {
             // A new file, or one for writing only.
+        }
+    }
+
+    /// <inheritdoc/>
+    public override FileStream CreateWithFolderAccess(string path, string replaced)
+    {
+        var options = new FileStreamOptions
+        {
+            Mode = FileMode.CreateNew,
+            Access = FileAccess.Write,
+            // Else the dispose repeats a write that failed, and can hide that the drive is full.
+            BufferSize = 0,
+        };
+        var old = new FileInfo(replaced);
+        // A link is replaced itself, and its own bits are those of no file.
+        if (!old.Exists || old.Attributes.HasFlag(FileAttributes.ReparsePoint))
+        {
+            return new FileStream(path, options);
+        }
+        // Closed to others until it has the old bits, so nobody opens it who could not read the old file.
+        var stream = OpenOwnerOnly(path, options);
+        try
+        {
+            // A list from the folder has no effect while the file is closed to others, but the bits would
+            // give it one.
+            Files.RemoveList(stream.SafeFileHandle);
+            File.SetUnixFileMode(stream.SafeFileHandle, old.UnixFileMode & _permissions);
+            return stream;
+        }
+        catch
+        {
+            stream.Dispose();
+            File.Delete(path);
+            throw;
         }
     }
 }

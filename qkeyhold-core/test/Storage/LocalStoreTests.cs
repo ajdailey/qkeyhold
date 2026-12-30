@@ -399,5 +399,23 @@ public sealed class LocalStoreTests : StoreTest
         public override string Name => "mock";
     }
 
-    private sealed record OtherStamp : DatabaseStamp;
+    private sealed record OtherStamp : DatabaseStamp
+    {
+        public override bool HasSameContent(DatabaseStamp other) => false;
+    }
+
+    /// <summary>The database was replaced by a link that leads to itself.</summary>
+    [Fact]
+    public async Task A_path_that_cannot_be_followed_cannot_be_read()
+    {
+        var store = Store();
+        var stamp = await StampAsync(store);
+        File.Delete(FilePath);
+        Links.ToFile(FilePath, FilePath);
+
+        Assert.Equal(
+            new VersionResult.Unreadable(),
+            await store.LookAsync(Reference(store), [stamp], Cancel)
+        );
+    }
 }

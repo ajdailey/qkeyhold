@@ -43,6 +43,8 @@ public sealed class KeyMemoryTests : IDisposable
         string[] passwords = [Password(), Password()];
         File.WriteAllLines(_folder.File("typed"), passwords.Select(Hide));
         var value = "mock value " + RandomNumberGenerator.GetHexString(16);
+        var place = "/mock place/" + RandomNumberGenerator.GetHexString(16);
+        File.WriteAllText(_folder.File("place"), Hide(place));
         var secret = RandomNumberGenerator.GetBytes(32);
         var keyText = isXml ? Convert.ToBase64String(secret) : Convert.ToHexString(secret);
         File.WriteAllText(
@@ -70,6 +72,9 @@ public sealed class KeyMemoryTests : IDisposable
                 Add(needles, "1", passwords[0], secret);
                 Add(needles, "2", passwords[0], secret);
                 Add(needles, "3", passwords[1], secret);
+                Add(needles, "4", passwords[0], secret);
+                needles["place in the recovery file"] = Encoding.UTF8.GetBytes(place);
+                needles["place in UTF-16"] = Encoding.Unicode.GetBytes(place);
                 foreach (var (name, bytes) in KeyForms.Of("key in the key file", secret))
                 {
                     needles[name] = bytes;
@@ -100,6 +105,7 @@ public sealed class KeyMemoryTests : IDisposable
         using var key = opened.Key;
         Mock.Entry(Mock.Editor(database), database.Root.Group, ("Title", "Another", false));
         Write("2", key);
+        Recover();
         using var others = Credentials(folder, typed[1]);
         using var other = (
             (DeriveResult.Derived)writer.DeriveKey(others, key.Cost, CancellationToken.None)
@@ -109,6 +115,27 @@ public sealed class KeyMemoryTests : IDisposable
         var checkedAgain = (OpenResult.Opened)reader.Open(again, other, CancellationToken.None);
         checkedAgain.Database.Dispose();
         checkedAgain.Key.Dispose();
+
+        // The recovery file: a copy in memory with the place of the database, written and read back.
+        void Recover()
+        {
+            using var place = Typed(File.ReadAllText(Path.Combine(folder, "place")));
+            using var note = new SecretBytes(place.Span.Length);
+            Encoding.UTF8.GetBytes(place.Span, note.Span);
+            using (var copy = database.Snapshot(note.Span)!)
+            {
+                using var target = File.Create(Path.Combine(folder, "4"));
+                Assert.IsType<WriteResult.Written>(
+                    writer.Write(copy, target, key, true, CancellationToken.None)
+                );
+            }
+            using var written = File.OpenRead(Path.Combine(folder, "4"));
+            var recovered = (OpenResult.Opened)reader.Open(written, key, CancellationToken.None);
+            using var taken = recovered.Database.TakeNote()!;
+            Assert.True(taken.Span.SequenceEqual(note.Span));
+            recovered.Database.Dispose();
+            recovered.Key.Dispose();
+        }
 
         void Write(string name, DerivedKey with)
         {

@@ -445,7 +445,8 @@ public sealed class SessionStateTests : SessionTest
     }
 
     /// <summary>Reports that it does not know how a save ended.</summary>
-    private sealed class DoubtfulStore(LocalStore store, string path, bool isMade) : IDatabaseStore
+    private sealed class DoubtfulStore(LocalStore store, string path, bool isMade)
+        : PassThroughStore(store)
     {
         internal bool IsDown { get; set; }
 
@@ -453,19 +454,16 @@ public sealed class SessionStateTests : SessionTest
         internal DatabaseReference Kept { get; } =
             store.Refer("kept.kdbx", Path.GetDirectoryName(path)!);
 
-        public Task<LoadResult> OpenAsync(DatabaseReference database, CancellationToken cancel) =>
-            store.OpenAsync(database, cancel);
-
-        public async Task<VersionResult> LookAsync(
+        public override async Task<VersionResult> LookAsync(
             DatabaseReference database,
             IReadOnlyList<DatabaseStamp> versions,
             CancellationToken cancel
         ) =>
             IsDown
                 ? new VersionResult.Unreadable()
-                : await store.LookAsync(database, versions, cancel);
+                : await base.LookAsync(database, versions, cancel);
 
-        public async Task<SaveResult> SaveAsync(
+        public override async Task<SaveResult> SaveAsync(
             DatabaseReference database,
             IStoredContent content,
             DatabaseStamp? basedOn,
@@ -474,10 +472,10 @@ public sealed class SessionStateTests : SessionTest
         {
             if (!IsDown)
             {
-                return await store.SaveAsync(database, content, basedOn, cancel);
+                return await base.SaveAsync(database, content, basedOn, cancel);
             }
             var before = File.ReadAllBytes(path);
-            var saved = (SaveResult.Saved)await store.SaveAsync(database, content, basedOn, cancel);
+            var saved = (SaveResult.Saved)await base.SaveAsync(database, content, basedOn, cancel);
             if (!isMade)
             {
                 File.WriteAllBytes(path, before);

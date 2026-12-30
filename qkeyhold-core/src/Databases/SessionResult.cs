@@ -23,6 +23,13 @@ public abstract record SessionResult
     /// An <see cref="OpenResult.OverLimit"/> or <see cref="OpenResult.Refused"/>.
     /// </param>
     public sealed record NotOpened(OpenResult Result) : SessionResult;
+
+    /// <summary>
+    /// A recovery file opens, and names a database on another computer. Nothing has contacted that one: ask
+    /// the user first.
+    /// </summary>
+    /// <param name="Place">What the file names.</param>
+    public sealed record OnNetwork(DatabaseReference Place) : SessionResult;
 }
 
 /// <summary>The outcome of <see cref="DatabaseSession.CreateAsync"/>.</summary>

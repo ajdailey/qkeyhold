@@ -5,6 +5,7 @@ namespace QKeyhold.Core.Tests.Util;
 /// <summary>The rights of a file and the names of files, by the calls of Linux and macOS.</summary>
 public sealed class UnixFileTests : IDisposable
 {
+    private const string FolderVariable = "QKEYHOLD_TEST_RELATIVE_FOLDER";
     private const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite;
 
     private readonly TemporaryFolder _folder = new();
@@ -203,6 +204,27 @@ public sealed class UnixFileTests : IDisposable
             ChildTest.OutputAsync("getfacl", ["-cn", path]);
     }
 
+    /// <summary>The bits of the old file would give such a list its effect.</summary>
+    [Fact]
+    public async Task A_document_that_replaces_another_has_no_list_of_the_folder()
+    {
+        Assert.SkipUnless(OperatingSystem.IsLinux(), "Uses setfacl of Linux.");
+        Assert.SkipUnless(File.Exists("/usr/bin/setfacl"), "No setfacl.");
+        await UnixMode.SkipUnlessListsAreKeptAsync(_folder.Path);
+        var (old, made) = Files(OwnerOnly | UnixFileMode.GroupRead);
+        File.Delete(made);
+        await ChildTest.OutputAsync("setfacl", ["-d", "-m", "u:65534:r", _folder.Path]);
+
+        OsTraits.Current.CreateWithFolderAccess(made, old).Dispose();
+
+        Assert.DoesNotContain(
+            "65534",
+            await ChildTest.OutputAsync("getfacl", ["-cn", made]),
+            StringComparison.Ordinal
+        );
+        Assert.Equal(UnixMode.Of(old), UnixMode.Of(made));
+    }
+
     /// <summary>The list of the old file, and none of the folder; the same for a new folder.</summary>
     [Fact]
     public async Task On_macOS_a_list_is_copied_and_none_is_inherited()
@@ -292,6 +314,33 @@ public sealed class UnixFileTests : IDisposable
             new[] { _folder.File("a"), _folder.File("a", "b"), _folder.File("a", "b", "c") },
             path => Assert.Equal(OwnerOnly | UnixFileMode.UserExecute, UnixMode.Of(path))
         );
+    }
+
+    /// <summary>
+    /// A loop over the parents of a relative path would find no end and fill the memory, so it runs in a
+    /// process with little of it.
+    /// </summary>
+    [Fact]
+    public async Task A_relative_folder_is_made_below_the_current_one()
+    {
+        var (code, text) = await ChildTest.RunAsync(
+            typeof(UnixFileTests),
+            nameof(Makes_a_relative_folder),
+            (FolderVariable, _folder.Path),
+            ("DOTNET_GCHeapHardLimit", "0x10000000")
+        );
+
+        Assert.True(code == 0, $"{code} {text}");
+        Assert.True(Directory.Exists(_folder.File("a", "b")));
+    }
+
+    /// <summary>Runs only when named, by the test above.</summary>
+    [Fact(Explicit = true)]
+    public void Makes_a_relative_folder()
+    {
+        Environment.CurrentDirectory = Environment.GetEnvironmentVariable(FolderVariable)!;
+
+        OsTraits.Current.CreateOwnerOnlyFolder(Path.Combine("a", "b"));
     }
 
     /// <summary>A drive that ignores case, as usual on Windows and macOS, and a link.</summary>

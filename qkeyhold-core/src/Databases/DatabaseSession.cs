@@ -12,7 +12,11 @@ public sealed record DatabaseServices(
     IDatabaseReader Reader,
     IDatabaseWriter Writer,
     IDatabaseStore Store
-);
+)
+{
+    /// <summary>Keeps edits that are not saved, or null for none.</summary>
+    public RecoveryFolder? Recovery { get; init; }
+}
 
 /// <summary>
 /// An open database with its place, the key of its file and the version it is based on. It keeps the
@@ -22,7 +26,8 @@ public sealed record DatabaseServices(
 /// The methods block for seconds: call them from a worker, one at a time. An edit fails while the
 /// database is written and compared; a later one is not in the file, and
 /// <see cref="HasUnsavedChanges"/> stays true. <see cref="OperationCanceledException"/> means that
-/// nothing was saved. <see cref="Dispose"/> can come from any thread at any time and does not wait.
+/// nothing was saved. <see cref="Dispose"/> and <see cref="LockAsync"/> can come from any thread at any
+/// time.
 /// </remarks>
 public sealed class DatabaseSession : IDisposable
 {
@@ -31,20 +36,41 @@ public sealed class DatabaseSession : IDisposable
 
     private readonly DatabaseServices _services;
     private readonly SessionState _state;
+    private readonly SessionRecovery _recovery;
+    private readonly SessionSaver _saver;
+    private readonly SessionWatch _watch;
+    private readonly SessionUse _use = new();
+    private readonly SessionOffers _offers = new();
+    private readonly SessionEnd _end;
 
-    /// <summary>1 while an operation runs.</summary>
-    private int _uses;
-
-    private DatabaseSession(
+    /// <summary>Takes over a database and its key.</summary>
+    /// <param name="services">What the session works with.</param>
+    /// <param name="reference">The place of the database.</param>
+    /// <param name="database">The database.</param>
+    /// <param name="key">Its key.</param>
+    /// <param name="stamp">The version it is based on, or null for a new one.</param>
+    /// <param name="recovered">The recovery file it came from, or null.</param>
+    /// <param name="isSaved">Whether the version has the content of the database.</param>
+    internal DatabaseSession(
         DatabaseServices services,
         DatabaseReference reference,
         IOpenDatabase database,
         DerivedKey key,
-        DatabaseStamp? stamp
+        DatabaseStamp? stamp,
+        RecoverySlot? recovered,
+        bool isSaved
     )
     {
         (_services, Reference) = (services, reference);
-        _state = new SessionState(database, key, stamp);
+        _state = new SessionState(database, key, stamp, isSaved);
+        _recovery = new SessionRecovery(services, reference, _state);
+        _saver = new SessionSaver(services, reference, _state, _recovery);
+        _watch = new SessionWatch(services.Store, reference, _state, _use.WaitAsync);
+        _end = new SessionEnd(services.Recovery, _state, _use, _recovery, _watch, _offers);
+        if (recovered is not null)
+        {
+            _recovery.Adopt(recovered);
+        }
     }
 
     /// <summary>The place of the database.</summary>
@@ -102,18 +128,18 @@ public sealed class DatabaseSession : IDisposable
                     new KeyChangeResult.Refused(((DeriveResult.Refused)result).Error)
                 );
             }
-            session = new DatabaseSession(services, reference, database, key, null);
-#pragma warning restore CA2000
-            using var content = new SessionContent(
+            session = new DatabaseSession(
                 services,
+                reference,
                 database,
                 key,
-                credentials,
-                keyFile,
-                false,
-                session._state.Closed
+                null,
+                null,
+                isSaved: false
             );
-            var saved = await session.SaveAsync(content, null, cancel).ConfigureAwait(false);
+#pragma warning restore CA2000
+            using var content = session._saver.Content(key, credentials, keyFile, false);
+            var saved = await session._saver.SaveAsync(content, null, cancel).ConfigureAwait(false);
             if (saved is not SaveResult.Saved)
             {
                 return new CreateResult.NotSaved(saved);
@@ -168,9 +194,18 @@ public sealed class DatabaseSession : IDisposable
                 limits,
                 cancel
             );
-            return result is OpenResult.Opened(var database, var key)
-                ? new SessionResult.Opened(new(services, reference, database, key, stamp))
-                : new SessionResult.NotOpened(result);
+            if (result is not OpenResult.Opened(var database, var key))
+            {
+                return new SessionResult.NotOpened(result);
+            }
+            // The user can open a recovery file itself. Its note must not stay in what is saved, and its
+            // header is that of the file.
+            var header = database.Header;
+            database.TakeNote()?.Dispose();
+            database.MarkSaved(header);
+            return new SessionResult.Opened(
+                new(services, reference, database, key, stamp, null, isSaved: true)
+            );
 #pragma warning restore CA2000
         }
     }
@@ -186,21 +221,13 @@ public sealed class DatabaseSession : IDisposable
     /// <exception cref="ObjectDisposedException">The session was disposed.</exception>
     public async Task<SaveResult> SaveAsync(bool convertsOldVersion, CancellationToken cancel)
     {
-        using var use = Use();
-        if (await SettleAsync(true, cancel).ConfigureAwait(false) is { } open)
+        using var use = _use.Take();
+        if (await _saver.SettleAsync(true, cancel).ConfigureAwait(false) is { } open)
         {
             return open;
         }
-        using var content = new SessionContent(
-            _services,
-            Database,
-            _state.Key,
-            null,
-            null,
-            convertsOldVersion,
-            _state.Closed
-        );
-        return await SaveAsync(content, null, cancel).ConfigureAwait(false);
+        using var content = _saver.Content(convertsOldVersion);
+        return await _saver.SaveAsync(content, null, cancel).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -218,18 +245,10 @@ public sealed class DatabaseSession : IDisposable
         CancellationToken cancel
     )
     {
-        using var use = Use();
-        await SettleAsync(true, cancel).ConfigureAwait(false);
-        using var content = new SessionContent(
-            _services,
-            Database,
-            _state.Key,
-            null,
-            null,
-            convertsOldVersion,
-            _state.Closed
-        );
-        return await StoreAsync(target, content, null, cancel).ConfigureAwait(false);
+        using var use = _use.Take();
+        await _saver.SettleAsync(true, cancel).ConfigureAwait(false);
+        using var content = _saver.Content(convertsOldVersion);
+        return await _saver.CopyAsync(target, content, cancel).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -245,8 +264,8 @@ public sealed class DatabaseSession : IDisposable
     /// <exception cref="ObjectDisposedException">The session was disposed.</exception>
     public async Task<SaveResult?> SettleAsync(CancellationToken cancel)
     {
-        using var use = Use();
-        return await SettleAsync(false, cancel).ConfigureAwait(false);
+        using var use = _use.Take();
+        return await _saver.SettleAsync(false, cancel).ConfigureAwait(false);
     }
 
     /// <summary>Saves the database with a new password, key file or both.</summary>
@@ -286,11 +305,120 @@ public sealed class DatabaseSession : IDisposable
     ) => ChangeAsync(password, keyFile, cost, isNewKey: false, convertsOldVersion, cancel);
 
     /// <summary>
-    /// Clears the key and the database, on any thread and without waiting. An operation that is running
-    /// ends with a failure, or with a whole file when the new version was already checked. A key
+    /// Clears the key and the database first and at once, then gives up the files. An operation that is
+    /// running ends with a failure, or with a whole file when the new version was already checked. A key
     /// derivation ends early too.
     /// </summary>
-    public void Dispose() => _state.Dispose();
+    /// <remarks>
+    /// Edits that are not saved stay in the recovery file as it was written last. <see cref="LockAsync"/>
+    /// writes it once more, and <see cref="DiscardAsync"/> removes it. While a lock runs nothing happens: it
+    /// clears the key itself, within its limit.
+    /// </remarks>
+    public void Dispose() => _end.Dispose();
+
+    /// <summary>Whether edits exist that no recovery file, no copy and not the database has.</summary>
+    public bool NeedsRecovery => _recovery.IsDue;
+
+    /// <summary>
+    /// Writes the recovery file if edits exist that it does not have. It can overlap with every other
+    /// operation. An edit waits for as long as the database is copied in memory.
+    /// </summary>
+    /// <param name="cancel">Ends the work. The earlier file stays then.</param>
+    public RecoveryResult WriteRecovery(CancellationToken cancel) => _recovery.Write(cancel);
+
+    /// <summary>Writes the recovery file at each interval until the session ends.</summary>
+    /// <param name="report">Gets each result but <see cref="RecoveryResult.NotNeeded"/>.</param>
+    /// <param name="cancel">Ends the work.</param>
+    public async Task RunRecoveryAsync(Action<RecoveryResult> report, CancellationToken cancel)
+    {
+        if (_services.Recovery is not { } folder)
+        {
+            return;
+        }
+        using var ends = CancellationTokenSource.CreateLinkedTokenSource(cancel, _state.Ending);
+        try
+        {
+            while (true)
+            {
+                await Task.Delay(folder.Settings.Interval, folder.Clock, ends.Token)
+                    .ConfigureAwait(false);
+                // During an edit it tries again soon, not at the next interval.
+                var result = await _recovery.WriteSurelyAsync(ends.Token).ConfigureAwait(false);
+                // Not the token of both, which learns of the end later when the pool is busy.
+                cancel.ThrowIfCancellationRequested();
+                _state.Ending.ThrowIfCancellationRequested();
+                if (result != RecoveryResult.NotNeeded)
+                {
+                    report(result);
+                }
+            }
+        }
+        catch (OperationCanceledException) when (_state.Ending.IsCancellationRequested)
+        {
+            // The end of the session is the usual end.
+        }
+    }
+
+    /// <summary>
+    /// Ends the session and keeps its edits: writes the recovery file, lets a running save end, and clears
+    /// the key and the database. The key is cleared within <see cref="RecoverySettings.LockLimit"/> in every
+    /// case, also when the drive does not answer and the call takes longer; a write that hangs then has the
+    /// keys of its one file only. A change of the key that runs has its new key cleared too, and the edits get
+    /// a file with each of the two. No edit and no other operation starts from here on. At the limit the result
+    /// can be <see cref="LockResult.Lost"/> although a save that runs still stores the edits.
+    /// </summary>
+    /// <remarks>
+    /// It blocks while the file is written: call it from a worker. Await it before the next unlock of the same
+    /// database, whose look would find the file in use otherwise.
+    /// </remarks>
+    /// <returns>What the drive has at the end. A second call returns the result of the first.</returns>
+    /// <exception cref="ObjectDisposedException">The session was disposed or discarded.</exception>
+    public Task<LockResult> LockAsync() => _end.LockAsync();
+
+    /// <summary>
+    /// Ends the session after the user gave up the edits: clears the key and the database, then removes the
+    /// recovery file.
+    /// </summary>
+    /// <remarks>
+    /// It blocks while the file is removed: call it from a worker. A save whose new version was already
+    /// checked goes on and can still put the edits into the database.
+    /// </remarks>
+    /// <returns>
+    /// False when a recovery file stays or can still be there: a program holds it, or the drive is away or
+    /// does not answer. The next unlock finds it.
+    /// </returns>
+    /// <exception cref="ObjectDisposedException">The session ended before.</exception>
+    public Task<bool> DiscardAsync() => _end.DiscardAsync();
+
+    /// <summary>
+    /// Tells whether another program changed the database since the version the session is based on. Ask
+    /// when the window becomes active and before the user starts an edit: a watch can miss a change.
+    /// </summary>
+    /// <param name="cancel">Ends the work.</param>
+    /// <returns><see cref="VersionResult.Found"/> when it did not.</returns>
+    /// <exception cref="ObjectDisposedException">The session ended.</exception>
+    public Task<VersionResult> LookAsync(CancellationToken cancel) => _watch.LookAsync(cancel);
+
+    /// <summary>
+    /// Waits until another program has changed or removed the database, or its drive went away or came back.
+    /// One call at a time; call it again after each result but null.
+    /// </summary>
+    /// <param name="cancel">Ends the wait. What it was about to tell is told by the next call.</param>
+    /// <returns>
+    /// <see cref="VersionResult.Other"/> after a change, <see cref="VersionResult.Unreadable"/> once when the
+    /// database cannot be read any more, and <see cref="VersionResult.Found"/> when it can be again and did
+    /// not change. Null when the system cannot watch it or the session ends.
+    /// </returns>
+    public Task<VersionResult?> WaitForChangeAsync(CancellationToken cancel) =>
+        _watch.WaitAsync(cancel);
+
+    internal DatabaseServices Services => _services;
+
+    internal SessionState State => _state;
+
+    internal SessionOffers Offers => _offers;
+
+    internal IDisposable Use() => _use.Take();
 
     private async Task<KeyChangeResult> ChangeAsync(
         SecretText? password,
@@ -301,198 +429,9 @@ public sealed class DatabaseSession : IDisposable
         CancellationToken cancel
     )
     {
-        using var use = Use();
-        using var ends = CancellationTokenSource.CreateLinkedTokenSource(cancel, _state.Closed);
-        try
-        {
-            if (await SettleAsync(true, cancel).ConfigureAwait(false) is { } open)
-            {
-                return new KeyChangeResult.Unsettled(open);
-            }
-            using var keyBytes = await SessionKey
-                .ReadFileAsync(keyFile, ends.Token)
-                .ConfigureAwait(false);
-            var refused = SessionKey.Refuse(cost, _state.Key.Cost)
-                ?? SessionKey.Refuse(_services, keyFile, keyBytes);
-            if (refused is not null)
-            {
-                return refused;
-            }
-#pragma warning disable CA2000 // The caller keeps the password, and the key file is disposed above.
-            var credentials = SessionKey.Join(password, keyBytes);
-#pragma warning restore CA2000
-            if (
-                !isNewKey
-                && _services.Reader.Check(credentials, _state.Key, ends.Token) is { } wrong
-            )
-            {
-                return new KeyChangeResult.Refused(wrong);
-            }
-            var result = _services.Writer.DeriveKey(
-                credentials,
-                cost ?? _state.Key.Cost,
-                ends.Token
-            );
-            return result is DeriveResult.Derived(var key)
-                ? new KeyChangeResult.Done(
-                    await SaveWithAsync(
-                            key,
-                            credentials,
-                            keyFile,
-                            isNewKey,
-                            convertsOldVersion,
-                            cancel
-                        )
-                        .ConfigureAwait(false)
-                )
-                : new KeyChangeResult.Refused(((DeriveResult.Refused)result).Error);
-        }
-        catch (Exception e) when (IsEnd(e, cancel))
-        {
-            return new KeyChangeResult.Done(Closed);
-        }
-    }
-
-    /// <summary>
-    /// Saves with another key, which the session takes over with the version, or clears. After
-    /// <see cref="SaveResult.Unknown"/> it keeps both keys.
-    /// </summary>
-    private async Task<SaveResult> SaveWithAsync(
-        DerivedKey key,
-        DatabaseCredentials credentials,
-        SteadyFile? keyFile,
-        bool isNewKey,
-        bool convertsOldVersion,
-        CancellationToken cancel
-    )
-    {
-        var before = Database.KeyChanged;
-        SaveResult? saved = null;
-        try
-        {
-            if (isNewKey)
-            {
-                Database.KeyChanged = DateTime.UtcNow;
-            }
-            using var content = new SessionContent(
-                _services,
-                Database,
-                key,
-                credentials,
-                keyFile,
-                convertsOldVersion,
-                _state.Closed
-            );
-            saved = await SaveAsync(content, before, cancel).ConfigureAwait(false);
-            return saved;
-        }
-        finally
-        {
-            if (saved is not (SaveResult.Saved or SaveResult.Unknown))
-            {
-                Database.KeyChanged = before;
-                key.Dispose();
-            }
-        }
-    }
-
-    /// <param name="content">What to save.</param>
-    /// <param name="keyChanged">The time of the last change of the key before this save.</param>
-    /// <param name="cancel">Ends the work until the move.</param>
-    private async Task<SaveResult> SaveAsync(
-        SessionContent content,
-        DateTime? keyChanged,
-        CancellationToken cancel
-    )
-    {
-        var result = await StoreAsync(Reference, content, _state.Stamp, cancel)
+        using var use = _use.Take();
+        return await new SessionKeyChange(_services, _state, _saver, _recovery)
+            .RunAsync(password, keyFile, cost, isNewKey, convertsOldVersion, cancel)
             .ConfigureAwait(false);
-        switch (result)
-        {
-            case SaveResult.Saved(var stamp):
-                _state.Accept(content.Version(stamp, keyChanged));
-                break;
-            case SaveResult.Unknown(var stamp, var kept):
-                _state.Leave(content.Version(stamp, keyChanged) with { Kept = kept });
-                break;
-        }
-        return result;
-    }
-
-    /// <summary>Looks which version the file has after a save that left it open.</summary>
-    /// <param name="goesOn">
-    /// Whether an operation follows, which needs no result once the state is known.
-    /// </param>
-    /// <param name="cancel">Ends the work.</param>
-    /// <returns>Null when nothing is open.</returns>
-    private async Task<SaveResult?> SettleAsync(bool goesOn, CancellationToken cancel)
-    {
-        if (_state.Unsettled is not { } open)
-        {
-            return null;
-        }
-        // Only a file with a version before it leaves a save open that a session goes on from.
-        var look = await _services
-            .Store.LookAsync(Reference, [open.Stamp, _state.Stamp!], cancel)
-            .ConfigureAwait(false);
-        switch (look)
-        {
-            case VersionResult.Found(0):
-                _state.Accept(open);
-                return goesOn ? null : new SaveResult.Saved(open.Stamp);
-            case VersionResult.Found:
-                _state.Drop(open);
-                return goesOn ? null : new SaveResult.Failed(SaveError.Failed);
-            case VersionResult.Other(var isMissing):
-                return new SaveResult.Changed(isMissing);
-            default:
-                return new SaveResult.Unknown(open.Stamp, open.Kept);
-        }
-    }
-
-    private async Task<SaveResult> StoreAsync(
-        DatabaseReference target,
-        SessionContent content,
-        DatabaseStamp? basedOn,
-        CancellationToken cancel
-    )
-    {
-        try
-        {
-            return await _services
-                .Store.SaveAsync(target, content, basedOn, cancel)
-                .ConfigureAwait(false);
-        }
-        catch (Exception e) when (IsEnd(e, cancel))
-        {
-            // Who ended the session knows.
-            return Closed;
-        }
-    }
-
-    private static SaveResult.Failed Closed { get; } = new(SaveError.Refused, WriteError.Closed);
-
-    /// <summary>Whether an operation ended because the session did, and not by the caller.</summary>
-    private bool IsEnd(Exception e, CancellationToken cancel) =>
-        _state.IsClosed
-        && (
-            e is ObjectDisposedException
-            || (e is OperationCanceledException && !cancel.IsCancellationRequested)
-        );
-
-    /// <summary>
-    /// Takes the session for one operation. Two saves at once would both start from the same version.
-    /// </summary>
-    private Usage Use()
-    {
-        ObjectDisposedException.ThrowIf(_state.IsClosed, this);
-        return Interlocked.Exchange(ref _uses, 1) == 0
-            ? new Usage(this)
-            : throw new InvalidOperationException("Another operation uses the session.");
-    }
-
-    private readonly struct Usage(DatabaseSession session) : IDisposable
-    {
-        public void Dispose() => Volatile.Write(ref session._uses, 0);
     }
 }

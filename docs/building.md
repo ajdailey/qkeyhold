@@ -35,6 +35,20 @@ watchdog, `TestSettings`, `TemporaryFolder` and `Wait`.
 | `dotnet restore QKeyhold.slnx --force-evaluate` | Rewrites the lock files after a package change |
 | `COVERAGE=1 scripts/check.sh` | The gate, plus an HTML and Cobertura coverage report in `dist/coverage/` |
 
+`FullDriveTests` saves on a drive that is really full. It is skipped unless
+`QKEYHOLD_TEST_SMALL_DRIVE` names a folder on a drive of at most 1 GiB, which it fills:
+
+| System | A small drive |
+|---|---|
+| Linux | `mount -t tmpfs -o size=16m tmpfs <folder>` as root, or `docker run --tmpfs` |
+| macOS | `hdiutil create -size 64m -fs APFS -volname small small.dmg`, then `hdiutil attach small.dmg` |
+| Windows | A virtual drive (VHDX) of 64 MB with NTFS |
+
+`RecoveryRandomTests` runs edits, recovery files, saves and locks at random. It is explicit:
+`dotnet test qkeyhold-kdbx/test --filter RecoveryRandomTests -- xUnit.Explicit=only`.
+`QKEYHOLD_TEST_ROUNDS` sets the number of cases, 25 rounds each, and `QKEYHOLD_TEST_SEED` the first
+seed. A failure names its seed.
+
 The .NET SDK and Avalonia's build package report each build to their vendors.
 The scripts, the container and CI turn that off. For a build started by hand, set
 `DOTNET_CLI_TELEMETRY_OPTOUT=1` and `AVALONIA_TELEMETRY_OPTOUT=1`.

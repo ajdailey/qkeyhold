@@ -173,7 +173,7 @@ internal sealed class LocalSave(
         FileStream file;
         try
         {
-            TemporaryFile.RemoveAbandoned(_target.Folder, os);
+            TemporaryFile.RemoveAbandoned(_target.Folder, os, clock);
             (_temporary, file) = TemporaryFile.Create(_target.Folder, os);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

@@ -46,6 +46,15 @@ public interface IDatabaseReader
     /// <exception cref="ObjectDisposedException">The key was disposed.</exception>
     OpenResult Open(Stream file, DerivedKey key, CancellationToken cancel);
 
+    /// <summary>
+    /// Tells by the start of a file whether a key opens it, before the file is worth reading whole.
+    /// </summary>
+    /// <param name="file">The file from its start; it is left open.</param>
+    /// <param name="key">The caller keeps it.</param>
+    /// <param name="cancel">Ends the work; <see cref="OperationCanceledException"/> follows.</param>
+    /// <exception cref="ObjectDisposedException">The key was disposed.</exception>
+    KeyFit Fits(Stream file, DerivedKey key, CancellationToken cancel);
+
     /// <summary>Tells whether credentials give a key, by a key derivation with its salt and cost.</summary>
     /// <param name="credentials">At least one part; the caller keeps and disposes them.</param>
     /// <param name="key">The key.</param>
@@ -53,4 +62,17 @@ public interface IDatabaseReader
     /// <returns>Null when they do, else why not.</returns>
     /// <exception cref="ObjectDisposedException">The key was disposed.</exception>
     DatabaseError? Check(DatabaseCredentials credentials, DerivedKey key, CancellationToken cancel);
+}
+
+/// <summary>What the start of a file tells about a key.</summary>
+public enum KeyFit
+{
+    /// <summary>It has another key, or a format this program does not open.</summary>
+    Other,
+
+    /// <summary>It is no start of a database, or was changed, so nobody can tell its key.</summary>
+    Damaged,
+
+    /// <summary>The key opens it. What follows can be damaged.</summary>
+    Fits,
 }

@@ -67,6 +67,8 @@ public sealed class ConfiguredPathTests : IDisposable
     [InlineData(@"\\.\PhysicalDrive0")]
     [InlineData(@"\\.\pipe\agent")]
     [InlineData(@"\\?\C:\file")]
+    [InlineData(@"\??\C:\file")]
+    [InlineData(@"\??\UNC\mock-host.invalid\share\file")]
     [InlineData("//./COM1")]
     public void On_Windows_device_paths_are_refused(string value)
     {

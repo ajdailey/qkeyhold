@@ -167,6 +167,18 @@ public abstract class OsTraits
     /// <returns>Null when there is no folder; empty when there is one and the system tells no more.</returns>
     public abstract string? FolderId(string folder);
 
+    /// <summary>Tells a file from every other one on the drives that are mounted now.</summary>
+    /// <param name="path">The full path; a link is followed.</param>
+    /// <returns>Null when there is no file; empty when there is one and the system tells no more.</returns>
+    public abstract string? FileId(string path);
+
+    /// <summary>
+    /// Tells whether a use of a path can make this computer contact another one, without such a use. True
+    /// when the system does not say.
+    /// </summary>
+    /// <param name="path">A full path; it need not exist.</param>
+    public abstract bool IsOnNetwork(string path);
+
     /// <summary>
     /// Keeps the program running when it reaches the size the account allows for a file: the write fails
     /// instead. Linux and macOS end a program otherwise, with a copy of its memory on the drive. It lasts
@@ -218,14 +230,40 @@ public abstract class OsTraits
     public abstract void MakeOwnerOnly(string path);
 
     /// <summary>
+    /// On Windows, hides a file when the one it is about to replace is hidden. Its access list is its own.
+    /// </summary>
+    /// <param name="replaced">The old file; can be missing.</param>
+    /// <param name="path">The new file, closed.</param>
+    /// <exception cref="IOException">The mark could not be read or set.</exception>
+    /// <exception cref="UnauthorizedAccessException">The account may not.</exception>
+    public virtual void KeepHidden(string replaced, string path) { }
+
+    /// <summary>
     /// Opens a file. One it creates is for this account only; an existing one keeps its
-    /// permissions. Every file of the program is created here.
+    /// permissions. Every file of the program itself is created here.
     /// </summary>
     /// <param name="path">The file.</param>
     /// <param name="options">How to open it; can be changed.</param>
     /// <exception cref="IOException">The file could not be opened or created.</exception>
     /// <exception cref="UnauthorizedAccessException">The account may not.</exception>
     public abstract FileStream OpenOwnerOnly(string path, FileStreamOptions options);
+
+    /// <summary>
+    /// Creates a file that will replace another or be new, for what the user saves. A new one gets the access
+    /// its folder gives any new file. On Linux and macOS one that replaces a file has that file's permission
+    /// bits from the start; on Windows it gets the folder's access too, and the old file's own list goes.
+    /// </summary>
+    /// <param name="path">The file to create.</param>
+    /// <param name="replaced">The file it will replace, in the same folder; can be missing.</param>
+    /// <exception cref="IOException">The file could not be created.</exception>
+    /// <exception cref="UnauthorizedAccessException">The account may not.</exception>
+    public abstract FileStream CreateWithFolderAccess(string path, string replaced);
+
+    /// <summary>
+    /// True where a folder that is watched keeps its drive from being removed, as on Windows, where the
+    /// watch also goes on in silence after the drive was pulled out.
+    /// </summary>
+    public virtual bool WatchHoldsDrive => false;
 
     /// <summary>
     /// Tells whether the drive of a folder stores who may read a file. On a Windows drive that

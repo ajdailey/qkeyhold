@@ -185,9 +185,7 @@ public sealed class KdbxWriter : IDatabaseWriter
     {
         var seed = RandomNumberGenerator.GetBytes(SeedBytes);
         var iv = RandomNumberGenerator.GetBytes(header.Cipher == DatabaseCipher.Aes256 ? 16 : 12);
-        // A copy, because another thread can dispose the key: one of zeros would encrypt.
-        using var copy = key.Key.Copy();
-        using var keys = new DatabaseKeys(seed, copy);
+        using var keys = Keys(seed, key);
         var budget = new Budget(_limits, cancel);
         var start = HeaderWriter.Write(header, key, seed, iv, database.FileHeader, budget);
         target.Write(start);
@@ -202,6 +200,17 @@ public sealed class KdbxWriter : IDatabaseWriter
         using var output = new ContentOutput((WriteOnlyStream?)gzip ?? encryption, budget);
         WriteContent(database, output);
         output.Complete();
+    }
+
+    /// <summary>
+    /// The keys of one file, from a copy, because another thread can dispose the key: one of zeros would
+    /// encrypt. The copy opens every file with this password, so it does not live until the drive has taken
+    /// the content.
+    /// </summary>
+    private static DatabaseKeys Keys(ReadOnlySpan<byte> seed, DerivedKey key)
+    {
+        using var copy = key.Key.Copy();
+        return new DatabaseKeys(seed, copy);
     }
 
     private EncryptionStream Encrypt(

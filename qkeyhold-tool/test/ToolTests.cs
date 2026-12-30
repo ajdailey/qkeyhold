@@ -460,41 +460,4 @@ public sealed class ToolTests : IDisposable
             throw new InvalidOperationException("No failure.");
         }
     }
-
-    private sealed class CostlyReader : IDatabaseReader
-    {
-        private static readonly KeyDerivationCost _cost = new(
-            KeyDerivationFunction.Argon2d,
-            3,
-            1UL << 32,
-            5
-        );
-
-        internal List<bool> Allowed { get; } = [];
-
-        public InspectResult Inspect(Stream file, CancellationToken cancel) =>
-            throw new NotSupportedException();
-
-        public OpenResult Open(
-            Stream file,
-            DatabaseCredentials credentials,
-            KeyDerivationLimits limits,
-            CancellationToken cancel
-        )
-        {
-            Allowed.Add(limits.Allow(_cost));
-            return new OpenResult.OverLimit(_cost, limits);
-        }
-
-        public bool IsDatabase(ReadOnlySpan<byte> file) => throw new NotSupportedException();
-
-        public OpenResult Open(Stream file, DerivedKey key, CancellationToken cancel) =>
-            throw new NotSupportedException();
-
-        public DatabaseError? Check(
-            DatabaseCredentials credentials,
-            DerivedKey key,
-            CancellationToken cancel
-        ) => throw new NotSupportedException();
-    }
 }

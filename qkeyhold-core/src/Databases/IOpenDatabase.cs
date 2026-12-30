@@ -1,3 +1,5 @@
+using QKeyhold.Core.Security;
+
 namespace QKeyhold.Core.Databases;
 
 /// <summary>
@@ -30,6 +32,34 @@ public interface IOpenDatabase : IDisposable
     /// </summary>
     /// <exception cref="InvalidOperationException">An edit runs, or someone else holds it.</exception>
     IDisposable Hold();
+
+    /// <summary>
+    /// Refuses each later edit with <see cref="InvalidOperationException"/> for good. One that runs goes on
+    /// to its end. Callable from any thread.
+    /// </summary>
+    void Freeze();
+
+    /// <summary>
+    /// Copies the database with its revision, so that it can be written while the original is
+    /// edited. An edit that starts meanwhile waits. The copy shares the values: it is of no use once the
+    /// original was disposed, and its own dispose leaves the original as it is.
+    /// </summary>
+    /// <param name="note">
+    /// A text in UTF-8 that a file written from the copy holds in its encrypted part, for
+    /// <see cref="TakeNote"/>.
+    /// </param>
+    /// <returns>The receiver disposes it. Null while an edit runs.</returns>
+    /// <exception cref="ObjectDisposedException">The database was disposed.</exception>
+    IOpenDatabase? Snapshot(ReadOnlySpan<byte> note);
+
+    /// <summary>
+    /// Takes the note out of a database that was opened from the file of a <see cref="Snapshot"/>.
+    /// Afterwards content and version are those of the database that was copied.
+    /// </summary>
+    /// <returns>The receiver disposes it. Null when the database has none.</returns>
+    /// <exception cref="InvalidOperationException">Another operation uses the database.</exception>
+    /// <exception cref="ObjectDisposedException">The database was disposed.</exception>
+    SecretBytes? TakeNote();
 
     /// <summary>
     /// When the password, the key file or both changed last, in UTC, or null. Set it before the save that

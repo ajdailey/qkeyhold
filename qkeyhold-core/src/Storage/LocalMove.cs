@@ -341,7 +341,10 @@ internal sealed class LocalMove(
         if (isReachable && TemporaryFile.IsThere(File))
         {
             File = TemporaryFile.Show(File, os);
-            return new SaveResult.KeptAside(LocalStore.ReferenceOf(File));
+            return new SaveResult.KeptAside(
+                LocalStore.ReferenceOf(File),
+                LocalStore.StampOf(written, target.FolderId)
+            );
         }
         return new SaveResult.Unknown(
             LocalStore.StampOf(written, target.FolderId),

@@ -52,6 +52,8 @@ internal static class ChildTest
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
+        // Its pipe and socket in the folder for temporary files stay when a test ends its process.
+        start.Environment["DOTNET_EnableDiagnostics"] = "0";
         if (kilobytes is not null)
         {
             // The runtime makes a file of 2 GiB in memory for it.

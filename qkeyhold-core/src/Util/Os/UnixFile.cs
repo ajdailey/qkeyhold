@@ -175,6 +175,9 @@ internal abstract class UnixFile
         }
     }
 
+    /// <inheritdoc cref="RemoveList(int)"/>
+    internal void RemoveList(SafeFileHandle file) => RemoveList(UnixCalls.Number(file));
+
     /// <summary>Removes the access list of an open file.</summary>
     /// <exception cref="IOException">It can still have one.</exception>
     private protected abstract void RemoveList(int number);
@@ -250,6 +253,25 @@ internal abstract class UnixFile
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
             return Directory.Exists(path) ? "" : null;
+        }
+    }
+
+    /// <summary>The device and number of a file.</summary>
+    /// <returns>Null when there is no file, empty when it cannot be asked or has no lasting number.</returns>
+    internal string? FileId(string path)
+    {
+        try
+        {
+            using var file = OpenHandle(path, NameOnly);
+            var (_, _, device, node, _) = StatusAt(file, path);
+            return node is null
+                ? ""
+                : string.Create(CultureInfo.InvariantCulture, $"{device}:{node}");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // What .NET says without an open is left.
+            return File.Exists(path) ? "" : null;
         }
     }
 

@@ -11,7 +11,7 @@ the module yet; [`qkeyhold-tool`](../qkeyhold-tool/README.md) does.
 |---|---|
 | `QKeyhold.Kdbx` | `KdbxReader` and `KdbxWriter`, which implement `IDatabaseReader` and `IDatabaseWriter` of `qkeyhold-core`. `KdbxLimits` |
 | `Model` | `KdbxDatabase` and everything a file holds. Other modules read it; only `Editing` changes it |
-| `Editing` | `KdbxEditor`: every change of a database |
+| `Editing` | `KdbxEditor`: every change of a database. `DatabaseSnapshot`: a copy for the recovery file |
 | `Format` | Header, dictionaries, key derivation settings, inner header |
 | `Crypto` | Composite key, key files, AES-KDF, the range of Argon2, keys of the file, the inner cipher |
 | `IO` | Blocks, encryption and gzip in both directions, the count of expanded bytes, `SecretBuffer` |
@@ -225,6 +225,23 @@ returned, so that no key derivation runs, or a new one of `DeriveKey` with a new
   `Closed` or has every value.
 - CR in a text is written as `&#xD;`.
 
+### A copy for the recovery file
+
+`KdbxDatabase.Snapshot` copies the database in memory, so that the copy can be written during
+later edits and during a save.
+
+- The copy shares the protected values, which never change. Disposing the original clears them
+  for both; a write of the copy then ends with `Closed`. Disposing the copy clears its note only.
+- It returns null while an edit runs. An edit that starts during the copy waits for it: 0.9 to
+  1.2 s with 100,000 entries of 3 versions each, on a desktop computer of 2018.
+- The note of the caller is one item of custom data, `QKeyhold.Recovery`, with a time, which
+  makes the file KDBX 4.1. Before the text stand three digits: whether the database had custom
+  data, and its version. `TakeNote` removes the item and restores both, so a recovered KDBX 3.1
+  database is still converted only with consent. Items that another program added stay.
+- `KdbxReader.Fits` tells from the header, and with KDBX 3.1 from the first block, whether a file
+  opens with a derived key.
+- `Freeze` ends all edits for good. Reads, copies and writes go on.
+
 ## Where a secret can outlive its buffer
 
 `SecretText`, `SecretBytes`, `SecretBuffer` and `SecretPool` hold pinned arrays and
@@ -258,7 +275,7 @@ These tests check this on Linux:
 
 | Test | Shows |
 |---|---|
-| `KeyMemoryTests` | What stays: searches the memory of a process that opened, saved and closed a database of KDBX 4 or 3.1, with collections forced during each key derivation |
+| `KeyMemoryTests` | What stays: searches the memory of a process that opened a database of KDBX 4 or 3.1, saved it, wrote and read a recovery file, and closed it, with collections forced during each key derivation |
 | `DocumentMemoryTests` | What stays of 900 protected values, plain and encrypted, in KDBX 4 and 3.1: after a close, a cancel, a broken document and a damaged block without compression |
 | `KeyCopyTests` | What was made: holds the garbage collector back and counts the arrays and strings with a secret, short-lived ones included. It does not see stacks and native memory |
 | `GzipEndTests` | What the expansion leaves in native memory after a cancel at the start, in the middle and right before the end, or in a block, after a broken document, after a save that fails or is canceled, and after small contents |

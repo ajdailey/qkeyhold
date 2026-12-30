@@ -91,6 +91,9 @@ public sealed partial class DatabaseBackups(BackupSettings settings, OsTraits os
     private static bool IsLink(FileInfo file) =>
         file.Attributes.HasFlag(FileAttributes.ReparsePoint) && file.LinkTarget is not null;
 
+    /// <summary>Tells the age of what killed runs left; a test decides that itself.</summary>
+    internal TimeProvider Clock { get; set; } = TimeProvider.System;
+
     /// <summary>Tells whether a file is in the folder for backups.</summary>
     /// <param name="path">The real path of the file.</param>
     internal bool Holds(string path)
@@ -197,7 +200,7 @@ public sealed partial class DatabaseBackups(BackupSettings settings, OsTraits os
             return null;
         }
         var folder = FolderOf(database);
-        TemporaryFile.RemoveAbandoned(folder, os);
+        TemporaryFile.RemoveAbandoned(folder, os, Clock);
         var (temporary, file) = TemporaryFile.Create(folder, os);
         try
         {
@@ -372,17 +375,25 @@ public sealed partial class DatabaseBackups(BackupSettings settings, OsTraits os
     /// drive is left out, and the computer is named for a database on another drive: two computers can
     /// have different ones at the same place.
     /// </summary>
-    private string Place(string database)
-    {
-        if (!settings.IsPortable)
-        {
-            return database;
-        }
-        var drive = os.DriveOf(os.RealPath(settings.Folder));
-        return os.DriveOf(database) == drive
-            ? Path.GetRelativePath(drive, database).Replace(Path.DirectorySeparatorChar, '/')
-            : $"{Environment.MachineName}\n{database}";
-    }
+    private string Place(string database) =>
+        !settings.IsPortable
+            ? database
+            : OnDrive(database)?.Replace(Path.DirectorySeparatorChar, '/')
+                ?? $"{Environment.MachineName}\n{database}";
+
+    /// <summary>
+    /// The path below the root of the drive the program is carried on, or null when it has a fixed place or
+    /// the database is on another drive.
+    /// </summary>
+    /// <param name="database">The real path of the database.</param>
+    internal string? OnDrive(string database) =>
+        Drive() is { } drive && os.DriveOf(database) == drive
+            ? Path.GetRelativePath(drive, database)
+            : null;
+
+    /// <summary>The root of that drive now, or null when the program has a fixed place.</summary>
+    internal string? Drive() =>
+        settings.IsPortable ? os.DriveOf(os.RealPath(settings.Folder)) : null;
 
     [GeneratedRegex(@"^\d{8}-\d{6}-\d{3}(-kdbx3)?\.kdbx\z", RegexOptions.NonBacktracking)]
     private static partial Regex OwnName();

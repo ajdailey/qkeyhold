@@ -72,6 +72,27 @@ internal sealed class LocalTarget
     internal static bool IsOfDrive(Exception failure) =>
         failure is IOException or UnauthorizedAccessException;
 
+    /// <summary>Tells whether two paths lead to one file, by its number on the drive if it has one.</summary>
+    /// <param name="one">A full path; links are followed.</param>
+    /// <param name="two">Another one.</param>
+    /// <param name="os">Tells the numbers.</param>
+    /// <returns>Null when nobody can tell: the paths differ, and the drive has no numbers.</returns>
+    /// <exception cref="IOException">A path has a circle of links.</exception>
+    internal static bool? IsSameFile(string one, string two, OsTraits os)
+    {
+        (one, two) = (SafePath.FollowLinks(one), SafePath.FollowLinks(two));
+        if (os.RealPath(one) == os.RealPath(two))
+        {
+            return true;
+        }
+        return (os.FileId(one), os.FileId(two)) switch
+        {
+            (null, _) or (_, null) => false,
+            ({ Length: > 0 } first, { Length: > 0 } second) => first == second,
+            _ => null,
+        };
+    }
+
     /// <summary>Whether a folder is the one it was.</summary>
     /// <param name="folder">The full path.</param>
     /// <param name="id">What <see cref="OsTraits.FolderId"/> said then.</param>

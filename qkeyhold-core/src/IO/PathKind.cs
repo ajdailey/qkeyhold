@@ -14,4 +14,10 @@ public enum PathKind
 
     /// <summary>A folder, or nothing yet.</summary>
     FolderOrMissing,
+
+    /// <summary>
+    /// Whatever is there. Nothing looks: a look at a place the user did not choose can contact another
+    /// computer.
+    /// </summary>
+    Unseen,
 }

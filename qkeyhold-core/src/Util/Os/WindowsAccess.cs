@@ -182,6 +182,16 @@ internal static class WindowsAccess
         : Directory.Exists(path) ? ""
         : null;
 
+    /// <summary>
+    /// The serial number of the volume and the number of the file on it, null without a file, or empty when
+    /// it cannot be asked or the drive gives another number at the second question.
+    /// </summary>
+    internal static string? FileId(string path) =>
+        (NumbersOf(path), NumbersOf(path)) is ({ } one, { } two) && one == two
+            ? string.Create(CultureInfo.InvariantCulture, $"{one.Volume}:{one.Folder}")
+        : File.Exists(path) ? ""
+        : null;
+
     private static (uint Volume, ulong Folder)? NumbersOf(string path)
     {
         using var handle = OpenName(path);

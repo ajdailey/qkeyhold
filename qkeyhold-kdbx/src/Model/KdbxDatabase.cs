@@ -1,4 +1,5 @@
 using QKeyhold.Core.Databases;
+using QKeyhold.Core.Security;
 using QKeyhold.Kdbx.Editing;
 using QKeyhold.Kdbx.Memory;
 
@@ -9,14 +10,26 @@ public sealed class KdbxDatabase : KdbxNode, IOpenDatabase
 {
     private readonly SecretPool _pool;
 
-    /// <summary>Guards the two below.</summary>
+    /// <summary>The pool of a snapshot for its note, or null.</summary>
+    private readonly SecretPool? _own;
+
+    /// <summary>
+    /// Guards the four below. A <see cref="Snapshot"/> holds it, so an edit waits for that and does not
+    /// fail.
+    /// </summary>
     private readonly Lock _gate = new();
 
     /// <summary>Whether an operation uses the database.</summary>
     private bool _isUsed;
 
+    /// <summary>Whether that operation changes it.</summary>
+    private bool _isEdited;
+
     /// <summary>Whether a save keeps edits out.</summary>
     private bool _isHeld;
+
+    /// <summary>Whether edits are over.</summary>
+    private bool _isFrozen;
 
     private long _revision;
 
@@ -24,6 +37,13 @@ public sealed class KdbxDatabase : KdbxNode, IOpenDatabase
     private DatabaseHeader? _saved;
 
     internal KdbxDatabase(SecretPool pool) => _pool = pool;
+
+    /// <summary>Creates a snapshot, whose dispose leaves the shared values.</summary>
+    /// <param name="pool">Holds the values of the original.</param>
+    /// <param name="own">Holds what the snapshot adds; this object disposes it.</param>
+    /// <param name="revision">The revision of the original.</param>
+    internal KdbxDatabase(SecretPool pool, SecretPool own, long revision)
+        : this(pool) => (_own, _revision) = (own, revision);
 
     /// <summary>The header of the file that was opened.</summary>
     public required KdbxHeader FileHeader { get; init; }
@@ -62,9 +82,12 @@ public sealed class KdbxDatabase : KdbxNode, IOpenDatabase
         get => Meta.MasterKeyChanged;
         set
         {
-            Meta.MasterKeyChanged = value is { } time
-                ? Clock.Seconds(new DateTimeOffset(time.ToUniversalTime()))
-                : null;
+            lock (_gate)
+            {
+                Meta.MasterKeyChanged = value is { } time
+                    ? Clock.Seconds(new DateTimeOffset(time.ToUniversalTime()))
+                    : null;
+            }
             // It can be an element more than before.
             Counter.Forget();
         }
@@ -83,6 +106,23 @@ public sealed class KdbxDatabase : KdbxNode, IOpenDatabase
         using var otherUse = database.Use();
         using var comparison = new ContentComparison(cancel);
         return comparison.AreSame(this, database);
+    }
+
+    /// <inheritdoc/>
+    public IOpenDatabase? Snapshot(ReadOnlySpan<byte> note)
+    {
+        lock (_gate)
+        {
+            // What only reads, such as the writer of a save, does not disturb it.
+            return _isEdited ? null : DatabaseSnapshot.Of(this, _pool, note, DateTimeOffset.UtcNow);
+        }
+    }
+
+    /// <inheritdoc/>
+    public SecretBytes? TakeNote()
+    {
+        using var use = UseForEdit();
+        return DatabaseSnapshot.Take(this);
     }
 
     /// <inheritdoc/>
@@ -122,7 +162,7 @@ public sealed class KdbxDatabase : KdbxNode, IOpenDatabase
     /// Clears every <see cref="SecretValue"/> of the database, on any thread and without waiting. A
     /// <see cref="SecretValue.Read"/> that is running sees its whole value; the clearing follows it.
     /// </summary>
-    public void Dispose() => _pool.Dispose();
+    public void Dispose() => (_own ?? _pool).Dispose();
 
     /// <summary>
     /// Takes the database for one operation. A change during a write would give a file with parts of two
@@ -154,15 +194,24 @@ public sealed class KdbxDatabase : KdbxNode, IOpenDatabase
         return new Holding(this);
     }
 
+    /// <inheritdoc/>
+    public void Freeze()
+    {
+        lock (_gate)
+        {
+            _isFrozen = true;
+        }
+    }
+
     private Usage Use(bool isEdit)
     {
         lock (_gate)
         {
-            if (_isUsed || (isEdit && _isHeld))
+            if (_isUsed || (isEdit && (_isHeld || _isFrozen)))
             {
                 throw InUse();
             }
-            _isUsed = true;
+            (_isUsed, _isEdited) = (true, isEdit);
         }
         return new Usage(this);
     }
@@ -176,7 +225,7 @@ public sealed class KdbxDatabase : KdbxNode, IOpenDatabase
         {
             lock (database._gate)
             {
-                database._isUsed = false;
+                (database._isUsed, database._isEdited) = (false, false);
             }
         }
     }

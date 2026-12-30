@@ -55,20 +55,65 @@ public sealed class WindowsAccessTests : IDisposable
         CheckOwn(File(shared, "a.conf"));
     }
 
-    [Fact]
-    public void On_Windows_a_replaced_file_has_the_new_files_list()
+    /// <summary>The settings name the databases, so a list that lets others read does not stay.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void On_Windows_a_replaced_file_is_the_accounts_own_and_stays_hidden(bool isHidden)
     {
         SkipElsewhere();
         var shared = Shared();
         var path = Path.Combine(shared.FullName, "a.conf");
         System.IO.File.WriteAllText(path, "old");
-        Assert.False(File(shared, "a.conf").AreAccessRulesProtected);
+        if (isHidden)
+        {
+            System.IO.File.SetAttributes(path, FileAttributes.Hidden);
+        }
+        var readable = File(shared, "a.conf");
+        readable.AddAccessRule(
+            new FileSystemAccessRule(
+                new SecurityIdentifier(WellKnownSidType.WorldSid, null),
+                FileSystemRights.Read,
+                AccessControlType.Allow
+            )
+        );
+        new FileInfo(path).SetAccessControl(readable);
+        Assert.Contains(";WD)", Text(File(shared, "a.conf")), StringComparison.Ordinal);
 
         AtomicFile.Write(path, "one", OsTraits.Current);
         AtomicFile.Write(path, "two", OsTraits.Current);
 
         Assert.Equal("two", System.IO.File.ReadAllText(path));
         CheckOwn(File(shared, "a.conf"));
+        Assert.Equal(isHidden, System.IO.File.GetAttributes(path).HasFlag(FileAttributes.Hidden));
+    }
+
+    /// <summary>The folder decides, also for a file that had a list of its own.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void On_Windows_a_document_has_the_list_of_any_new_file_there(bool replaces)
+    {
+        SkipElsewhere();
+        var shared = Shared();
+        System.IO.File.WriteAllText(Path.Combine(shared.FullName, "other"), "");
+        var path = Path.Combine(shared.FullName, "a.csv");
+        if (replaces)
+        {
+            AtomicFile.Write(path, "old", OsTraits.Current);
+        }
+
+        AtomicFile.WriteWithFolderAccess(
+            path,
+            stream => stream.WriteByte(1),
+            OsTraits.Current,
+            TestContext.Current.CancellationToken
+        );
+
+        var list = File(shared, "a.csv");
+        Assert.False(list.AreAccessRulesProtected);
+        Assert.Contains("BU", Text(list), StringComparison.Ordinal);
+        Assert.Equal(Text(File(shared, "other")), Text(list));
     }
 
     [Fact]

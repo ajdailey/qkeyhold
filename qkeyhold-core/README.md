@@ -9,11 +9,11 @@ Types with no user interface and no Avalonia reference.
 | `Config` | `SettingsLocation`: which folder holds the settings |
 | `Concurrency` | `Workers`: starts, cancels and awaits every background task |
 | `Logging` | `LogHub` (the logger factory), `RecentLog`, `LogFile`, `CrashLog` |
-| `IO` | `AtomicFile`: replaces a file as a whole, for this account only. `SteadyFile`, `FileStamp`: see [Files that others write](#files-that-others-write). `SafePath`, `ConfiguredPath`: see [Paths](#paths) |
+| `IO` | `AtomicFile`: replaces a file as a whole; `Write` for the program's files, `WriteWithFolderAccess` for what the user saves. `SteadyFile`, `FileStamp`: see [Files that others write](#files-that-others-write). `SafePath`, `ConfiguredPath`: see [Paths](#paths) |
 | `Security` | `SecretText`, `SecretBytes`, `SecretCharacters`: a password, a key or another secret that is cleared |
 | `Cryptography` | `IArgon2`, `IStreamCiphers` and `IStreamCipher`: the algorithms .NET does not have. `qkeyhold-crypto` implements them |
 | `Databases` | `IDatabaseReader`, `IDatabaseWriter` and `IOpenDatabase`: reading and writing a database, whatever its format. `qkeyhold-kdbx` implements them. `DatabaseSession`: see [Sessions](#sessions) |
-| `Storage` | `IDatabaseStore`: where databases are kept. `LocalStore` and `DatabaseBackups` keep them in files, see [Saving](#saving) |
+| `Storage` | `IDatabaseStore`: where databases are kept. `LocalStore` and `DatabaseBackups` keep them in files, see [Saving](#saving). `RecoveryFolder`: see [Recovery files](#recovery-files) |
 
 ## Settings folder
 
@@ -54,10 +54,10 @@ What they do not protect against:
 
 ## Files for this account only
 
-Create every file through `OsTraits.OpenOwnerOnly` and every folder through
-`CreateOwnerOnlyFolder`, which creates the missing folders above it in the same way.
-Neither changes one that exists; `MakeOwnerOnly` does, for a folder with data of this
-program alone.
+Create every file of the program through `OsTraits.OpenOwnerOnly` or `AtomicFile.Write`,
+and every folder through `CreateOwnerOnlyFolder`, which creates the missing folders above
+it in the same way. `OpenOwnerOnly` and `CreateOwnerOnlyFolder` do not change one that
+exists; `MakeOwnerOnly` does, for a folder with data of this program alone.
 
 | System | A new file or folder |
 |---|---|
@@ -65,10 +65,36 @@ program alone.
 | macOS | Mode 0600 or 0700, and no access list. One that the folder passes on is removed right after the file is created, while it is empty. Another account that opens the file before that reads what is written later |
 | Windows | An access list of its own: the account, SYSTEM and Administrators. Nothing is inherited from the folder, and a move within the drive keeps the list |
 
+`AtomicFile.Write` replaces a file by a new one:
+
+| System | The new file |
+|---|---|
+| Linux, macOS | Mode 0600, also when the old one had another |
+| Windows | An access list for this account as above, also when the old one let others read. The mark "hidden" stays |
+
 `OsTraits.StoresAccess` is false for a Windows drive that keeps no access lists,
 such as FAT. Files are created there without protection; `DriveCheck` in
 `qkeyhold-app` warns the user. On Linux and macOS it is always true, so such a drive
 gives no warning.
+
+## Failed writes
+
+On a full drive and at the size limit of the account (`ulimit -f`), `AtomicFile` leaves the
+old file as it was and throws, `LogFile` closes, and `CrashLog` returns null. `AtomicFile`
+throws an `IOException`, with one exception: .NET reports the size limit as an
+`ArgumentOutOfRangeException`, which reaches a caller that writes to the stream itself.
+
+## Documents of the user
+
+`AtomicFile.WriteWithFolderAccess` is for a file the user saves for others to read, never for
+a secret. Nothing uses it yet, and an architecture rule lists its callers.
+
+| System | New file | File it replaces |
+|---|---|---|
+| Linux, macOS | The umask and the folder's default list decide | Keeps its read, write and execute bits, set before the content is written. Owner, group, access lists and the set-user and set-group bits are not kept |
+| Windows | The folder's inherited access list | The same: a list of its own goes |
+
+A link is replaced itself and counts as a new file.
 
 ## Files that others write
 
@@ -163,8 +189,8 @@ Except after `KeptAside` and `Unknown`, the old or the new version stands whole 
 name. A killed process can leave files:
 
 - `~qkeyhold-<32 hex digits>.tmp`: a later save in the folder deletes it after a day.
-- `~qkeyhold-unsaved-<16 hex digits>.tmp`, when it ends in step 9. Nothing here deletes
-  this file, also not after `KeptAside` or `Unknown`: it can be the only copy.
+- `~qkeyhold-unsaved-<16 hex digits>.tmp`, when it ends in step 9. It can be the only copy, so
+  no age limit applies to it. See [Unsaved versions](#unsaved-versions).
 
 Limits:
 
@@ -246,6 +272,24 @@ does not keep the password. Call it from `Workers`, one operation at a time.
 | `ChangeKeyAsync` | Saves with a new password, key file or both |
 | `ChangeCostAsync` | Saves with another key derivation, after checking the present password and key file |
 | `SettleAsync` | After `Unknown`: finds out how the operation ended that returned it first |
+| `RunRecoveryAsync`, `WriteRecovery` | Write the [recovery file](#recovery-files), at each interval or once |
+| `LockAsync` | Writes the recovery file, lets a running save end, and clears the key and the database |
+| `DiscardAsync` | Clears the key, then removes the recovery file: the user gave the edits up. False when the file stays or its drive is away |
+| `LookAsync`, `WaitForChangeAsync` | Tell whether [another program changed the database](#changes-by-other-programs) |
+
+`WriteRecovery`, `LockAsync`, `DiscardAsync`, `Dispose` and the last two may overlap with another
+operation.
+
+A session ends once:
+
+- A second `LockAsync` returns the result of the first, and a `Dispose` during a lock leaves the
+  end to the lock. After a `Dispose` or `DiscardAsync`, both others throw or do nothing.
+- From the start of a lock every edit fails with `InvalidOperationException`.
+- `LookAsync`, `UnsavedVersions.FindAsync` and `OpenAsync` throw `ObjectDisposedException` when the
+  session ends during them, and hand out nothing.
+- What the caller does after an `await` never runs inside a lock, a dispose or a discard.
+- A save whose new version was already checked goes on after each end, a discard included, and can still
+  put the edits into the database.
 
 - A new key, that of a new database included, is proven before the move: the file is
   opened with the password and the key file, which is read again and has to be the same.
@@ -273,7 +317,181 @@ does not keep the password. Call it from `Workers`, one operation at a time.
   has the new one.
 - `Dispose` clears the key and the database on any thread. A save that has not finished its
   check then ends with `Refused` and `WriteError.Closed`, without another copy of the
-  content; a later one ends whole. A key derivation ends early too.
+  content; a later one ends whole. A key derivation ends early too. The recovery file stays
+  as it was written last.
+- After an `Unknown` that never settles, such as a drive that came back under another number
+  and without the file, `SaveCopyAsync` still works.
+
+## Recovery files
+
+A recovery file holds the edits of one session that no saved file has. `DatabaseServices.Recovery`
+turns them on; the app starts `RunRecoveryAsync` through `Workers`.
+
+- It is an ordinary KDBX 4.1 database with the password, salt and cost of the open one. No key
+  derivation runs. Everything else random is new with each write.
+- `RecoverySettings.Default` puts it into `recovery` in the settings folder, for this account
+  only. In portable mode that is the program's folder.
+- Its name is random. The place of the database, the version the edits are based on and the time
+  stand in one item of custom data, `QKeyhold.Recovery`, inside the encryption. It is taken out
+  when the file is opened here; another program shows it.
+- An edit waits only while the database is copied in memory.
+- Each write replaces the file as a whole. When one fails, the earlier file stays, and the next
+  interval tries again. When a program holds the earlier file or has written into its place, the new one
+  gets another name.
+- A file counts as the one written last while it has the same number, length and time. The time may differ
+  by 2 s, as FAT rounds it. On a drive without numbers only length and time count. A foreign file of the
+  same length and time that was written in place is not noticed.
+- The folder is created with the first edit. In portable mode nothing is written while `portable.txt` is not
+  beside it: a stick that was pulled out can leave its mount point on the computer. The result is `Failed`
+  until the stick is back.
+- `NotNeeded` means that the file has the present edits, key and version, and that the drive still
+  has it as it was written. Otherwise it is written again.
+
+The file is removed when its edits are in a version that was read back and is in place, in a
+saved copy, or were discarded. After `KeptAside`, `Unknown`, `Changed`, `Failed` and a cancel it
+stays, also when an edit followed the write of a save that succeeded.
+
+While a change of the key runs or is `Unknown`, each write makes two files, one with each key. After
+the change the file is written with the new key before the operation returns, and the other one goes. If
+that write fails, the one with the old key stays until the next interval.
+
+A file written during a save or a change of the key names the version from before. When a lock reaches its
+limit or the program is killed at that moment, the edits are found, `IsBasedOnPresent` is false, and the
+save of the recovered session returns `Changed` although only this program changed the database.
+
+After a change of the key that was running or `Unknown` at a lock, two files stay, and the next unlock finds
+only the one with its password. The other one is neither found nor reported by `FindAsync`. After a change
+that succeeded it still opens with the old password and has the edits up to that lock.
+`RecoveryFolder.FindOrphans` lists it.
+
+| `LockResult` | Means |
+|---|---|
+| `Complete` | Nothing was unsaved |
+| `Kept` | A recovery file has every unsaved edit, with each key that can be valid |
+| `KeptInPart` | The last write failed; a file has the state of `Written`, and later edits are lost |
+| `Lost` | There is no file, or its drive is away, and the unsaved edits are lost |
+
+The result is taken from the drive at the end of the lock. At the limit it can be `Lost` although a save
+that runs still stores the edits.
+
+A lock clears within `RecoverySettings.LockLimit`, 4 s by default, also when the drive does not answer or
+an edit does not end:
+
+- the key, and the new one of a change that runs
+- the content of the key file of that change; the password belongs to the caller
+- the database, and each version that `FindAsync` or `OpenAsync` has open
+
+A write that hangs in the drive then still has the keys of that one file, until the drive answers. They
+open no other file. `Dispose` and `DiscardAsync` clear the same at once.
+
+A session holds `<id>.lock` beside its file, open for itself alone. The system ends that hold with
+the process, however it ends. `RecoveryFolder.FindOrphans` lists the files that no session of this
+process has; one of another process shows when it is taken. Within a process this needs no locks.
+
+Between processes the hold has no effect in these cases:
+
+- On a file system without locks, such as some network folders.
+- In a portable folder that a program synchronizes between two computers.
+- After somebody deleted the lock file.
+
+Another process can then offer the file of a running session, and delete it once its edits are
+saved or refused there. The running session writes its edits again with its next write or lock.
+They are lost only if it is killed before. If both processes write in the same moment, one of the
+two files is lost.
+
+## Unsaved versions
+
+`UnsavedVersions.FindAsync` finds, right after an unlock, what belongs to the open database:
+
+- Recovery files of ended sessions.
+- `~qkeyhold-unsaved-*.tmp` and `qkeyhold-unsaved-*.kdbx` beside the database, which a save left.
+  An empty one and a link are left out. The look takes the turn of the database first.
+
+A file belongs to the database only if it opens with its derived key. Another one stays and is not
+reported. A recovery file of a database whose salt has changed since, as by a change of the
+password or a save in some programs, is therefore not found here:
+`UnsavedVersions.OpenAsync` with a password opens one of `RecoveryFolder.FindOrphans` by itself.
+
+`FoundVersions.Skipped` has the files that are not offered, with a reason:
+
+| `SkipReason` | Means |
+|---|---|
+| `InUse` | Another process has it, a session of this process that has ended still writes it, or a save has the turn of the database, still after 1 s |
+| `OtherSession` | Another session of this process that has not ended has it or offers it. It belongs to the database: its start has the key of the session |
+| `TooNew` | Beside the database and dated within 5 minutes of now: a save on another computer can use it |
+| `NoAccess` | The account may not read it, or not lock it |
+| `Unreadable` | The drive reported a failure. Without a time, the whole folder could not be read, is a file, or is away with a portable program. A folder that is only missing is not told |
+| `Damaged` | It is cut or changed. A damaged start does not tell which database it belongs to |
+| `TooMany` | One look reads at most 200 starts, and 50 files and 1 GiB whole. Files of other sessions of this process do not count |
+
+- The start of a file is read first. Only one with the key of the session is read whole.
+- One session of the process looks through a folder at a time and locks one file at a time, so that two
+  unlocks do not hide each other's files.
+- When a file goes during the look, the folder is listed again, up to 10 times: its session
+  can have written another one.
+- The end of a session gives back what it still offers. Await `LockAsync` before the next unlock of the same
+  database, or its look can find the file `InUse`.
+- The file that the session has open is never judged, also under another path or a link. Nor are
+  its own recovery files and the versions it still offers.
+- A file of another session is only looked at. Its edits show once they are in a recovery file:
+  up to `RecoverySettings.Interval` after the first one.
+
+A version with the content of the database is deleted without a question, after a last look that
+the database still has that content. The session must have no edits, and the drive must be able to
+tell the file from the open one. For the others the user chooses:
+
+| Choice | Call |
+|---|---|
+| Open | `OpenAsync`: a new session with the content as unsaved edits. Its save returns `Changed` if the database is not the version they were made in, and always for a file beside the database |
+| Delete | `DeleteAsync`. True only when the file is known to be gone, not while its drive is away |
+| Later | `Dispose`: the next unlock finds it again |
+
+A session deletes what its own saves left beside the database once a later save is in place and
+nothing changed the file.
+
+`OpenAsync` with a password takes the place of the database from the file. Anybody who knows a
+password of then can have written it, so:
+
+- The version counts only if the key also opens the database in that place now. Otherwise the save
+  returns `Changed`, as it does when the item of custom data is gone or names a place of another
+  system.
+- A place on another computer is not contacted. The result is `OnNetwork` with the place, until the
+  user agreed and the caller passes `usesNetwork`.
+- The place in a file beside the database is ignored.
+
+A recovery file that the user opens as a database, with `DatabaseSession.OpenAsync`, loses the item,
+and its save writes to the file itself.
+
+## Changes by other programs
+
+`WaitForChangeAsync` returns when there is news of the database:
+
+| Result | Means |
+|---|---|
+| `Other` | Another program changed or removed it |
+| `Unreadable` | It cannot be read any more: its drive went away, or a program holds it. Told once |
+| `Found` | It can be read again and did not change |
+| null | The watch ended without a report, or the session ended |
+
+`OsTraits.WatchHoldsDrive` selects the source of the reports:
+
+| | Linux, macOS: `LocalWatch` | Windows, and where no watch can start: `LocalLook` |
+|---|---|---|
+| Source | Events of the folder | Date, size and presence of the file, every 5 s, with links followed anew |
+| Between two reports | The system watches the folder | Nothing is open, so the drive can be ejected. A watched folder would hold it |
+| Drive goes away or comes back | Not reported. `LookAsync` returns `Unreadable` and a save fails while it is away. Each `LookAsync` ends the watch, and a wait goes on with a new one | Reported once each |
+| Misses | Events on many network drives | A change that keeps date and size |
+
+The session compares versions after each report, so its own saves are no news. A burst of changes
+is one report: it ends after 0.5 s of rest or after 5 s.
+
+Call `LookAsync` as well when the window becomes active and before an edit is saved. It reads the
+whole file. A save compares the content in any case.
+
+After `LookAsync` the next wait compares once more, for what changed between the two watches.
+
+A drive that does not answer holds up neither a lock nor a dispose. `LocalLook` starts no other look
+until the one under way is back.
 
 ## Secrets
 

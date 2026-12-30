@@ -162,6 +162,9 @@ public sealed class KeyCopyTests
             using (var opened = Fixture.Opened(Open(file, key)))
             {
                 Saved.Write(opened, key);
+                // The recovery file.
+                using var copy = (Model.KdbxDatabase)opened.Snapshot("mock"u8)!;
+                Saved.Write(copy, key);
             }
 
             Assert.All(copies.CountNew().Zip([.. secrets.Keys, "value", "value"]), each =>

@@ -106,10 +106,21 @@ public sealed class LocalStore(
                 return new VersionResult.Unreadable();
         }
 
-        bool IsThere() =>
-            versions.All(version =>
-                LocalTarget.IsThere(FolderOf(PathOf(database)), ((LocalStamp)version).FolderId, os)
-            );
+        bool IsThere()
+        {
+            try
+            {
+                var folder = FolderOf(PathOf(database));
+                return versions.All(version =>
+                    LocalTarget.IsThere(folder, ((LocalStamp)version).FolderId, os)
+                );
+            }
+            catch (Exception e) when (LocalTarget.IsOfDrive(e))
+            {
+                // The path cannot be followed, so nothing is known about the file either.
+                return false;
+            }
+        }
     }
 
     /// <summary>
@@ -142,6 +153,76 @@ public sealed class LocalStore(
             Clock,
             Step
         ).RunAsync(cancel);
+
+    /// <inheritdoc/>
+    public Stream OpenStart(DatabaseReference database) =>
+        os.OpenExisting(PathOf(database), FileAccess.Read, os.Reader);
+
+    /// <inheritdoc/>
+    public Task<KeptVersions> FindKeptAsync(DatabaseReference database, CancellationToken cancel) =>
+        new LocalKept(this, backups, os, log, Clock).FindAsync(PathOf(database), cancel);
+
+    /// <inheritdoc/>
+    public Task<bool> DeleteKeptAsync(
+        (DatabaseReference Database, DatabaseStamp Stamp) kept,
+        DatabaseReference database,
+        DatabaseStamp? holder,
+        CancellationToken cancel
+    ) =>
+        new LocalKept(this, backups, os, log, Clock).DeleteAsync(
+            (PathOf(kept.Database), kept.Stamp),
+            (PathOf(database), holder),
+            cancel
+        );
+
+    /// <inheritdoc/>
+    public byte[] Describe(DatabaseReference database, DatabaseStamp stamp) =>
+        LocalNote.Write(PathOf(database), FileOf(stamp), backups, os);
+
+    /// <inheritdoc/>
+    public (DatabaseReference Database, DatabaseStamp Stamp)? Recall(ReadOnlySpan<byte> text)
+    {
+        if (LocalNote.Read(text, backups, os) is not (var path, var file))
+        {
+            return null;
+        }
+        try
+        {
+            return (
+                new LocalDatabase(
+                    ConfiguredPath.Resolve(path, Path.GetPathRoot(path)!, PathKind.Unseen, os)
+                ),
+                StampOf(file, null)
+            );
+        }
+        catch (Exception e) when (LocalTarget.IsOfDrive(e))
+        {
+            // No path of this system.
+            return null;
+        }
+    }
+
+    /// <inheritdoc/>
+    public bool IsOnNetwork(DatabaseReference database) => os.IsOnNetwork(PathOf(database));
+
+    /// <inheritdoc/>
+    public DatabaseStamp Locate(DatabaseReference database, DatabaseStamp stamp) =>
+        StampOf(FileOf(stamp), FolderIdOf(database));
+
+    /// <inheritdoc/>
+    public bool? IsAt(DatabaseReference database, RecoverySlot slot) => slot.IsAt(PathOf(database));
+
+    /// <inheritdoc/>
+    public DatabaseStamp UnknownVersion(DatabaseReference database) =>
+        StampOf(new FileStamp(-1, default, ""), FolderIdOf(database));
+
+    /// <inheritdoc/>
+    public IDatabaseWatch? Watch(DatabaseReference database) =>
+        os.WatchHoldsDrive
+            ? new LocalLook(PathOf(database), Clock)
+            // Without its folder, or on a system that cannot watch it.
+            : LocalWatch.Start(PathOf(database), os, log, Clock)
+                ?? (IDatabaseWatch)new LocalLook(PathOf(database), Clock);
 
     /// <summary>The backups of a database, the newest first.</summary>
     /// <param name="database">A reference of this store.</param>
@@ -179,11 +260,29 @@ public sealed class LocalStore(
         public override string Name => System.IO.Path.GetFileName(Path);
     }
 
+    /// <summary>Null when the folder is not there or cannot be asked.</summary>
+    private string? FolderIdOf(DatabaseReference database)
+    {
+        try
+        {
+            return os.FolderId(FolderOf(PathOf(database)));
+        }
+        catch (Exception e) when (LocalTarget.IsOfDrive(e))
+        {
+            // The edits of a recovery file open without the place of their database.
+            return null;
+        }
+    }
+
     /// <summary>The folder of the file a path leads to.</summary>
     private static string FolderOf(string path) =>
         Path.GetDirectoryName(SafePath.FollowLinks(path))!;
 
-    private sealed record LocalStamp(FileStamp File, string? FolderId) : DatabaseStamp;
+    private sealed record LocalStamp(FileStamp File, string? FolderId) : DatabaseStamp
+    {
+        public override bool HasSameContent(DatabaseStamp other) =>
+            File.HasSameContent(FileOf(other));
+    }
 
     /// <summary>Makes the stamp of a file.</summary>
     /// <param name="file">Its version.</param>

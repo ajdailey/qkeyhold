@@ -39,12 +39,18 @@ internal abstract class PassThroughTraits : OsTraits
 
     public override string? FolderId(string folder) => Current.FolderId(folder);
 
+    public override string? FileId(string path) => Current.FileId(path);
+
+    public override bool IsOnNetwork(string path) => Current.IsOnNetwork(path);
+
     protected override string? RealName(string path) => Current.RealPath(path);
 
     public override void MakeOwnerOnly(string path) => Current.MakeOwnerOnly(path);
 
     public override void CopyAccess(string source, string target) =>
         Current.CopyAccess(source, target);
+
+    public override bool WatchHoldsDrive => Current.WatchHoldsDrive;
 
     public override bool CanWrite(string path) => Current.CanWrite(path);
 
@@ -57,4 +63,10 @@ internal abstract class PassThroughTraits : OsTraits
 
     public override FileStream OpenOwnerOnly(string path, FileStreamOptions options) =>
         Current.OpenOwnerOnly(path, options);
+
+    public override void KeepHidden(string replaced, string path) =>
+        Current.KeepHidden(replaced, path);
+
+    public override FileStream CreateWithFolderAccess(string path, string replaced) =>
+        Current.CreateWithFolderAccess(path, replaced);
 }

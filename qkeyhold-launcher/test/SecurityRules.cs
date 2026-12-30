@@ -18,6 +18,10 @@ public sealed class SecurityRules
     private const string _openCreations =
         @"^System\.IO\.(File::(WriteAll|AppendAll|AppendText|Create|Copy|OpenWrite|OpenHandle|Open\()|Directory(Info)?::Create|FileInfo::(Append|Copy|Create|Open)|Compression\.ZipFile\w*::(Extract|Create))|^System\.IO\.(StreamWriter::\.ctor\(System\.String|FileStream::\.ctor\(System\.String)";
 
+    /// <summary>Calls that create a file others may read because its folder says so.</summary>
+    private const string _folderAccess =
+        @"^QKeyhold\.Core\.(Util\.Os\.\w+Traits::CreateWithFolderAccess|IO\.AtomicFile::WriteWithFolderAccess)\(";
+
     private const string _processes = @"^System\.Diagnostics\.Process(::Start|StartInfo::\.ctor)";
 
     private const string _shells =
@@ -40,7 +44,15 @@ public sealed class SecurityRules
         "QKeyhold.Core.IO.SafePath",
         "QKeyhold.Core.IO.SteadyFile",
         "QKeyhold.Core.Storage.DatabaseBackups",
+        // It asks for date and size of the opened database and opens no file.
+        "QKeyhold.Core.Storage.FileLook",
         "QKeyhold.Core.Storage.LocalSave",
+        // It watches the folder of the opened database and opens no file.
+        "QKeyhold.Core.Storage.LocalWatch",
+        // It lists its own folder in the settings folder, whose names are random.
+        "QKeyhold.Core.Storage.RecoveryFolder",
+        // Its paths come from RecoveryFolder.
+        "QKeyhold.Core.Storage.RecoverySlot",
         "QKeyhold.Core.Storage.TemporaryFile",
         "QKeyhold.Core.Config.SettingsLocation",
         "QKeyhold.Core.Logging.CrashLog",
@@ -80,6 +92,14 @@ public sealed class SecurityRules
                 )
         );
 
+    /// <summary>A new name here needs a review of whether its file is the user's or the program's.</summary>
+    [Fact]
+    public void No_file_gets_the_access_of_its_folder() =>
+        Assert.Equal(
+            ["QKeyhold.Core.IO.AtomicFile"],
+            Find(Shipped.All, _folderAccess).Select(call => call.Type).Distinct().Order()
+        );
+
     [Fact]
     public void Processes_start_only_in_platform_namespaces() =>
         Assert.DoesNotContain(Find(Shipped.All, _processes), call => !IsPlatform(call));
@@ -103,6 +123,7 @@ public sealed class SecurityRules
     [Theory]
     [InlineData(_files, "Files", "Creates")]
     [InlineData(_openCreations, "Creates")]
+    [InlineData(_folderAccess, "FolderAccess")]
     [InlineData(_processes, "Starts", "Shell")]
     [InlineData(_shells, "Shell")]
     [InlineData(_certificates, "Certificate")]

@@ -36,6 +36,7 @@ public static class ConfiguredPath
         if (
             root.StartsWith(@"\\.\", StringComparison.Ordinal)
             || root.StartsWith(@"\\?\", StringComparison.Ordinal)
+            || root.StartsWith(@"\??\", StringComparison.Ordinal)
             || path[root.Length..]
                 .Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries)
                 .Any(part => !os.IsFileName(part))
@@ -43,7 +44,10 @@ public static class ConfiguredPath
         {
             throw new IOException("The path names a device, a stream or an invalid file name.");
         }
-        Check(path, kind);
+        if (kind != PathKind.Unseen)
+        {
+            Check(path, kind);
+        }
         return path;
     }
 

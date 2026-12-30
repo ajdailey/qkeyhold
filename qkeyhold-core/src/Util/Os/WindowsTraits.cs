@@ -164,8 +164,61 @@ public sealed class WindowsTraits : OsTraits
     public override string? FolderId(string folder) => WindowsAccess.FolderId(folder);
 
     /// <inheritdoc/>
+    public override string? FileId(string path) => WindowsAccess.FileId(path);
+
+    /// <inheritdoc/>
+    /// <remarks>A share by its name, and a letter that stands for one.</remarks>
+    public override bool IsOnNetwork(string path)
+    {
+        var root = Path.GetPathRoot(path)!;
+        try
+        {
+            return root.StartsWith(@"\\", StringComparison.Ordinal)
+                || new DriveInfo(root).DriveType == DriveType.Network;
+        }
+        catch (Exception e)
+            when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            // The last is for a root that is no letter. The caller asks the user.
+            return true;
+        }
+    }
+
+    /// <inheritdoc/>
     public override FileStream OpenOwnerOnly(string path, FileStreamOptions options) =>
         WindowsAccess.Open(path, options);
+
+    /// <inheritdoc/>
+    public override void KeepHidden(string replaced, string path)
+    {
+        try
+        {
+            if (File.GetAttributes(replaced).HasFlag(FileAttributes.Hidden))
+            {
+                File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.Hidden);
+            }
+        }
+        catch (Exception e) when (IsMissing(e))
+        {
+            // The first save.
+        }
+    }
+
+    /// <inheritdoc/>
+    public override FileStream CreateWithFolderAccess(string path, string replaced) =>
+        new(
+            path,
+            new FileStreamOptions
+            {
+                Mode = FileMode.CreateNew,
+                Access = FileAccess.Write,
+                // Else the dispose repeats a write that failed, and can hide that the drive is full.
+                BufferSize = 0,
+            }
+        );
+
+    /// <inheritdoc/>
+    public override bool WatchHoldsDrive => true;
 
     /// <inheritdoc/>
     public override bool StoresAccess(string folder) => WindowsAccess.IsStored(folder);

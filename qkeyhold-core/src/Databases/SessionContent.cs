@@ -70,7 +70,13 @@ internal sealed class SessionContent(
         using var ends = Ends(cancel);
         try
         {
-            return await FindErrorAsync(written, ends.Token).ConfigureAwait(false);
+            var error = await FindErrorAsync(written, ends.Token).ConfigureAwait(false);
+            if (error is not null)
+            {
+                // The end of the session clears what is compared, which is no error of the file.
+                closed.ThrowIfCancellationRequested();
+            }
+            return error;
         }
         catch (OutOfMemoryException)
         {

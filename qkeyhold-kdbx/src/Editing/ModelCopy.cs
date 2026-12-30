@@ -170,7 +170,10 @@ internal static class ModelCopy
             LastModificationTime = item.LastModificationTime,
         });
 
-    private static KdbxList<T>? Copy<T>(KdbxList<T>? list, Func<T, T> copy)
+    /// <summary>Copies a list with its unknown elements and those of its items.</summary>
+    /// <param name="list">The list or null.</param>
+    /// <param name="copy">Copies the rest of an item.</param>
+    internal static KdbxList<T>? Copy<T>(KdbxList<T>? list, Func<T, T> copy)
         where T : KdbxNode
     {
         if (list is null)

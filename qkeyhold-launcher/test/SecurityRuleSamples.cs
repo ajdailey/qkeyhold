@@ -50,6 +50,12 @@ internal static class SecurityRuleSamples
 
     internal static void CreatesFromArchive(string path) => ZipFile.ExtractToDirectory(path, path);
 
+    internal static FileStream FolderAccessCreated(Core.Util.Os.OsTraits os, string path) =>
+        os.CreateWithFolderAccess(path, path);
+
+    internal static void FolderAccessWritten(Core.Util.Os.OsTraits os, string path) =>
+        Core.IO.AtomicFile.WriteWithFolderAccess(path, _ => { }, os, default);
+
     internal static Process? StartsProgram(ProcessStartInfo start) => Process.Start(start);
 
     internal static ProcessStartInfo StartsLater(string path) => new(path, ["argument"]);

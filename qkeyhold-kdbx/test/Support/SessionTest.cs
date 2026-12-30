@@ -21,6 +21,9 @@ public abstract class SessionTest : IDisposable
 
     private protected HookedReader Reader { get; } = new();
     private protected LocalStore Store { get; }
+
+    private protected TimerClock Clock { get; } = new();
+    private protected RecoveryFolder Recovery { get; }
     private protected DatabaseServices Services { get; }
 
     protected SessionTest()
@@ -35,12 +38,22 @@ public abstract class SessionTest : IDisposable
             os,
             NullLogger.Instance
         );
-        Services = new DatabaseServices(Reader, Writer, Store);
+        Recovery = new RecoveryFolder(
+            new RecoverySettings(RecoveryPath, TimeSpan.FromMinutes(1), TimeSpan.FromSeconds(4)),
+            os,
+            NullLogger.Instance
+        )
+        {
+            Clock = Clock,
+        };
+        Services = new DatabaseServices(Reader, Writer, Store) { Recovery = Recovery };
     }
 
     private protected static CancellationToken Cancel => TestContext.Current.CancellationToken;
 
     private protected string FilePath => Folder.File("mock.kdbx");
+
+    private protected string RecoveryPath => Folder.File("recovery");
 
     private protected string KeyPath => Folder.File("mock.keyx");
 
@@ -144,6 +157,14 @@ internal sealed class HookedWriter : IDatabaseWriter
 
     internal Action? BeforeKey { get; set; }
 
+    internal Action<DerivedKey>? AfterKey { get; set; }
+
+    /// <summary>Takes the place of the file, or null.</summary>
+    internal Func<Stream, Stream>? Wrap { get; set; }
+
+    /// <summary>What a write is refused with after it wrote something, or null.</summary>
+    internal WriteError? Refusal { get; set; }
+
     public IOpenDatabase Create(NewDatabase settings) => _writer.Create(settings);
 
     public DeriveResult DeriveKey(
@@ -153,7 +174,12 @@ internal sealed class HookedWriter : IDatabaseWriter
     )
     {
         BeforeKey?.Invoke();
-        return _writer.DeriveKey(credentials, cost, cancel);
+        var result = _writer.DeriveKey(credentials, cost, cancel);
+        if (result is DeriveResult.Derived(var key))
+        {
+            AfterKey?.Invoke(key);
+        }
+        return result;
     }
 
     public WriteResult Write(
@@ -165,9 +191,15 @@ internal sealed class HookedWriter : IDatabaseWriter
     )
     {
         Before?.Invoke();
-        var result = _writer.Write(database, target, key, convertsOldVersion, cancel);
+        var result = _writer.Write(
+            database,
+            Wrap?.Invoke(target) ?? target,
+            key,
+            convertsOldVersion,
+            cancel
+        );
         After?.Invoke();
-        return result;
+        return Refusal is { } error ? new WriteResult.Refused(error) : result;
     }
 }
 
@@ -178,6 +210,9 @@ internal sealed class HookedReader : IDatabaseReader
 
     /// <summary>Gives a result, or null for the real one.</summary>
     internal Func<OpenResult?>? Before { get; set; }
+
+    /// <summary>Runs after each file it opened.</summary>
+    internal Action<OpenResult.Opened>? After { get; set; }
 
     /// <summary>The databases it opened.</summary>
     internal int Opened { get; private set; }
@@ -203,9 +238,22 @@ internal sealed class HookedReader : IDatabaseReader
         CancellationToken cancel
     ) => _reader.Check(credentials, key, cancel);
 
+    /// <summary>Runs before the start of a file is looked at.</summary>
+    internal Action? BeforeFits { get; set; }
+
+    public KeyFit Fits(Stream file, DerivedKey key, CancellationToken cancel)
+    {
+        BeforeFits?.Invoke();
+        return _reader.Fits(file, key, cancel);
+    }
+
     private OpenResult Count(OpenResult result)
     {
-        Opened += result is OpenResult.Opened ? 1 : 0;
+        if (result is OpenResult.Opened opened)
+        {
+            Opened++;
+            After?.Invoke(opened);
+        }
         return result;
     }
 }

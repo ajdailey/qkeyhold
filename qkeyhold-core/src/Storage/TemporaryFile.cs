@@ -115,16 +115,39 @@ internal static partial class TemporaryFile
     }
 
     /// <summary>
+    /// Finds the files with a name of <see cref="Protect"/> or <see cref="Show"/>. A link and an empty file,
+    /// which holds nothing, are left out.
+    /// </summary>
+    /// <param name="folder">The folder.</param>
+    /// <exception cref="IOException">It cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">The account may not read it.</exception>
+    internal static IReadOnlyList<(string Path, DateTime Written)> FindKept(string folder) =>
+        [
+            .. new DirectoryInfo(folder)
+                .EnumerateFiles($"*{Unsaved}*")
+                .Where(file =>
+                    IsKept(file.Name) && file is { LinkTarget: null, Exists: true, Length: > 0 }
+                )
+                .Select(file => (file.FullName, file.LastWriteTimeUtc))
+                .OrderByDescending(file => file.LastWriteTimeUtc),
+        ];
+
+    /// <summary>Whether a name is one that <see cref="Protect"/> or <see cref="Show"/> gives.</summary>
+    /// <param name="name">The name.</param>
+    internal static bool IsKept(string name) => KeptName().IsMatch(name);
+
+    /// <summary>
     /// Deletes the files that killed runs left in a folder. A file stays when its name is not exactly one
     /// of ours, when it is young, when a program holds it, or when this account may not write it.
     /// </summary>
     /// <param name="folder">The folder; it can be missing.</param>
     /// <param name="os">Deletes them.</param>
-    internal static void RemoveAbandoned(string folder, OsTraits os)
+    /// <param name="clock">Tells their age.</param>
+    internal static void RemoveAbandoned(string folder, OsTraits os, TimeProvider clock)
     {
         try
         {
-            var limit = DateTime.UtcNow - Abandoned;
+            var limit = clock.GetUtcNow().UtcDateTime - Abandoned;
             foreach (var file in new DirectoryInfo(folder).EnumerateFiles("~qkeyhold-*.tmp"))
             {
                 if (
@@ -165,4 +188,10 @@ internal static partial class TemporaryFile
 
     [GeneratedRegex(@"^~qkeyhold-[0-9a-f]{32}\.tmp\z", RegexOptions.NonBacktracking)]
     private static partial Regex OwnName();
+
+    [GeneratedRegex(
+        @"^(~qkeyhold-unsaved-[0-9a-f]{16}\.tmp|qkeyhold-unsaved-[0-9a-f]{16}\.kdbx)\z",
+        RegexOptions.NonBacktracking
+    )]
+    private static partial Regex KeptName();
 }

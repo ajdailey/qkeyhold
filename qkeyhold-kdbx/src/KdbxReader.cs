@@ -87,8 +87,7 @@ public sealed class KdbxReader : IDatabaseReader
         Open(
             file,
             header =>
-                header.Header.Summary.KeyDerivation == key.Cost
-                && header.Salt.Span.SequenceEqual(key.Salt.Span)
+                IsOf(header, key)
                     ? new DerivedKey(key.Key.Copy(), key.Cost, key.Salt)
                     : throw new KdbxException(DatabaseError.WrongKey),
             cancel
@@ -119,6 +118,48 @@ public sealed class KdbxReader : IDatabaseReader
             return DatabaseError.NotEnoughMemory;
         }
     }
+
+    /// <inheritdoc/>
+    public KeyFit Fits(Stream file, DerivedKey key, CancellationToken cancel)
+    {
+        try
+        {
+            var header = new HeaderReader(_limits, new Findings(), cancel).Read(file);
+            if (!IsOf(header, key))
+            {
+                return KeyFit.Other;
+            }
+            using var copy = key.Key.Copy();
+            using var keys = new DatabaseKeys(header.MasterSeed, copy);
+            if (header.Header.Summary.Major == 4)
+            {
+                return keys.Verify(DatabaseKeys.Header, header.Bytes, [], header.Hmac)
+                    ? KeyFit.Fits
+                    : KeyFit.Other;
+            }
+            using var content = Decrypt(file, header, keys);
+            CheckStart(new ByteReader(content, cancel.ThrowIfCancellationRequested), header);
+            return KeyFit.Fits;
+        }
+        catch (KdbxException e)
+        {
+            return e.Error switch
+            {
+                DatabaseError.OlderFormat
+                or DatabaseError.UnsupportedVersion
+                or DatabaseError.UnsupportedCipher
+                or DatabaseError.UnsupportedCompression
+                or DatabaseError.UnsupportedKeyDerivation
+                or DatabaseError.WrongKeyOrDamaged => KeyFit.Other,
+                _ => KeyFit.Damaged,
+            };
+        }
+    }
+
+    /// <summary>Whether salt and cost of a file are those of a key.</summary>
+    private static bool IsOf(FileHeader header, DerivedKey key) =>
+        header.Header.Summary.KeyDerivation == key.Cost
+        && header.Salt.Span.SequenceEqual(key.Salt.Span);
 
     /// <summary>Opens a database with the key a function derives; null when it returns none.</summary>
     private OpenResult? Open(

@@ -28,7 +28,8 @@ prove that it finds them.
 | Rule | Why |
 |---|---|
 | Files are opened only by the types the rule lists; a new one is added after a review | Every place that takes a path is known |
-| Nothing is created with default permissions: no `File.WriteAllText`, `File.Create`, `File.Copy` or the like. Files come from `OsTraits.OpenOwnerOnly` and folders from `OsTraits`; only those classes give a path to a `FileStream` or `StreamWriter`. `ConsolePassword` does too, for `/dev/fd`, which it reads | Settings and logs belong to one account from the start |
+| Nothing is created with default permissions: no `File.WriteAllText`, `File.Create`, `File.Copy` or the like. Files come from `OsTraits.OpenOwnerOnly`, or `CreateWithFolderAccess` for what the user saves, and folders from `OsTraits`; only those classes give a path to a `FileStream` or `StreamWriter`. `ConsolePassword` does too, for `/dev/fd`, which it reads | Settings and logs belong to one account from the start |
+| Nothing calls `AtomicFile.WriteWithFolderAccess`, and only that calls `OsTraits.CreateWithFolderAccess` | A file of the program with the access of its folder could show settings or logs to other accounts |
 | Processes start only in namespaces ending in `.Platform`, never with a command string or `UseShellExecute` | A shell would run text as a command |
 | No own check of a TLS certificate | The system's check stays in force |
 | `Marshal`, `NativeLibrary`, `Unsafe`, vector loads and stores without a bounds check, and other native memory only in `QKeyhold.Core.Util.Os` and namespaces ending in `.Platform` | Lengths are checked in one place |

@@ -43,7 +43,8 @@ public abstract record SaveResult
     /// stays in another file, which nothing here deletes.
     /// </summary>
     /// <param name="Database">That file. Its name, not its place, is for the user to see.</param>
-    public sealed record KeptAside(DatabaseReference Database) : SaveResult;
+    /// <param name="Written">The new version, which tells later whether the file still has it.</param>
+    public sealed record KeptAside(DatabaseReference Database, DatabaseStamp Written) : SaveResult;
 }
 
 /// <summary>Why a database was not saved.</summary>
