@@ -7,13 +7,16 @@ namespace QKeyhold.Kdbx.Merging;
 /// <param name="group">The group.</param>
 /// <param name="id">Its UUID, or that of the open root group for the root group.</param>
 /// <param name="parent">The group it is in, or null for the root group.</param>
-internal sealed class GroupPlace(KdbxGroup group, Guid id, GroupPlace? parent)
+/// <param name="side">The version.</param>
+internal sealed class GroupPlace(KdbxGroup group, Guid id, GroupPlace? parent, SideIndex side)
 {
     internal KdbxGroup Group => group;
 
     internal Guid Id => id;
 
     internal GroupPlace? Parent => parent;
+
+    internal SideIndex Side => side;
 
     /// <summary>The number of groups around it.</summary>
     internal int Depth { get; } = parent is null ? 0 : parent.Depth + 1;
@@ -93,6 +96,7 @@ internal sealed class SideIndex
                 _deleted[id] = MergeTime.Latest(note.DeletionTime, _deleted.GetValueOrDefault(id));
             }
         }
+        SweptAt = MoveSweep.Find(GroupOrder, Entries.Values, cancel);
     }
 
     internal KdbxDatabase Database { get; }
@@ -117,13 +121,19 @@ internal sealed class SideIndex
     internal bool IsInBin(Guid id) =>
         Groups.GetValueOrDefault(id) is { } group && (group == Bin || group.IsRecycled);
 
-    /// <summary>The last move of a group.</summary>
-    internal LastMove Move(KdbxGroup group) =>
-        new(Translate(group.PreviousParentGroup), group.Times?.LocationChanged);
+    /// <summary>The <see cref="MoveSweep"/>, or null when there is none.</summary>
+    internal DateTime? SweptAt { get; }
 
-    /// <summary>The last move of an entry.</summary>
-    internal LastMove Move(KdbxEntry entry) =>
-        new(Translate(entry.PreviousParentGroup), entry.Times?.LocationChanged);
+    /// <summary>Whether the time of the last move of an item is that of the sweep.</summary>
+    internal bool IsSwept(KdbxTimes? times) =>
+        SweptAt is { } swept && MergeTime.Compare(times?.LocationChanged, swept) == 0;
+
+    /// <summary>When an item other than the root group was changed or moved last, as far as that is known.</summary>
+    internal DateTime? Action(KdbxTimes? times) =>
+        IsSwept(times) ? times!.Modified : MergeTime.Action(times);
+
+    /// <summary>Whether this version has a group or notes it as deleted.</summary>
+    internal bool Knows(Guid id) => Groups.ContainsKey(id) || HasNote(id);
 
     /// <summary>The UUIDs that this version notes as deleted.</summary>
     internal IReadOnlyCollection<Guid> Deleted => _deleted.Keys;
@@ -141,7 +151,7 @@ internal sealed class SideIndex
         id is not null && id == Database.Root.Group.Id ? RootId : id;
 
     private GroupPlace Place(KdbxGroup group, GroupPlace? parent) =>
-        new(group, parent is null ? RootId : group.Id!.Value, parent)
+        new(group, parent is null ? RootId : group.Id!.Value, parent, this)
         {
             IsRecycled = parent is not null && (parent.IsRecycled || parent == Bin),
         };

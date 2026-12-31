@@ -125,7 +125,7 @@ internal sealed class DocumentReader(
                 meta.Color = children.Text();
                 break;
             case "MasterKeyChanged" when meta.MasterKeyChanged is null:
-                meta.MasterKeyChanged = children.Value(ValueText.Time);
+                meta.MasterKeyChanged = children.Value(ValueText.Time, canBeEmpty: true);
                 break;
             case "MasterKeyChangeRec" when meta.MasterKeyChangeRec is null:
                 meta.MasterKeyChangeRec = children.Value(ValueText.Int64);

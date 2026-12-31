@@ -154,6 +154,8 @@ content after the function has returned. A draft used later throws
 - An entry that was changed in both: the version changed last wins as a whole, and the other one goes into
   the history. Fields are never mixed.
 - An entry or a group that one version deleted, threw into the recycle bin or moved: the later action wins.
+- Some programs give everything a new time of its last move when they open a file. The merge ignores such
+  times: a deletion or a move elsewhere holds unless the item was changed later.
 - Settings, names, icons and custom data: the newer one wins, and what only one version has stays.
 - The limits of the history apply. A version with a wrong clock can win or lose by it.
 

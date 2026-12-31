@@ -1,13 +1,13 @@
 using QKeyhold.Core.Databases;
 using QKeyhold.Core.Security;
-using QKeyhold.Kdbx.Model;
 
 namespace QKeyhold.Kdbx.Merging;
 
 /// <summary>Collects what a plan names of the groups and entries.</summary>
 /// <param name="open">The open database.</param>
 /// <param name="other">The other version.</param>
-internal sealed class ItemList(SideIndex open, SideIndex other)
+/// <param name="moves">Knows the last moves.</param>
+internal sealed class ItemList(SideIndex open, SideIndex other, LastMoves moves)
 {
     /// <summary>The items, a group before its content.</summary>
     internal List<MergeItem> Items { get; } = [];
@@ -81,9 +81,9 @@ internal sealed class ItemList(SideIndex open, SideIndex other)
             AddPlace(
                 (Name(group), Place(group)),
                 (group.Id, true, group.IsAlive, group.PlaceSide, parent, move),
-                group.Open is { } own ? (own.Parent!, own.Group.Times, open.Move(own.Group)) : null,
+                group.Open is { } own ? (moves.At(own), open.Action(own.Group.Times)) : null,
                 group.Other is { } second
-                    ? (second.Parent!, second.Group.Times, other.Move(second.Group))
+                    ? (moves.At(second), other.Action(second.Group.Times))
                     : null
             );
         }
@@ -94,10 +94,8 @@ internal sealed class ItemList(SideIndex open, SideIndex other)
         AddPlace(
             (Title(entry), Place(entry)),
             (entry.Id, false, entry.IsAlive, entry.PlaceSide, entry.Parent, move),
-            entry.Open is { } own ? (own.Parent, own.Entry.Times, open.Move(own.Entry)) : null,
-            entry.Other is { } second
-                ? (second.Parent, second.Entry.Times, other.Move(second.Entry))
-                : null
+            entry.Open is { } own ? (moves.At(own), open.Action(own.Entry.Times)) : null,
+            entry.Other is { } second ? (moves.At(second), other.Action(second.Entry.Times)) : null
         );
 
     private void AddPlace(
@@ -110,8 +108,8 @@ internal sealed class ItemList(SideIndex open, SideIndex other)
             MergedGroup Parent,
             LastMove Move
         ) item,
-        (GroupPlace Parent, KdbxTimes? Times, LastMove Move)? own,
-        (GroupPlace Parent, KdbxTimes? Times, LastMove Move)? second
+        (Placed Place, DateTime? Action)? own,
+        (Placed Place, DateTime? Action)? second
     )
     {
         MergeKind kind;
@@ -125,25 +123,26 @@ internal sealed class ItemList(SideIndex open, SideIndex other)
             source = isInOther == item.IsAlive ? MergeSide.Other : MergeSide.Open;
             changes = source == MergeSide.Other;
         }
-        else if (
-            own.Value.Parent.Id == second.Value.Parent.Id
-            && own.Value.Parent.Id == item.Parent.Id
-        )
-        {
-            if (own.Value.Move.IsSame(second.Value.Move))
-            {
-                return;
-            }
-            kind = MergeKind.MovedAgain;
-            source = item.Side;
-            changes = !item.Move.IsSame(own.Value.Move);
-        }
         else
         {
-            kind = MergeKind.Moved;
+            var (one, two) = (own.Value.Place, second.Value.Place);
+            var isThere = one.Parent == item.Parent.Id;
+            if (isThere && two.Parent == item.Parent.Id)
+            {
+                if (one.Move.IsSame(two.Move))
+                {
+                    return;
+                }
+                kind = MergeKind.MovedAgain;
+                changes = !item.Move.IsSame(one.Move);
+            }
+            else
+            {
+                kind = MergeKind.Moved;
+                // Also when it stays where it is and only gets the time of the rescue.
+                changes = !isThere || one.IsSwept || !item.Move.IsSame(one.Move);
+            }
             source = item.Side;
-            // Also when it stays where it is and only gets the time of the rescue.
-            changes = item.Parent.Id != own.Value.Parent.Id || !item.Move.IsSame(own.Value.Move);
         }
         var isMove = kind is MergeKind.Moved or MergeKind.MovedAgain;
         Items.Add(
@@ -154,13 +153,13 @@ internal sealed class ItemList(SideIndex open, SideIndex other)
                 Id = item.Id,
                 Source = source,
                 ChangesDatabase = changes,
-                OpenTime = own is { } one ? Time(one.Times) : open.DeletedAt(item.Id),
-                OtherTime = second is { } two ? Time(two.Times) : other.DeletedAt(item.Id),
+                OpenTime = own is { } mine ? Time(mine) : open.DeletedAt(item.Id),
+                OtherTime = second is { } theirs ? Time(theirs) : other.DeletedAt(item.Id),
             }
         );
 
-        DateTime? Time(KdbxTimes? times) =>
-            isMove ? times?.LocationChanged : MergeTime.Action(times);
+        DateTime? Time((Placed Place, DateTime? Action) version) =>
+            isMove ? version.Place.Known : version.Action;
     }
 
     private static Func<MergeSide, SecretText?> Name(MergedGroup group) =>

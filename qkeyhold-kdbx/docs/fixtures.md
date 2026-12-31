@@ -7,9 +7,10 @@
 |---|---|---|
 | KeePass | 2.62 | Every `keepass-` file of version 4.0 and 4.1 |
 | KeePass | 2.47 | Every `keepass-31-` file. KeePass 2.62 saves a 3.1 database as 4.0 |
+| KeePassKit | 3.3.1, the engine of MacPass 0.8.2 | Every `keepasskit-` file: `keepasskit-new.kdbx`, and three KeePass files that it opened and saved |
 | KeePassXC | 2.7.6 | `keepassxc-new.kdbx`, and every other `keepassxc-` file: a copy of the KeePass file with a group, an entry, its history and an attachment added |
 
-Both ran on Ubuntu 24.04 in a container without a network.
+KeePass and KeePassXC ran on Ubuntu 24.04 in a container without a network, KeePassKit on macOS 27.3.1.
 
 ## The matrix
 
@@ -22,7 +23,7 @@ The name is `<client>-<version>-<cipher>-<key derivation>-<credentials>.kdbx`.
 | Key derivation | `aeskdf` (5,003 rounds), `argon2d`, `argon2id` (256 KiB, 2 passes, 2 lanes, version 0x13). 3.1 has `aeskdf` only |
 | Credentials | `password`: `mock-password`. `keyfile`: `key-xml2.keyx`. `both`: both |
 
-Every combination is there for both clients, 78 files, all compressed.
+Every combination is there for KeePass and KeePassXC, 78 files, all compressed.
 `keepass-<version>-<cipher>-<key derivation>-plain.kdbx` are five files without
 compression, one for each version and cipher, with `mock-password`.
 
@@ -42,6 +43,8 @@ The password is `mock-password` unless the table says otherwise. The settings ar
 | `keepass-unicode-password.kdbx` | Password `mock-p`, U+00E4, U+5BC6, U+1F600 |
 | `keepass-empty-password.kdbx` | Password of no characters |
 | `keepassxc-new.kdbx` | A new database of KeePassXC, KDBX 3.1 |
+| `keepasskit-new.kdbx` | A new database of KeePassKit, KDBX 3.1. `MasterKeyChanged` is empty |
+| `keepasskit-31-aes-aeskdf-password.kdbx`, `keepasskit-40-aes-argon2d-password.kdbx`, `keepasskit-41-aes-argon2id-password.kdbx` | The `keepass-` file of the same name after one save. `PreviousParentGroup` of every group is empty, and everything was moved at the second of the opening |
 
 ## Files of this program
 

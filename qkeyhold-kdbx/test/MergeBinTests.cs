@@ -372,22 +372,20 @@ public sealed class MergeBinTests : MergeTest
     {
         var (open, other) = Both();
         using var digest = new ContentDigest(Cancel);
-        var actions = new ActionTimes(digest);
         var (rootId, ids) = (open.Root.Id!.Value, new IdComparer());
 
         Assert.NotNull(Places(1).Merge());
         var refused = Assert.Throws<MergeRefusedException>(() => Places(0).Merge());
         Assert.Equal(MergeRefusal.TooLarge, refused.Reason);
 
-        PlaceMerger Places(int mostDepth) =>
-            new(
-                new SideIndex(open.Database, rootId, ids, Cancel),
-                new SideIndex(other.Database, rootId, ids, Cancel),
-                MergeSide.Open,
-                actions,
-                mostDepth,
-                Cancel
-            );
+        PlaceMerger Places(int mostDepth)
+        {
+            var one = new SideIndex(open.Database, rootId, ids, Cancel);
+            var two = new SideIndex(other.Database, rootId, ids, Cancel);
+            var moves = new LastMoves(one, two, Cancel);
+            var actions = new ActionTimes(digest, moves);
+            return new(one, two, MergeSide.Open, moves, actions, mostDepth, Cancel);
+        }
     }
 
     /// <summary>One that both have in the same group cannot leave the circle, and keeps its later time.</summary>

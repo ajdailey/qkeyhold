@@ -104,6 +104,25 @@ public abstract class RescueTest : MergeTest
         }
     }
 
+    /// <summary>Moves the item at the time the clock has.</summary>
+    private protected void MoveInto(Side side, bool isGroup, KdbxGroup target)
+    {
+        if (isGroup)
+        {
+            side.Editor.Move(side.Group(One), target);
+        }
+        else
+        {
+            side.Editor.Move(side.Entry(Entry), target);
+        }
+    }
+
+    /// <summary>The name of the group the item is in, or null when it is gone.</summary>
+    private protected string? Place(Side side, bool isGroup) =>
+        (isGroup ? side.Find(One) is null : side.Find(Entry) is null)
+            ? null
+            : Parent(side, isGroup).Name;
+
     private protected KdbxGroup Parent(Side side, bool isGroup) =>
         isGroup ? side.Parent(One) : side.Parent(Entry);
 

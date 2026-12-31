@@ -1,3 +1,4 @@
+using System.Text;
 using QKeyhold.Core.Databases;
 using QKeyhold.Kdbx.Model;
 using QKeyhold.Kdbx.Tests.Support;
@@ -29,6 +30,10 @@ public sealed class FixtureTests
 
     public static TheoryData<string> Uncompressed { get; } =
     ["31-aes-aeskdf", "40-aes-argon2d", "40-chacha-argon2d", "41-aes-argon2d", "41-chacha-argon2d"];
+
+    /// <summary>The files of KeePass that KeePassKit opened and saved.</summary>
+    public static TheoryData<string> SavedByKeePassKit { get; } =
+    ["31-aes-aeskdf", "40-aes-argon2d", "41-aes-argon2id"];
 
     /// <summary>File, password and key file of the other databases.</summary>
     public static TheoryData<string, string?, string?> Special { get; } =
@@ -91,6 +96,61 @@ public sealed class FixtureTests
         Assert.Equal(new DatabaseContents(1, 0, 0, 0), database.Contents);
     }
 
+    /// <summary>It writes the group before of every group as an empty element. That is none, and no damage.</summary>
+    [Theory]
+    [MemberData(nameof(SavedByKeePassKit))]
+    public void A_database_that_KeePassKit_saved_can_be_changed(string settings)
+    {
+        using var database = Fixture.Open($"keepasskit-{settings}-password.kdbx", Fixture.Password);
+
+        Assert.Empty(database.ReadOnlyReasons);
+        Assert.Equal(new DatabaseContents(6, 4, 2, 3), database.Contents);
+        CheckHeader(database, settings);
+        Assert.All(database.Root.Group.WithGroups(), group =>
+        {
+            Assert.Null(group.PreviousParentGroup);
+            Assert.Empty(group.UnknownElements);
+        });
+        using var again = Saved.Reopened(database);
+        Assert.Empty(ModelComparison.Differences(database, again));
+    }
+
+    /// <summary>Its new database has no time of the master key either.</summary>
+    [Fact]
+    public void A_new_database_of_KeePassKit_can_be_changed()
+    {
+        using var database = Fixture.Open("keepasskit-new.kdbx", Fixture.Password);
+
+        Assert.Empty(database.ReadOnlyReasons);
+        Assert.Null(database.Meta.MasterKeyChanged);
+        Assert.Empty(database.Meta.UnknownElements);
+        Assert.Equal(new DatabaseContents(6, 0, 0, 0), database.Contents);
+        using var again = Saved.Reopened(database);
+        Assert.Empty(ModelComparison.Differences(database, again));
+    }
+
+    /// <summary>A client writes these without a text for what it does not know. Nothing is written for them.</summary>
+    [Theory]
+    [InlineData("", "<PreviousParentGroup/>")]
+    [InlineData("", "<PreviousParentGroup></PreviousParentGroup>")]
+    [InlineData("", "<Entry><UUID>AgAAAAAAAAAAAAAAAAAAAA==</UUID><PreviousParentGroup/></Entry>")]
+    [InlineData("<MasterKeyChanged/>", "")]
+    public void An_empty_value_of_a_client_is_none(string meta, string group)
+    {
+        using var database = MockDocument.Open(MockFile.Version4(MockFile.Wrap(group, meta)));
+
+        Assert.Empty(database.ReadOnlyReasons);
+        Assert.Empty(database.Meta.UnknownElements);
+        Assert.Empty(database.Root.Group.UnknownElements);
+        Assert.All(database.Root.Group.Entries, entry => Assert.Empty(entry.UnknownElements));
+        using var key = Saved.Key();
+        var document = Encoding.UTF8.GetString(
+            Decoded.Content(Saved.Write(database, key).File, key.Key.Span)
+        );
+        Assert.DoesNotContain("PreviousParentGroup", document, StringComparison.Ordinal);
+        Assert.DoesNotContain("MasterKeyChanged", document, StringComparison.Ordinal);
+    }
+
     /// <summary>A file nobody reads would pass for a tested one.</summary>
     [Fact]
     public void Every_fixture_has_a_test() =>
@@ -99,7 +159,9 @@ public sealed class FixtureTests
                 .Select(row => $"{row.Data.Item1}-{row.Data.Item2}-{row.Data.Item3}.kdbx")
                 .Concat(Uncompressed.Select(row => $"keepass-{row.Data}-plain.kdbx"))
                 .Concat(Special.Select(row => row.Data.Item1))
+                .Concat(SavedByKeePassKit.Select(row => $"keepasskit-{row.Data}-password.kdbx"))
                 .Append("keepassxc-new.kdbx")
+                .Append("keepasskit-new.kdbx")
                 .Order(StringComparer.Ordinal),
             Fixture.Names.Order(StringComparer.Ordinal)
         );

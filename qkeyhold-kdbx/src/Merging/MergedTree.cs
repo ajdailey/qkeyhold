@@ -6,18 +6,19 @@ namespace QKeyhold.Kdbx.Merging;
 /// <summary>What the result says about the last move of an item.</summary>
 /// <param name="Previous">The group it was in before.</param>
 /// <param name="Time">When it was moved.</param>
-internal readonly record struct LastMove(Guid? Previous, DateTime? Time)
+/// <param name="IsSwept">Whether that is not known: the time is that of a <see cref="MoveSweep"/>.</param>
+internal readonly record struct LastMove(Guid? Previous, DateTime? Time, bool IsSwept = false)
 {
     /// <summary>
-    /// Whether both say the same. One without a group before says nothing about it: clients drop it when they
-    /// save.
+    /// Whether two of the same place say the same. A swept one says nothing. One without a group before says
+    /// nothing about it: clients drop it when they save.
     /// </summary>
     internal bool IsSame(LastMove other) =>
-        MergeTime.Compare(Time, other.Time) == 0
-        && (
-            Previous == other.Previous
-            || (Previous ?? Guid.Empty) == Guid.Empty
-            || (other.Previous ?? Guid.Empty) == Guid.Empty
+        IsSwept
+        || other.IsSwept
+        || (
+            MergeTime.Compare(Time, other.Time) == 0
+            && (Previous is null || other.Previous is null || Previous == other.Previous)
         );
 }
 

@@ -55,6 +55,7 @@ internal sealed class MergePlanner(
             throw new MergeRefusedException(MergeRefusal.RootMoved);
         }
 
+        var moves = new LastMoves(open, other, cancel);
         using var digest = new ContentDigest(cancel) { Before = BeforeDigest };
         HashSet<Guid> unused = new(Ids);
         for (var pass = 1; ; pass++)
@@ -66,13 +67,14 @@ internal sealed class MergePlanner(
                 open,
                 other,
                 meta.BinSide,
-                new ActionTimes(digest),
+                moves,
+                new ActionTimes(digest, moves),
                 limits.Depth,
                 cancel
             );
             var tree = places.Merge();
-            var items = new ItemList(open, other);
-            var groups = new TreeMerger(open, other, digest, meta.Result, items, cancel);
+            var items = new ItemList(open, other, moves);
+            var groups = new TreeMerger(open, moves, digest, meta.Result, items, cancel);
             var root = groups.Merge(tree);
             // An icon can go only after the entries were merged, and is part of their content.
             var count = unused.Count;

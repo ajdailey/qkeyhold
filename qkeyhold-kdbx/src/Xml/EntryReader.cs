@@ -72,7 +72,7 @@ internal sealed class EntryReader(XmlCursor cursor)
                     group.LastTopVisibleEntry = children.Value(ValueText.Id);
                     break;
                 case "PreviousParentGroup" when group.PreviousParentGroup is null:
-                    group.PreviousParentGroup = children.Value(ValueText.Id);
+                    group.PreviousParentGroup = children.Value(ValueText.Id, canBeEmpty: true);
                     break;
                 case "Tags" when group.Tags is null:
                     group.Tags = cursor.ReadString();
@@ -133,7 +133,7 @@ internal sealed class EntryReader(XmlCursor cursor)
                     entry.Tags = cursor.ReadString();
                     break;
                 case "PreviousParentGroup" when entry.PreviousParentGroup is null:
-                    entry.PreviousParentGroup = children.Value(ValueText.Id);
+                    entry.PreviousParentGroup = children.Value(ValueText.Id, canBeEmpty: true);
                     break;
                 case "Times" when entry.Times is null:
                     entry.Times = ReadTimes();

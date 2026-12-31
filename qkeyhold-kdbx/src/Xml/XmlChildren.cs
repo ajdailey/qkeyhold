@@ -23,13 +23,14 @@ internal sealed class XmlChildren(XmlCursor cursor, KdbxNode node, int depth)
 
     /// <summary>Reads a value; one that breaks its form is kept as unknown.</summary>
     /// <param name="parse">Returns null for a text in another form.</param>
-    internal T? Value<T>(Func<string, T?> parse)
+    /// <param name="canBeEmpty">Whether clients write the element without a text when there is no value.</param>
+    internal T? Value<T>(Func<string, T?> parse, bool canBeEmpty = false)
         where T : struct
     {
         var name = Name;
         var text = cursor.ReadForm();
         var value = parse(text);
-        if (value is null)
+        if (value is null && !(canBeEmpty && text.Length == 0))
         {
             node.AddUnknown(cursor.Keep(_index, name, text));
         }

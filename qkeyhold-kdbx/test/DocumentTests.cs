@@ -141,6 +141,8 @@ public sealed class DocumentTests
     [InlineData("<CustomIconUUID>AAAA</CustomIconUUID>")]
     [InlineData("<CustomIconUUID>&#x202e;</CustomIconUUID>")]
     [InlineData("<LastTopVisibleEntry>AQAAAAAAAAAAAAAAAAAAAAAA</LastTopVisibleEntry>")]
+    [InlineData("<PreviousParentGroup>AAAA</PreviousParentGroup>")]
+    [InlineData("<LastTopVisibleEntry></LastTopVisibleEntry>")]
     public void An_unreadable_value_is_kept(string element)
     {
         using var database = Read(element);

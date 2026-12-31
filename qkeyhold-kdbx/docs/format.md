@@ -2,9 +2,9 @@
 
 The reader and the writer are written from the documentation on keepass.info (the pages on KDBX 4,
 4.1, key files and the XML schema) and the RFCs. They leave out the points below. Each was settled
-by an experiment with files of KeePass 2.47, KeePass 2.62 and KeePassXC 2.7.6, or is
-marked as not seen. The facts on KeeWeb and KeePassDX, and the cause of the ChaCha20 failure of
-KeePassXC, come from their public source. No code was taken.
+by an experiment with files of KeePass 2.47, KeePass 2.62, KeePassXC 2.7.6 and KeePassKit 3.3.1, the
+engine of MacPass 0.8.2, or is marked as not seen. The facts on KeeWeb and KeePassDX, and the cause of
+the ChaCha20 failure of KeePassXC, come from their public source. No code was taken.
 
 ## Header
 
@@ -48,6 +48,8 @@ KeePassXC, come from their public source. No code was taken.
 | Tags | KeePass separates them by `;`, KeePassXC by `,` |
 | Truth values | `True`, `False`, and in some places `null` and small letters |
 | Times | Base64 in KDBX 4, ISO 8601 in 3.1. Both are read in every version |
+| Empty `PreviousParentGroup` or `MasterKeyChanged` | Written by KeePassKit when there is no value. Read as none, and not written again. Any other number, time, choice or UUID without a text opens the database for reading only |
+| `PreviousParentGroup` that names no group | KeePassKit writes such values. The entry or group counts as one without a group before |
 | `_LAST_MODIFIED` in custom data | Written by KeePassXC |
 | `Protected` with another value, or on an element that never has it | Refused: every later value would decrypt wrong. Not seen |
 
@@ -66,6 +68,13 @@ Seen with KeePass 2.62 and KeePassXC 2.7.6:
 - When KeePassXC saves, it drops the control characters U+007F to U+009F without U+0085, adds missing
   standard fields as empty ones and marks every attachment as protected.
 - Neither reads the time of custom data of an entry or group.
+
+Seen with KeePassKit 3.3.1:
+
+- When it opens a file, it sets `LocationChanged` of every entry, and of every group but the root group, to
+  that second. The next save writes these times.
+- A save drops unknown elements and the `PreviousParentGroup` of entries.
+- A save can lower the version: 4.1 to 4.0, or a small file with AES-KDF to 3.1.
 
 The writer raises 4.0 to 4.1 for `QualityCheck` in the history and for times of all custom
 data too, so that nothing of 4.1 stands in a 4.0 file but `PreviousParentGroup`.

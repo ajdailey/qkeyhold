@@ -6,14 +6,14 @@ namespace QKeyhold.Kdbx.Merging;
 
 /// <summary>Makes the groups and entries of the result from their places, and names every difference.</summary>
 /// <param name="open">The open database.</param>
-/// <param name="other">The other version.</param>
+/// <param name="moves">Knows the last moves.</param>
 /// <param name="digest">Compares contents.</param>
 /// <param name="limits">Has the limits of the history.</param>
 /// <param name="items">Gets the differences.</param>
 /// <param name="cancel">Ends the work.</param>
 internal sealed class TreeMerger(
     SideIndex open,
-    SideIndex other,
+    LastMoves moves,
     ContentDigest digest,
     KdbxMeta limits,
     ItemList items,
@@ -128,12 +128,17 @@ internal sealed class TreeMerger(
     private LastMove Move(MergedGroup group) =>
         group.Nested is { } nested
             ? new(group.At(group.PlaceSide)!.Parent!.Id, nested)
-            : group.Rescue ?? Index(group.PlaceSide).Move(group.At(group.PlaceSide)!.Group);
+            : group.Rescue ?? Move(group.At, group.PlaceSide, moves.At);
 
     private LastMove Move(MergedEntry entry) =>
-        entry.Rescue ?? Index(entry.PlaceSide).Move(entry.At(entry.PlaceSide)!.Entry);
+        entry.Rescue ?? Move(entry.At, entry.PlaceSide, moves.At);
 
-    private SideIndex Index(MergeSide side) => side == MergeSide.Open ? open : other;
+    private LastMove Move<T>(Func<MergeSide, T?> at, MergeSide side, Func<T, Placed> placed)
+        where T : class
+    {
+        var loser = at(side == MergeSide.Open ? MergeSide.Other : MergeSide.Open);
+        return moves.Result(placed(at(side)!), loser is null ? null : placed(loser));
+    }
 
     private static IEnumerable<Guid> EntryIds(GroupPlace? place) =>
         (place?.Group.EntryList ?? []).Select(entry => entry.Id!.Value);

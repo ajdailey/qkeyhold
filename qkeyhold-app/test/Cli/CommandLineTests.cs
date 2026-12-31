@@ -76,7 +76,11 @@ public sealed class CommandLineTests
             .Groups[1]
             .Value;
 
-        Assert.Equal(CommandLine.Parse([]).Level, CommandLine.Parse(["-d", name]).Level);
+        var named = CommandLine.Parse(["-d", name]);
+
+        // Arguments with an error have the default level too.
+        Assert.Null(named.Error);
+        Assert.Equal(CommandLine.Parse([]).Level, named.Level);
     }
 
     [Theory]

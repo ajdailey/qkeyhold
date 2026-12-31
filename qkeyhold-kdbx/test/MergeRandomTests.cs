@@ -28,6 +28,9 @@ public sealed class MergeRandomTests : MergeTest
 
         /// <summary>Most edits are in the same few seconds.</summary>
         Coarse,
+
+        /// <summary>Both are right, and another client dated all moves of one by the opening.</summary>
+        Swept,
     }
 
     [Theory]
@@ -35,6 +38,7 @@ public sealed class MergeRandomTests : MergeTest
     [InlineData(Clocks.Right, 2)]
     [InlineData(Clocks.Wrong, 10)]
     [InlineData(Clocks.Coarse, 10)]
+    [InlineData(Clocks.Swept, 10)]
     public void Nothing_is_lost_without_a_word(Clocks clocks, int versions)
     {
         for (var seed = First; seed < First + Rounds; seed++)
@@ -199,6 +203,11 @@ public sealed class MergeRandomTests : MergeTest
             step,
             hasAll: true
         );
+        if (clocks == Clocks.Swept)
+        {
+            Sweep.Run(other.Database, Clock.Now.UtcDateTime);
+            Edit(random, other, random.Next(5), 40, step, hasAll: true);
+        }
         using var first = Saved.Reopened(open.Database);
         using var second = Saved.Reopened(other.Database);
 
