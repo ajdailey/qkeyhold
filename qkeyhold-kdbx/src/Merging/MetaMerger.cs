@@ -27,7 +27,7 @@ internal sealed class MetaMerger
         (_open, _other, _icons) = (open, other, new(open.Ids));
         var (own, others) = (open.Database.Meta, other.Database.Meta);
         Result = DatabaseSnapshot.Meta(own);
-        _newer = MergeTime.Compare(own.SettingsChanged, others.SettingsChanged) switch
+        _newer = MergeTime.Compare(open.SettingsChanged, other.SettingsChanged) switch
         {
             > 0 => MergeSide.Open,
             < 0 => MergeSide.Other,
@@ -136,11 +136,12 @@ internal sealed class MetaMerger
 
     private void MergeSettings(KdbxMeta own, KdbxMeta others)
     {
-        Result.SettingsChanged = MergeTime.Latest(own.SettingsChanged, others.SettingsChanged);
+        Result.SettingsChanged = MergeTime.Latest(_open.SettingsChanged, _other.SettingsChanged)
+            ?? FirstSweep();
         var (color, _) = Text(
             MergeSettingKind.Color,
-            (own.Color?.ToUpperInvariant(), own.SettingsChanged),
-            (others.Color?.ToUpperInvariant(), others.SettingsChanged)
+            (own.Color?.ToUpperInvariant(), _open.SettingsChanged),
+            (others.Color?.ToUpperInvariant(), _other.SettingsChanged)
         );
         Result.Color = color == own.Color?.ToUpperInvariant() ? own.Color : others.Color;
 
@@ -192,6 +193,20 @@ internal sealed class MetaMerger
                     )
             );
         Result.MemoryProtection = Protection(own.MemoryProtection, others.MemoryProtection);
+    }
+
+    /// <summary>
+    /// With both swept, the first time: as for the moves, the result is a version swept then. Without a time,
+    /// KeePass and KeePassXC would write that of their next opening, which would look like a change. If only one
+    /// was swept and the other has no time, neither has the result.
+    /// </summary>
+    private DateTime? FirstSweep()
+    {
+        var (own, others) = (
+            _open.Database.Meta.SettingsChanged,
+            _other.Database.Meta.SettingsChanged
+        );
+        return MergeTime.Compare(own, others) <= 0 ? own : others;
     }
 
     private KdbxMemoryProtection? Protection(

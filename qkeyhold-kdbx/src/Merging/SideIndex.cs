@@ -124,6 +124,15 @@ internal sealed class SideIndex
     /// <summary>The <see cref="MoveSweep"/>, or null when there is none.</summary>
     internal DateTime? SweptAt { get; }
 
+    /// <summary>
+    /// When a setting without a time of its own was changed last, or null when that is not known: some programs
+    /// date that by the sweep too.
+    /// </summary>
+    internal DateTime? SettingsChanged =>
+        Database.Meta.SettingsChanged is { } time && MergeTime.Compare(time, SweptAt) != 0
+            ? time
+            : null;
+
     /// <summary>Whether the time of the last move of an item is that of the sweep.</summary>
     internal bool IsSwept(KdbxTimes? times) =>
         SweptAt is { } swept && MergeTime.Compare(times?.LocationChanged, swept) == 0;

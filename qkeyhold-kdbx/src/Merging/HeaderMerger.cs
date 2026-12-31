@@ -21,8 +21,7 @@ internal sealed class HeaderMerger(
 {
     /// <summary>The version with the newer settings; for equal ones that of the open database.</summary>
     private readonly MergeSide _newer =
-        MergeTime.Compare(open.Database.Meta.SettingsChanged, other.Database.Meta.SettingsChanged)
-        >= 0
+        MergeTime.Compare(open.SettingsChanged, other.SettingsChanged) >= 0
             ? MergeSide.Open
             : MergeSide.Other;
 

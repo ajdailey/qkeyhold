@@ -71,4 +71,35 @@ public sealed class MergeFixtureTests : MergeTest
             Assert.Equal(empty.Id, open.Parent(deeper).Id);
         }
     }
+
+    /// <summary>In KDBX 4 it dates the settings by the opening too.</summary>
+    [Theory]
+    [InlineData("40-aes-argon2d")]
+    [InlineData("41-aes-argon2id")]
+    public void A_copy_that_KeePassKit_opened_undoes_no_setting(string settings)
+    {
+        foreach (var isTurned in (bool[])[false, true])
+        {
+            var original = Open(
+                Keep(Fixture.Open($"keepass-{settings}-password.kdbx", Fixture.Password))
+            );
+            var copy = Keep(Fixture.Open($"keepasskit-{settings}-password.kdbx", Fixture.Password));
+            Clock.Now = original.Root.Times!.Modified!.Value.AddDays(1);
+            original.Editor.SetHistoryLimits(3, -1);
+            Assert.True(copy.Meta.SettingsChanged > original.Database.Meta.SettingsChanged);
+            Assert.NotEqual(3, copy.Meta.HistoryMaxItems);
+
+            var now = original.Database;
+            for (var i = 0; i < 2; i++)
+            {
+                var (open, other) = isTurned ? (Open(copy).Database, now) : (now, copy);
+                Assert.Equal(
+                    MergeOutcome.Applied,
+                    Keep(Plan(open, other)).Apply(() => { }, Cancel)
+                );
+                Assert.Equal(3, open.Meta.HistoryMaxItems);
+                now = open;
+            }
+        }
+    }
 }

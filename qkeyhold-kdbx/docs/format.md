@@ -72,7 +72,7 @@ Seen with KeePass 2.62 and KeePassXC 2.7.6:
 Seen with KeePassKit 3.3.1:
 
 - When it opens a file, it sets `LocationChanged` of every entry, and of every group but the root group, to
-  that second. The next save writes these times.
+  that second, and in KDBX 4 `SettingsChanged`. The next save writes these times.
 - A save drops unknown elements and the `PreviousParentGroup` of entries.
 - A save can lower the version: 4.1 to 4.0, or a small file with AES-KDF to 3.1.
 
