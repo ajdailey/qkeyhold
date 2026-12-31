@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace QKeyhold.Testing;
 
@@ -60,25 +61,52 @@ internal sealed class MemorySearch
         return found;
     }
 
-    /// <summary>Counts the needles in the native memory and the stacks of this process.</summary>
-    internal static int CountNative(IReadOnlyList<byte[]> needles)
+    /// <summary>Looks for secrets in the native memory of this process, its stacks left out.</summary>
+    /// <remarks>
+    /// When the runtime pauses a thread, the registers of that thread are saved on its stack, and a garbage
+    /// collection copies them to the stack of the thread that started it. Nothing clears them there. The secrets
+    /// come inverted, because a plain one of this search would stay on the stack or in a register too.
+    /// </remarks>
+    /// <param name="inverted">What to look for, as <see cref="Invert"/> makes it.</param>
+    /// <returns>For each find the number of the secret and the place, the first ones with the bytes around it.</returns>
+    internal static List<string> FindNative(IReadOnlyList<byte[]> inverted)
     {
-        var search = new MemorySearch(needles);
+        var search = new MemorySearch(inverted);
         var buffer = NewBuffer();
-        var parts = Parts("self");
+        var parts = OwnParts();
         var (heap, last) = Heap(parts, Address(buffer));
-        var found = 0;
+        var stacks = StackPointers();
+        List<string> found = [];
         Read(
             "self",
             [
                 .. parts
                     .Where((each, i) => each.IsUsed && (i < heap || i > last))
-                    .Select(each => (each.From, each.To)),
+                    .Select(each => (each.From, each.To))
+                    .Where(each => !stacks.Any(at => each.From <= at && at < each.To)),
             ],
             buffer,
-            (_, bytes, first, end) => search.Find(bytes, first, end, (_, _) => found++)
+            (address, bytes, first, end) =>
+            {
+                Invert(bytes);
+                List<(int Needle, int At)> hits = [];
+                search.Find(bytes, first, end, (needle, at) => hits.Add((needle, at)));
+                foreach (var (needle, at) in hits)
+                {
+                    found.Add(Place(needle, address, bytes, at, found.Count));
+                }
+            }
         );
         return found;
+    }
+
+    /// <summary>Turns every bit around.</summary>
+    internal static void Invert(Span<byte> bytes)
+    {
+        foreach (ref var each in bytes)
+        {
+            each = (byte)~each;
+        }
     }
 
     /// <summary>
@@ -90,7 +118,7 @@ internal sealed class MemorySearch
     internal static void ReadOwnArrays(byte[] buffer, MemoryPart part)
     {
         var own = Address(buffer);
-        var parts = Parts("self");
+        var parts = OwnParts();
         var (first, last) = Heap(parts, own);
         var used = new List<(long From, long To)>();
         foreach (var (from, to, isUsed, _) in parts[first..(last + 1)])
@@ -124,6 +152,83 @@ internal sealed class MemorySearch
                     hit(number, at);
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// Says where a find is, so that one failure in many runs is enough to tell its cause. The secrets of a
+    /// test are mock ones.
+    /// </summary>
+    /// <param name="needle">The number of the needle.</param>
+    /// <param name="address">Of the first byte of the part.</param>
+    /// <param name="inverted">The part.</param>
+    /// <param name="at">Where the needle starts in it.</param>
+    /// <param name="before">The number of earlier finds.</param>
+    private static string Place(
+        int needle,
+        long address,
+        ReadOnlySpan<byte> inverted,
+        int at,
+        int before
+    )
+    {
+        const int described = 4;
+        const int around = 512;
+        var place = address + at;
+        var text = $"needle {needle} at {place:x}";
+        if (before >= described)
+        {
+            return text;
+        }
+        var map = File.ReadLines("/proc/self/maps")
+            .FirstOrDefault(line =>
+            {
+                var range = Range(line.Split(' ')[0]);
+                return range.From <= place && place < range.To;
+            });
+        var first = Math.Max(at - around, 0);
+        var hex = new StringBuilder();
+        foreach (var each in inverted[first..Math.Min(at + around, inverted.Length)])
+        {
+            hex.Append(CultureInfo.InvariantCulture, $"{(byte)~each:X2}");
+        }
+        return $"{text} in [{map}], from {address + first:x}: {hex}";
+    }
+
+    /// <summary>An address in the stack of each thread.</summary>
+    private static List<long> StackPointers()
+    {
+        List<long> found = [];
+        foreach (var task in Directory.GetDirectories("/proc/self/task"))
+        {
+            // The kernel gives no pointer while another thread runs or waits for a processor.
+            long? pointer = null;
+            Assert.True(
+                SpinWait.SpinUntil(
+                    () => (pointer = StackPointer(Path.Combine(task, "syscall"))) is not null,
+                    TestSettings.Bound
+                ),
+                "A thread never paused."
+            );
+            found.Add(pointer!.Value);
+        }
+        return found;
+    }
+
+    /// <returns>Null for a thread that runs, and 0 for one that has ended.</returns>
+    private static long? StackPointer(string file)
+    {
+        try
+        {
+            // The last two fields are the pointer and the address of the code.
+            return File.ReadAllText(file).Split(' ') is { Length: > 2 } fields
+                ? Number(fields[^2][2..])
+                : null;
+        }
+        catch (IOException)
+        {
+            // The thread has ended.
+            return 0;
         }
     }
 
@@ -191,6 +296,27 @@ internal sealed class MemorySearch
         }
     }
 
+    /// <summary>
+    /// The memory of this process. The kernel hands out the list in pieces, and when the garbage collector takes
+    /// memory between two of them, they do not fit together. <see cref="Heap"/> would end there, and arrays count
+    /// as native memory. So this reads until two lists are the same.
+    /// </summary>
+    private static List<(long From, long To, bool IsUsed, bool IsNamed)> OwnParts()
+    {
+        const int most = 1000;
+        var last = Parts("self");
+        for (var i = 0; i < most; i++)
+        {
+            var next = Parts("self");
+            if (next.SequenceEqual(last))
+            {
+                return next;
+            }
+            last = next;
+        }
+        throw new InvalidOperationException("The memory of the process does not come to rest.");
+    }
+
     private static List<(long From, long To, bool IsUsed, bool IsNamed)> Parts(string process) =>
         [
             .. File.ReadAllLines($"/proc/{process}/maps")
@@ -198,13 +324,16 @@ internal sealed class MemorySearch
                 // Address, rights, offset, device and number; a file or a stack has a name behind them.
                 .Select(fields =>
                     (
-                        Number(fields[0].Split('-')[0]),
-                        Number(fields[0].Split('-')[1]),
+                        Range(fields[0]).From,
+                        Range(fields[0]).To,
                         fields[1].StartsWith("rw", StringComparison.Ordinal),
                         fields.Length > 5
                     )
                 ),
         ];
+
+    private static (long From, long To) Range(string text) =>
+        (Number(text.Split('-')[0]), Number(text.Split('-')[1]));
 
     private static long Number(string text) =>
         long.Parse(text, NumberStyles.HexNumber, CultureInfo.InvariantCulture);

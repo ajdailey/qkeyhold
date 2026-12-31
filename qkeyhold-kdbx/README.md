@@ -201,7 +201,7 @@ the old bytes, so the number of copies has no bound.
 | `Aes`, `HMACSHA256`, `IncrementalHash` of .NET | Keys in native memory. .NET clears them on `Dispose` | Nothing after that |
 | `KdbxHeader`, the inner key of KDBX 3.1 | The key of the protected values, which that format stores unencrypted | Every protected value whose encrypted form is known |
 | What [`qkeyhold-crypto`](../qkeyhold-crypto/README.md) lists | Parts of single blocks, registers | See there |
-| The stack, where the compiler keeps registers | Rarely half of the key of a key file | Nothing without the other half |
+| Stacks, where the compiler keeps registers and the runtime saves them when it pauses a thread | Rarely half of the key of a key file, or a short piece of the document | Nothing without the other half of the key; of the document, that piece |
 
 How the module keeps the copies of .NET few:
 
@@ -219,7 +219,7 @@ These tests check this on Linux:
 | `KeyMemoryTests` | What stays: searches the memory of a process that opened a database of KDBX 4 or 3.1, saved it, wrote and read a recovery file, and closed it, with collections forced during each key derivation |
 | `DocumentMemoryTests` | What stays of 900 protected values, plain and encrypted, in KDBX 4 and 3.1: after a close, a cancel, a broken document and a damaged block without compression |
 | `KeyCopyTests` | What was made: holds the garbage collector back and counts the arrays and strings with a secret, short-lived ones included. It does not see stacks and native memory |
-| `GzipEndTests` | What the expansion leaves in native memory after a cancel at the start, in the middle and right before the end, or in a block, after a broken document, after a save that fails or is canceled, and after small contents |
+| `GzipEndTests` | What the expansion leaves in native memory after a cancel at the start, in the middle and right before the end, or in a block, after a broken document, after a save that fails or is canceled, and after small contents. Stacks are not searched |
 
 They find no password, no protected value and no whole key after a close, except what the table
 above names.

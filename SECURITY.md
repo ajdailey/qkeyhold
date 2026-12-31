@@ -37,7 +37,8 @@ These parts can still be read:
 
 - **Memory of the .NET runtime.** While a database opens, the runtime copies some of the
   data into memory of its own. QKeyhold overwrites the copies that we know of. Other
-  copies are possible, also of titles, user names and notes.
+  copies are possible, also of titles, user names and notes. When the runtime pauses the
+  program, a short piece of the data in use at that moment can stay, a password included.
 - **One key of a KDBX 3.1 database.** That format stores the key for its password fields
   unencrypted in the file. QKeyhold does not clear this key from memory. In our tests, no
   password field that it could decrypt was left.

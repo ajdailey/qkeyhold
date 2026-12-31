@@ -41,7 +41,9 @@ public sealed class GzipEndTests : IDisposable
             // Not in the other process, where the compression would leave the titles too.
             var titles = Titles();
             File.WriteAllBytes(_folder.File($"{i}.kdbx"), Build(titles, inTheMiddle, major));
-            File.WriteAllBytes(_folder.File($"{i}.titles"), [.. titles.SelectMany(each => each)]);
+            byte[] inverted = [.. titles.SelectMany(each => each)];
+            MemorySearch.Invert(inverted);
+            File.WriteAllBytes(_folder.File($"{i}.titles"), inverted);
         }
 
         var (code, text) = await ChildTest.RunAsync(
@@ -89,16 +91,19 @@ public sealed class GzipEndTests : IDisposable
 
     [Fact(Explicit = true)]
     public void Failed_in_a_save() =>
-        Search((_, titles, _) => Assert.Throws<IOException>(() => Save(titles, new IOException())));
+        Search(
+            (_, inverted, _) =>
+                Assert.Throws<IOException>(() => Save(Plain(inverted), new IOException()))
+        );
 
     /// <summary>As attachments.</summary>
     [Fact(Explicit = true)]
     public void Read_in_small_parts() =>
         Search(
-            (_, titles, _) =>
+            (_, inverted, _) =>
             {
                 using var buffers = new GzipBuffers();
-                foreach (var part in titles.Chunk(1 << 12))
+                foreach (var part in Plain(inverted).Chunk(1 << 12))
                 {
                     // Not compressed here, which would leave the part too.
                     using var source = new MemoryStream(Stored(part));
@@ -145,9 +150,9 @@ public sealed class GzipEndTests : IDisposable
     [Fact(Explicit = true)]
     public void Canceled_in_a_save() =>
         Search(
-            (_, titles, _) =>
+            (_, inverted, _) =>
                 Assert.Throws<OperationCanceledException>(() =>
-                    Save(titles, new OperationCanceledException())
+                    Save(Plain(inverted), new OperationCanceledException())
                 )
         );
 
@@ -252,20 +257,30 @@ public sealed class GzipEndTests : IDisposable
         );
 
     /// <summary>Uses each file and looks for its titles.</summary>
+    /// <param name="use">Gets a file, its titles inverted, and what cancels.</param>
     private static void Search(Action<byte[], byte[], CancellationTokenSource> use)
     {
         var folder = Environment.GetEnvironmentVariable(FolderName)!;
-        List<int> found = [];
+        List<string> found = [];
         for (var i = 0; i < Files; i++)
         {
-            var titles = File.ReadAllBytes(Path.Combine(folder, $"{i}.titles"));
+            var inverted = File.ReadAllBytes(Path.Combine(folder, $"{i}.titles"));
             using var cancel = new CancellationTokenSource();
 
-            use(File.ReadAllBytes(Path.Combine(folder, $"{i}.kdbx")), titles, cancel);
+            use(File.ReadAllBytes(Path.Combine(folder, $"{i}.kdbx")), inverted, cancel);
 
-            found.Add(MemorySearch.CountNative([.. titles.Chunk(32)]));
+            found.AddRange(
+                MemorySearch.FindNative([.. inverted.Chunk(32)]).Select(each => $"File {i}: {each}")
+            );
         }
-        Assert.Equal(new int[Files], found);
+        Assert.True(found.Count == 0, $"{found.Count} titles:\n{string.Join('\n', found)}");
+    }
+
+    private static byte[] Plain(byte[] inverted)
+    {
+        byte[] titles = [.. inverted];
+        MemorySearch.Invert(titles);
+        return titles;
     }
 
     private static OpenResult Open(Stream source, CancellationTokenSource cancel, int canceledAt)
