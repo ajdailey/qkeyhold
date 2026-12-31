@@ -10,9 +10,16 @@ public enum SkipReason
 {
     /// <summary>
     /// A session of another process has it, one of this process that has ended still writes it, or a save has
-    /// the turn of the database.
+    /// the turn of the database. It belongs to the open database, or its start cannot be read.
     /// </summary>
     InUse,
+
+    /// <summary>
+    /// A session of another process has it, and its start has another key. It is of another database, or of
+    /// this one with an earlier or later key. That is news and no failure: the other process keeps its edits, or
+    /// only looks through the files for a moment.
+    /// </summary>
+    HeldUnknown,
 
     /// <summary>
     /// Another session of this process, which has not ended, has it or offers it to the user. It belongs to

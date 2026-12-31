@@ -95,6 +95,7 @@ public sealed class TwoSessionsTests : StoreTest
         Assert.Contains(nameof(SaveError.Held), second, StringComparison.Ordinal);
         Assert.Equal(Old, File.ReadAllText(FilePath));
         Assert.Empty(Backups(first));
+        await HeldFiles.ReleasedAsync(Folder.Path);
 
         async Task<string> SecondAsync()
         {
@@ -106,7 +107,7 @@ public sealed class TwoSessionsTests : StoreTest
             var (code, text) = await ChildTest.RunAsync(
                 typeof(TwoSessionsTests),
                 nameof(Saves),
-                (PathVariable, Folder.Path)
+                [(PathVariable, Folder.Path), .. ChildTest.Temporary(Folder.Path)]
             );
             return code == 0 ? File.ReadAllText(Folder.File("result")) : text;
         }
@@ -175,7 +176,7 @@ public sealed class TwoSessionsTests : StoreTest
             var (code, text) = await ChildTest.RunAsync(
                 typeof(TwoSessionsTests),
                 nameof(Saves),
-                (PathVariable, Folder.Path)
+                [(PathVariable, Folder.Path), .. ChildTest.Temporary(Folder.Path)]
             );
             Assert.True(code == 0, text);
         }
@@ -196,6 +197,7 @@ public sealed class TwoSessionsTests : StoreTest
 
         var result = await SaveFromAsync(store, stamp);
 
+        await HeldFiles.ReleasedAsync(Folder.Path);
         var other = File.ReadAllText(Folder.File("result"));
         if (isAtTheMove)
         {

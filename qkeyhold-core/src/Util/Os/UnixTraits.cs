@@ -169,24 +169,52 @@ public abstract class UnixTraits : OsTraits
     public override string? FileId(string path) => Files.FileId(path);
 
     /// <inheritdoc/>
-    /// <remarks>A folder that mounts a share at its first use counts, and so does FUSE without a drive.</remarks>
+    /// <remarks>
+    /// It follows the links as the system would, and asks the list of mounts before it touches a folder: a
+    /// share whose computer is gone answers nothing, and one of autofs is mounted by the first use.
+    /// </remarks>
     public override bool IsOnNetwork(string path)
     {
         try
         {
-            var drive = new DriveInfo(DriveOf(path));
-            return drive.DriveType == DriveType.Network
-                || (
-                    drive.DriveFormat.StartsWith("fuse", StringComparison.Ordinal)
-                    && drive.DriveFormat != "fuseblk"
-                );
+            return UnixPath.LeadsToShare(path, ShareList(), LinkOf);
         }
-        catch (Exception e) when (IsOfDrive(e))
+        catch (Exception e) when (IsOfDrive(e) || e is ArgumentException)
         {
-            // The caller asks the user.
+            // The last is for a path that is no text. The caller asks the user.
             return true;
         }
     }
+
+    /// <summary>Where a link leads, empty for what is no link, and null for nothing.</summary>
+    /// <exception cref="IOException">The system does not tell.</exception>
+    /// <exception cref="UnauthorizedAccessException">The account may not look into the folder.</exception>
+    private protected virtual string? LinkOf(string path)
+    {
+        // It asks for the link alone. Every other question of .NET goes to where a link leads too.
+        if (new FileInfo(path).LinkTarget is { } target)
+        {
+            return target;
+        }
+        try
+        {
+            File.GetAttributes(path);
+            return "";
+        }
+        catch (Exception e) when (IsMissing(e))
+        {
+            // The answer asked for.
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Reads the mounts of the system. The answer tells whether a folder is the root of one that can
+    /// contact another computer.
+    /// </summary>
+    /// <exception cref="IOException">The system does not tell.</exception>
+    private protected virtual Func<string, bool> ShareList() =>
+        new LinuxMounts(File.ReadAllText("/proc/self/mountinfo")).IsShare;
 
     /// <summary>Never disposed: a registration nobody holds would end with the next collection.</summary>
     private static PosixSignalRegistration? _sizeLimit;
@@ -291,29 +319,111 @@ public abstract class UnixTraits : OsTraits
         }
     }
 
+    /// <summary>How often the name may come or go between two tries.</summary>
+    private const int _opens = 10;
+
     /// <inheritdoc/>
+    /// <remarks>
+    /// .NET only creates, where nothing has the name. Its open of a pipe waits for the other end, and a look
+    /// before it could be at another file than the one it opens.
+    /// </remarks>
     public override FileStream OpenOwnerOnly(string path, FileStreamOptions options)
     {
-        if (options.Mode != FileMode.CreateNew)
+        var mode = options.Mode;
+        for (var left = _opens; mode != FileMode.CreateNew; left--)
         {
-            RefuseOther(path);
+            try
+            {
+                return OpenAsItIs(path, mode, options);
+            }
+            catch (Exception e)
+                when (IsMissing(e) && mode is not (FileMode.Open or FileMode.Truncate))
+            {
+                // The next step creates it.
+            }
+            try
+            {
+                return CreateOwnerOnly(WhereMade(path), options);
+            }
+            catch (Exception e) when (IsTaken(e) && left > 0)
+            {
+                // Somebody created it since.
+            }
         }
-        options.UnixCreateMode = _file;
-        return new FileStream(path, options);
+        return CreateOwnerOnly(path, options);
     }
 
-    /// <summary>The open by .NET waits for the other end of a pipe.</summary>
-    /// <exception cref="NotAFileException">Something else than a file has the name.</exception>
-    private void RefuseOther(string path)
+    /// <summary>
+    /// The place where the system would make a missing file: a link to one has the name. The system resolves
+    /// each folder, as .NET takes ".." out of the text.
+    /// </summary>
+    private string WhereMade(string path)
     {
+        // The open before has refused a circle, and one that is new gives a name that is taken.
+        for (var left = UnixPath.MostLinks; left > 0; left--)
+        {
+            if (new FileInfo(path).LinkTarget is not { } target)
+            {
+                break;
+            }
+            if (!target.StartsWith('/'))
+            {
+                target = $"{Path.GetDirectoryName(path)}/{target}";
+            }
+            path = $"{FolderOf(target)}/{Path.GetFileName(target)}";
+        }
+        return path;
+    }
+
+    /// <exception cref="DirectoryNotFoundException">
+    /// The path passes a missing folder, also one that a ".." takes out of the text.
+    /// </exception>
+    private string FolderOf(string path)
+    {
+        const string missing = "A link leads through a missing folder.";
         try
         {
-            Files.Open(path, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete).Dispose();
+            return RealName(Path.GetDirectoryName(path)!)
+                ?? throw new DirectoryNotFoundException(missing);
         }
-        catch (Exception e) when (IsMissing(e) || e is UnauthorizedAccessException)
+        catch (FileNotFoundException)
         {
-            // A new file, or one for writing only.
+            throw new DirectoryNotFoundException(missing);
         }
+    }
+
+    private FileStream OpenAsItIs(string path, FileMode mode, FileStreamOptions options)
+    {
+        var file = OpenExisting(path, options.Access, options.Share);
+        try
+        {
+            switch (mode)
+            {
+                case FileMode.Open or FileMode.OpenOrCreate:
+                    break;
+                case FileMode.Append:
+                    file.Seek(0, SeekOrigin.End);
+                    break;
+                default:
+                    file.SetLength(0);
+                    break;
+            }
+            return file;
+        }
+        catch
+        {
+            file.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>Creates a file, which has the mode from the start.</summary>
+    /// <param name="path">A path that nothing has.</param>
+    /// <param name="options">How to open it; gets mode and rights.</param>
+    private protected virtual FileStream CreateOwnerOnly(string path, FileStreamOptions options)
+    {
+        (options.Mode, options.UnixCreateMode) = (FileMode.CreateNew, _file);
+        return new FileStream(path, options);
     }
 
     /// <inheritdoc/>

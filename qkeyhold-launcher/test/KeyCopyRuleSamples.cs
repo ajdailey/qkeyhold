@@ -37,6 +37,12 @@ internal static class KeyCopyRuleSamples
         return copy.Length;
     }
 
+    internal static async Task<int> CopiesKeptInAsync(ulong[] key)
+    {
+        await Task.Yield();
+        return key.Length;
+    }
+
     internal static Func<int> CopiesToNewInLambda(Memory<ulong> key) =>
         () => new ulong[key.Length].Length;
 

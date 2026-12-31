@@ -167,6 +167,14 @@ public sealed partial class RecoveryFolder(RecoverySettings settings, OsTraits o
     internal bool IsHeld(RecoveryOrphan file, out RecoverySlot? holder) =>
         _own.TryGetValue(PathOf(file.Id, LockFile), out holder);
 
+    /// <summary>Opens a file that a session of another process can have, to look at its start.</summary>
+    /// <param name="file">The file.</param>
+    /// <returns>The receiver disposes it.</returns>
+    /// <exception cref="IOException">It cannot be read.</exception>
+    /// <exception cref="UnauthorizedAccessException">The account may not read it.</exception>
+    internal FileStream OpenStart(RecoveryOrphan file) =>
+        os.OpenExisting(PathOf(file.Id, Database), FileAccess.Read, os.Reader);
+
     /// <summary>Takes the file of an ended session.</summary>
     /// <param name="orphan">The file.</param>
     /// <param name="reason">Why there is no result; null when the file is gone.</param>

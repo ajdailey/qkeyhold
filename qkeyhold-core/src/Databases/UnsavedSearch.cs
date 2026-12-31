@@ -34,6 +34,12 @@ internal sealed class UnsavedSearch(DatabaseSession session, IOpenDatabase? pres
 
     private readonly List<UnsavedVersion> _found = [];
     private readonly List<SkippedVersion> _skipped = [];
+
+    /// <summary>Files another process has. Each counts as one start, however often it is tried.</summary>
+    private readonly HashSet<string> _locked = [];
+
+    /// <summary>Those of them that are of the open database. Their start is read once.</summary>
+    private readonly HashSet<string> _awaited = [];
     private int _starts;
     private int _files;
     private long _bytes;
@@ -145,7 +151,7 @@ internal sealed class UnsavedSearch(DatabaseSession session, IOpenDatabase? pres
             {
                 Skip(file.Written, why);
             }
-            return reason != SkipReason.InUse;
+            return reason != SkipReason.InUse || TryJudgeLocked(folder, file, cancel);
         }
         slot.Owner = session.State.Identity;
         UnsavedVersion? version = null;
@@ -170,6 +176,51 @@ internal sealed class UnsavedSearch(DatabaseSession session, IOpenDatabase? pres
             _found.Add(version);
         }
         return true;
+    }
+
+    /// <summary>
+    /// Judges a file that another process has by its start, without the lock. Only one of the open database
+    /// is worth a wait.
+    /// </summary>
+    /// <returns>False also when the start cannot be read, or no more may be.</returns>
+    private bool TryJudgeLocked(
+        RecoveryFolder folder,
+        RecoveryOrphan file,
+        CancellationToken cancel
+    )
+    {
+        if (_awaited.Contains(file.Id) || (_starts == MostStarts && !_locked.Contains(file.Id)))
+        {
+            return false;
+        }
+        if (_locked.Add(file.Id))
+        {
+            _starts++;
+        }
+        try
+        {
+            using var start = folder.OpenStart(file);
+            switch (session.Services.Reader.Fits(start, session.State.Key, cancel))
+            {
+                case KeyFit.Fits:
+                    _awaited.Add(file.Id);
+                    return false;
+                case KeyFit.Damaged:
+                    Skip(file.Written, SkipReason.Damaged);
+                    return true;
+                // Taken by a session of this process since, which the next try sees.
+                case var _ when folder.IsHeld(file, out _):
+                    return false;
+                default:
+                    Skip(file.Written, SkipReason.HeldUnknown);
+                    return true;
+            }
+        }
+        catch (Exception e) when (LocalTarget.IsOfDrive(e))
+        {
+            _hasMoved |= OsTraits.IsMissing(e);
+            return OsTraits.IsMissing(e);
+        }
     }
 
     /// <summary>

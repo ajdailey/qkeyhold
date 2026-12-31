@@ -31,8 +31,9 @@ def render(name, size):
     image = Image.frombytes(
         "RGBA", (size, size), pixels.get_pixels(), "raw", "RGBA", pixels.get_rowstride()
     )
-    # Some renderers leave out strokes without an error. The ring is one.
-    if image.getpixel((size * 53 // 256, size * 118 // 256))[1] < 100:
+    # Some renderers leave out strokes without an error. The ring is one, and greener than both tiles.
+    red, green, _, _ = image.getpixel((size * 53 // 256, size * 118 // 256))
+    if green - red < 60:
         sys.exit(f"icons.sh: {name} at {size} pixels has no ring")
     return image
 
@@ -42,11 +43,12 @@ for size in (16, 24, 32, 48, 64, 128, 256):
         render(name, size).save(f"{png}/{name}-{size}.png", optimize=True)
 for size in (16, 20, 24, 32, 40, 48, 64, 128, 256):
     render("qkeyhold", size).save(f"{work}/{size:03}.png")
-# Pillow leaves the sizes 16, 32 and 64 out of an .icns file.
+# macOS shows noise for icp4 and icp5 with a PNG image, so the plain sizes 16, 32 and 64 are left out: it scales
+# others down for them.
 entries = b""
 for kind, size in (
-    ("icp4", 16), ("icp5", 32), ("icp6", 64), ("ic07", 128), ("ic08", 256), ("ic09", 512),
-    ("ic10", 1024), ("ic11", 32), ("ic12", 64), ("ic13", 256), ("ic14", 512),
+    ("ic07", 128), ("ic08", 256), ("ic09", 512), ("ic10", 1024), ("ic11", 32), ("ic12", 64),
+    ("ic13", 256), ("ic14", 512),
 ):
     data = io.BytesIO()
     render("qkeyhold", size).save(data, "PNG", optimize=True)

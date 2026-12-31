@@ -184,11 +184,11 @@ public sealed class RecoveryFolderTests : IDisposable
         var child = ChildTest.RunAsync(
             typeof(RecoveryFolderTests),
             nameof(Holds),
-            (PathVariable, Root),
-            (KillVariable, isKilled ? "1" : "0"),
-            ("TMPDIR", _folder.Path),
-            ("TEMP", _folder.Path),
-            ("TMP", _folder.Path)
+            [
+                (PathVariable, Root),
+                (KillVariable, isKilled ? "1" : "0"),
+                .. ChildTest.Temporary(_folder.Path),
+            ]
         );
         var isWritten = _folder.File("data", "written");
         await Wait.Until(() => File.Exists(isWritten) || child.IsCompleted);
@@ -200,10 +200,8 @@ public sealed class RecoveryFolderTests : IDisposable
         File.WriteAllText(_folder.File("data", "seen"), "");
         await child;
 
-        // On Windows the system can hold the lock for a moment after the end.
-        RecoverySlot? orphan = null;
-        await Wait.Until(() => (orphan = At(Root).Take(file, out _)) is not null);
-        using (orphan)
+        await HeldFiles.ReleasedAsync(_folder.Path);
+        using (var orphan = At(Root).Take(file, out _))
         {
             Assert.Equal("child", await TextAsync(orphan!));
         }

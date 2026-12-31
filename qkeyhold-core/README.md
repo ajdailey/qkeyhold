@@ -410,8 +410,8 @@ two files is lost.
   An empty one and a link are left out. The look takes the turn of the database first.
 
 A file belongs to the database only if it opens with its derived key. Another one stays and is not
-reported. A recovery file of a database whose salt has changed since, as by a change of the
-password or a save in some programs, is therefore not found here:
+reported, unless another process has it (`HeldUnknown`). A recovery file of a database whose salt has changed
+since, as by a change of the password or a save in some programs, is therefore not found here:
 `UnsavedVersions.OpenAsync` with a password opens one of `RecoveryFolder.FindOrphans` by itself.
 
 `FoundVersions.Skipped` has the files that are not offered, with a reason:
@@ -419,6 +419,7 @@ password or a save in some programs, is therefore not found here:
 | `SkipReason` | Means |
 |---|---|
 | `InUse` | Another process has it, a session of this process that has ended still writes it, or a save has the turn of the database, still after 1 s |
+| `HeldUnknown` | Another process has one with another key: of another database, or of this one before or after a change of its key |
 | `OtherSession` | Another session of this process that has not ended has it or offers it. It belongs to the database: its start has the key of the session |
 | `TooNew` | Beside the database and dated within 5 minutes of now: a save on another computer can use it |
 | `NoAccess` | The account may not read it, or not lock it |
@@ -426,6 +427,7 @@ password or a save in some programs, is therefore not found here:
 | `Damaged` | It is cut or changed. A damaged start does not tell which database it belongs to |
 | `TooMany` | One look reads at most 200 starts, and 50 files and 1 GiB whole. Files of other sessions of this process do not count |
 
+- `HeldUnknown` is information and no failure. Join all of them into one quiet note without a question.
 - The start of a file is read first. Only one with the key of the session is read whole.
 - One session of the process looks through a folder at a time and locks one file at a time, so that two
   unlocks do not hide each other's files.
@@ -458,8 +460,11 @@ password of then can have written it, so:
   returns `Changed`, as it does when the item of custom data is gone or names a place of another
   system.
 - A place on another computer is not contacted. The result is `OnNetwork` with the place, until the
-  user agreed and the caller passes `usesNetwork`.
+  user agreed and the caller passes `usesNetwork`. `OsTraits.IsOnNetwork` tells which place that is, see below.
 - The place in a file beside the database is ignored.
+
+`OsTraits.IsOnNetwork` follows links without contacting the place. It says "on another computer" also for a place
+it cannot judge, and on Windows and macOS for content that is only in the cloud.
 
 A recovery file that the user opens as a database, with `DatabaseSession.OpenAsync`, loses the item,
 and its save writes to the file itself.

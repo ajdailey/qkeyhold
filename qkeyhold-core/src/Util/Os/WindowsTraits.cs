@@ -180,19 +180,24 @@ public sealed class WindowsTraits : OsTraits
     public override string? FileId(string path) => WindowsAccess.FileId(path);
 
     /// <inheritdoc/>
-    /// <remarks>A share by its name, and a letter that stands for one.</remarks>
+    /// <remarks>
+    /// It follows links and junctions as the system would, one name at a time, and opens none of the places
+    /// they lead to. A file whose content is only in the cloud counts too: its first use fetches it.
+    /// </remarks>
     public override bool IsOnNetwork(string path)
     {
-        var root = Path.GetPathRoot(path)!;
         try
         {
-            return root.StartsWith(@"\\", StringComparison.Ordinal)
-                || new DriveInfo(root).DriveType == DriveType.Network;
+            return WindowsPath.LeadsToShare(
+                path,
+                WindowsAccess.DeviceOf,
+                WindowsAccess.LinkOf,
+                IsFileName
+            );
         }
-        catch (Exception e)
-            when (e is IOException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            // The last is for a root that is no letter. The caller asks the user.
+            // The caller asks the user.
             return true;
         }
     }

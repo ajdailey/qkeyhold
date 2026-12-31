@@ -95,11 +95,14 @@ public sealed class KeyCopyRules
     private static bool IsHarmless(string element) => Regex.IsMatch(element, _harmless);
 
     /// <summary>
-    /// The name in the source: the compiler calls the field of a property and a variable of an
-    /// <c>async</c> body <c>&lt;Name&gt;</c> and a suffix.
+    /// The name in the source: the compiler calls the field of a property <c>&lt;Name&gt;</c> and a suffix. A
+    /// variable of an <c>async</c> body has the name of the method, as the other finds in it do: a Debug build
+    /// keeps every variable in a field, a Release build only those that live through an <c>await</c>.
     /// </summary>
     private static string Name(FieldDefinition field) =>
-        Regex.Match(field.Name, @"^(<(\w+)>.*|(.+))$") is var name && name.Groups[2].Success
-            ? name.Groups[2].Value
-            : name.Groups[3].Value;
+        Regex.Match(field.DeclaringType.Name, @"^<(\w+)>d") is { Success: true } method
+            ? method.Groups[1].Value
+        : Regex.Match(field.Name, @"^<(\w+)>") is { Success: true } property
+            ? property.Groups[1].Value
+        : field.Name;
 }

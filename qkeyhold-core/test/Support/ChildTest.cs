@@ -45,6 +45,14 @@ internal static class ChildTest
         return (code, output + errors);
     }
 
+    /// <summary>
+    /// Puts the temporary files of a child into a folder of the test, which deletes them with its own. A child
+    /// that is ended leaves them.
+    /// </summary>
+    /// <param name="folder">An existing folder.</param>
+    internal static (string Name, string Value)[] Temporary(string folder) =>
+        [("TMPDIR", folder), ("TMP", folder), ("TEMP", folder)];
+
     /// <summary>What runs one explicit test of this assembly.</summary>
     /// <param name="type">The test class.</param>
     /// <param name="method">A test with <c>Explicit = true</c>.</param>

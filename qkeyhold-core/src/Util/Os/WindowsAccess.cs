@@ -202,8 +202,85 @@ internal static class WindowsAccess
             : null;
     }
 
+    /// <summary>
+    /// What a drive letter or a volume stands for, by the names the system keeps in memory. That asks no
+    /// drive and no share.
+    /// </summary>
+    /// <param name="name">As <c>C:</c> or <c>Volume{...}</c>.</param>
+    /// <returns>Null when nothing has the name.</returns>
+    /// <exception cref="IOException">The system does not tell.</exception>
+    internal static string? DeviceOf(string name)
+    {
+        const int noFile = 2;
+        var target = new char[_longestPath];
+        return QueryDosDevice(name, target, target.Length) != 0
+                // The first is in effect, before those it hides.
+                ? new string(target, 0, Array.IndexOf(target, '\0'))
+            : Marshal.GetLastPInvokeError() == noFile ? null
+            : throw new IOException("The system does not tell what the drive is.");
+    }
+
+    /// <summary>Where a link or junction leads, as <see cref="WindowsLink.TargetOf"/> says.</summary>
+    /// <param name="path">The path, whose folder is on this computer and reached by no link.</param>
+    /// <returns>Null when nothing has the name.</returns>
+    /// <exception cref="IOException">Nobody can tell.</exception>
+    internal static string? LinkOf(string path)
+    {
+        const uint linkItself = 0x00200000;
+        const uint withoutFetching = 0x00100000;
+        // Before the open, which can fetch the content.
+        if (ListedAttributes(path) is not { } listed)
+        {
+            return null;
+        }
+        WindowsLink.RequireContent(listed);
+        using var handle = OpenName(path, linkItself | withoutFetching);
+        if (handle.IsInvalid)
+        {
+            return IsNothing(Marshal.GetLastPInvokeError())
+                ? null
+                : throw new IOException("The path cannot be opened.");
+        }
+        var about = new uint[13];
+        if (!GetFileInformationByHandle(handle, about))
+        {
+            throw new IOException("The system does not tell what the path is.");
+        }
+        return WindowsLink.TargetOf(about[0], () => ReparsePoint(handle));
+    }
+
+    /// <summary>The attributes a file or folder has in the list of its folder; null when it is not there.</summary>
+    private static uint? ListedAttributes(string path)
+    {
+        // The attributes come first.
+        var found = new byte[592];
+        var search = FindFirstFile(path, found);
+        if (search == -1)
+        {
+            return IsNothing(Marshal.GetLastPInvokeError())
+                ? null
+                : throw new IOException("The folder cannot be listed.");
+        }
+        _ = FindClose(search);
+        return BitConverter.ToUInt32(found);
+    }
+
+    /// <summary>No file, no folder, or a file in the place of the folder.</summary>
+    private static bool IsNothing(int error) => error is 2 or 3 or 267;
+
+    private static byte[] ReparsePoint(SafeFileHandle file)
+    {
+        const uint getReparsePoint = 0x000900A8;
+        var data = new byte[WindowsLink.Longest];
+        return DeviceIoControl(file, getReparsePoint, 0, 0, data, data.Length, out var length, 0)
+            ? data[..length]
+            : throw new IOException("The link cannot be read.");
+    }
+
     /// <summary>Opens the name of a file or folder, which holds nobody up.</summary>
-    private static SafeFileHandle OpenName(string path)
+    /// <param name="path">The path.</param>
+    /// <param name="more">Further flags.</param>
+    private static SafeFileHandle OpenName(string path, uint more = 0)
     {
         const uint folderToo = 0x02000000;
         const uint openExisting = 3;
@@ -213,7 +290,7 @@ internal static class WindowsAccess
             FileShare.ReadWrite | FileShare.Delete,
             0,
             openExisting,
-            folderToo,
+            folderToo | more,
             0
         );
     }
@@ -268,7 +345,49 @@ internal static class WindowsAccess
             || (flags & _persistentLists) != 0;
     }
 
-    [DllImport("kernel32.dll", EntryPoint = "CreateFileW", CharSet = CharSet.Unicode)]
+    [DllImport(
+        "kernel32.dll",
+        EntryPoint = "QueryDosDeviceW",
+        CharSet = CharSet.Unicode,
+        SetLastError = true
+    )]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern uint QueryDosDevice(string name, [Out] char[] target, int length);
+
+    [DllImport(
+        "kernel32.dll",
+        EntryPoint = "FindFirstFileW",
+        CharSet = CharSet.Unicode,
+        SetLastError = true
+    )]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern nint FindFirstFile(string path, [Out] byte[] found);
+
+    [DllImport("kernel32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool FindClose(nint search);
+
+    [DllImport("kernel32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DeviceIoControl(
+        SafeFileHandle file,
+        uint operation,
+        nint input,
+        int inputLength,
+        [Out] byte[] output,
+        int outputLength,
+        out int length,
+        nint overlapped
+    );
+
+    [DllImport(
+        "kernel32.dll",
+        EntryPoint = "CreateFileW",
+        CharSet = CharSet.Unicode,
+        SetLastError = true
+    )]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern SafeFileHandle CreateFile(
         string path,

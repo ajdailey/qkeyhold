@@ -43,7 +43,11 @@ public sealed class LocalSaveProcessTests : StoreTest
             typeof(LocalSaveProcessTests),
             nameof(Reaches_the_size_limit),
             1024,
-            [(FolderVariable, Folder.Path), (StepVariable, size)]
+            [
+                (FolderVariable, Folder.Path),
+                (StepVariable, size),
+                .. ChildTest.Temporary(Folder.Path),
+            ]
         );
 
         Assert.True(code == 0, $"{code} {text}");
@@ -81,15 +85,15 @@ public sealed class LocalSaveProcessTests : StoreTest
         var (code, text) = await ChildTest.RunAsync(
             typeof(LocalSaveProcessTests),
             nameof(Dies),
-            (FolderVariable, Folder.Path),
-            (StepVariable, name.ToString()),
-            // Its own temporary folder, which nothing deletes after the kill, goes with this one.
-            ("TMPDIR", Folder.Path),
-            ("TEMP", Folder.Path),
-            ("TMP", Folder.Path)
+            [
+                (FolderVariable, Folder.Path),
+                (StepVariable, name.ToString()),
+                .. ChildTest.Temporary(Folder.Path),
+            ]
         );
 
         Assert.True(code != 0, text);
+        await HeldFiles.ReleasedAsync(Folder.Path);
         var isMoved = name >= SaveStepName.Moved;
         Assert.Equal(isMoved ? New : Old, File.ReadAllText(FilePath));
         var left = Left().Where(each => each != "mock.kdbx").ToArray();

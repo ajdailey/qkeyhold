@@ -121,6 +121,78 @@ internal sealed class MacFile : UnixFile
             : Encoding.UTF8.GetString(name.AsSpan(0, Array.IndexOf(name, (byte)0)));
     }
 
+    /// <summary>
+    /// What the system says about a name, a link itself included, which opens nothing. The structure is the
+    /// one of <see cref="StatusOf"/>.
+    /// </summary>
+    /// <returns>Null when nothing has the name.</returns>
+    /// <exception cref="IOException">The system does not tell.</exception>
+    /// <exception cref="UnauthorizedAccessException">The account may not look into the folder.</exception>
+    internal static byte[]? StatusOfName(string path)
+    {
+        var (name, status) = (UnixCalls.Name(path), new byte[256]);
+        var result =
+            RuntimeInformation.ProcessArchitecture == Architecture.X64
+                ? StatusOfNameOnIntel(name, status)
+                : StatusOfNameOnArm(name, status);
+        return result == 0 ? status
+            : Marshal.GetLastPInvokeError() is UnixCalls.NoFile or UnixCalls.NoFolder ? null
+            : throw UnixCalls.Failure();
+    }
+
+    /// <summary>Whether the content of a file, or the list of a folder, is only in the cloud.</summary>
+    /// <param name="status">What <see cref="StatusOfName"/> gives; the flags are a number at 116.</param>
+    internal static bool IsAbsent(byte[] status)
+    {
+        const uint withoutData = 0x40000000;
+        return (BitConverter.ToUInt32(status, 116) & withoutData) != 0;
+    }
+
+    [DllImport("libc", EntryPoint = "lstat", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
+    private static extern int StatusOfNameOnArm(byte[] path, [Out] byte[] status);
+
+    [DllImport("libc", EntryPoint = "lstat$INODE64", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
+    private static extern int StatusOfNameOnIntel(byte[] path, [Out] byte[] status);
+
+    /// <summary>
+    /// The mounts as <see cref="MacMounts.Read"/> takes them, from the memory of the kernel. No mount is asked
+    /// for news, which one whose computer is gone would not answer.
+    /// </summary>
+    /// <exception cref="IOException">The system does not tell, or there are too many.</exception>
+    internal static ReadOnlySpan<byte> Mounts()
+    {
+        const int withoutAsking = 2;
+        const int most = 1 << 13;
+        // A full list can be cut, as mounts come at any time.
+        for (var room = 1 << 6; room <= most; room *= 2)
+        {
+            var list = new byte[room * MacMounts.Size];
+            var count =
+                RuntimeInformation.ProcessArchitecture == Architecture.X64
+                    ? MountsOnIntel(list, list.Length, withoutAsking)
+                    : MountsOnArm(list, list.Length, withoutAsking);
+            if (count < 0)
+            {
+                throw UnixCalls.Failure();
+            }
+            if (count < room)
+            {
+                return list.AsSpan(0, count * MacMounts.Size);
+            }
+        }
+        throw new IOException("Too many mounts.");
+    }
+
+    [DllImport("libc", EntryPoint = "getfsstat", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
+    private static extern int MountsOnArm([Out] byte[] list, int length, int flags);
+
+    [DllImport("libc", EntryPoint = "getfsstat$INODE64", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
+    private static extern int MountsOnIntel([Out] byte[] list, int length, int flags);
+
     [DllImport("libc", EntryPoint = "renamex_np", SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
     private static extern int RenameExclusively(byte[] source, byte[] target, uint flags);
