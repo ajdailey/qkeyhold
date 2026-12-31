@@ -274,11 +274,12 @@ public abstract class OsTraits
     public virtual bool WatchHoldsDrive => false;
 
     /// <summary>
-    /// Tells whether the drive of a folder stores who may read a file. On a Windows drive that
-    /// does not, such as a FAT one, every account can read every file.
+    /// Tells whether the program can keep its files in a folder from other accounts. A drive that stores no
+    /// access rights, such as a FAT one, gives all its files the same ones. True when the system does not say.
     /// </summary>
+    /// <remarks>A folder on another computer is not asked, and counts as true.</remarks>
     /// <param name="folder">A full path; the folder need not exist.</param>
-    public virtual bool StoresAccess(string folder) => true;
+    public abstract bool StoresAccess(string folder);
 
     /// <summary>Whether an operation failed because there is no such file or folder.</summary>
     /// <param name="failure">What the operation threw.</param>

@@ -7,9 +7,9 @@ namespace QKeyhold.Core.Logging;
 /// <summary>
 /// The debug log file, <c>qkeyhold.log</c> in the log folder, or <c>qkeyhold-&lt;pid&gt;.log</c>
 /// while another QKeyhold writes that one. Each line is written at once, so a crash loses none.
-/// Callable from any thread.
+/// A link with one of these names that leads out of the folder is refused. Callable from any thread.
 /// </summary>
-/// <param name="folder">The log folder; opening the file creates it.</param>
+/// <param name="folder">The full path of the log folder; opening the file creates it.</param>
 /// <param name="os">Creates the folder and file for the user's account only.</param>
 /// <param name="maxBytes">The size past which the file is moved to <c>.1</c>.</param>
 public sealed class LogFile(string folder, OsTraits os, long maxBytes = LogFile.DefaultMaxBytes)
@@ -33,7 +33,9 @@ public sealed class LogFile(string folder, OsTraits os, long maxBytes = LogFile.
 
     /// <summary>Opens the file for appending; an open file stays as it is.</summary>
     /// <returns>The file's path.</returns>
-    /// <exception cref="IOException">The folder or file cannot be created or opened.</exception>
+    /// <exception cref="IOException">
+    /// The folder or file cannot be created or opened, or a link leads out of the folder.
+    /// </exception>
     /// <exception cref="UnauthorizedAccessException">The account may not write there.</exception>
     public string Open()
     {
@@ -45,7 +47,7 @@ public sealed class LogFile(string folder, OsTraits os, long maxBytes = LogFile.
             }
             os.CreateOwnerOnlyFolder(folder);
             Prune();
-            var path = Path.Combine(folder, "qkeyhold.log");
+            var path = SafePath.Child(folder, "qkeyhold.log", os);
             try
             {
                 _stream = OpenAppend(path);
@@ -120,9 +122,10 @@ public sealed class LogFile(string folder, OsTraits os, long maxBytes = LogFile.
         _stream = OpenAppend(_path!);
     }
 
+    /// <summary>Looks for a link at each open: a full file gives its name free.</summary>
     private FileStream OpenAppend(string path) =>
         os.OpenOwnerOnly(
-            path,
+            SafePath.Child(folder, Path.GetFileName(path), os),
             new FileStreamOptions
             {
                 Mode = FileMode.Append,

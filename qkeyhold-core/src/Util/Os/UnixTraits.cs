@@ -186,6 +186,36 @@ public abstract class UnixTraits : OsTraits
         }
     }
 
+    /// <inheritdoc/>
+    /// <remarks>
+    /// It writes nothing. The list of mounts tells the drive, as these drives report no failure when a mode is
+    /// set: they ignore it.
+    /// </remarks>
+    public override bool StoresAccess(string folder)
+    {
+        try
+        {
+            return UnixPath.Reach(folder, ShareList(), LinkOf) is not { } place
+                || !IsOpenDrive(Files.StatusOf(place));
+        }
+        catch (Exception e) when (IsOfDrive(e) || e is ArgumentException)
+        {
+            // Nothing is known against the drive.
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Tells whether a folder is on a drive that stores no access rights and is open to other accounts.
+    /// </summary>
+    /// <exception cref="IOException">The system does not tell.</exception>
+    private protected virtual bool IsOpenDrive(UnixStatus folder) =>
+        new LinuxMounts(MountList()).IsOpenDrive(folder);
+
+    /// <summary>The mounts of Linux as <see cref="LinuxMounts"/> takes them.</summary>
+    /// <exception cref="IOException">The system does not tell.</exception>
+    private protected virtual string MountList() => File.ReadAllText("/proc/self/mountinfo");
+
     /// <summary>Where a link leads, empty for what is no link, and null for nothing.</summary>
     /// <exception cref="IOException">The system does not tell.</exception>
     /// <exception cref="UnauthorizedAccessException">The account may not look into the folder.</exception>
@@ -214,7 +244,7 @@ public abstract class UnixTraits : OsTraits
     /// </summary>
     /// <exception cref="IOException">The system does not tell.</exception>
     private protected virtual Func<string, bool> ShareList() =>
-        new LinuxMounts(File.ReadAllText("/proc/self/mountinfo")).IsShare;
+        new LinuxMounts(MountList()).IsShare;
 
     /// <summary>Never disposed: a registration nobody holds would end with the next collection.</summary>
     private static PosixSignalRegistration? _sizeLimit;
@@ -359,6 +389,10 @@ public abstract class UnixTraits : OsTraits
     /// </summary>
     private string WhereMade(string path)
     {
+        if (!path.StartsWith('/'))
+        {
+            path = $"{Environment.CurrentDirectory}/{path}";
+        }
         // The open before has refused a circle, and one that is new gives a name that is taken.
         for (var left = UnixPath.MostLinks; left > 0; left--)
         {

@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using QKeyhold.Core.Util.Os;
@@ -31,6 +32,25 @@ public sealed class MacMountsTests : IDisposable
         Assert.False(mounts.IsShare("/"));
         Assert.False(mounts.IsShare("/Volumes"));
         Assert.False(mounts.IsShare("/Volumes/Mock2"));
+    }
+
+    /// <summary>With owners ignored, every account has the rights of the owner.</summary>
+    [Theory]
+    [InlineData("apfs", Local, false)]
+    [InlineData("apfs", Local | 0x200000, true)]
+    [InlineData("hfs", Local | 0x200000, true)]
+    [InlineData("msdos", Local, true)]
+    [InlineData("exfat", Local | 0x200000, true)]
+    public void The_type_and_the_flags_tell_an_open_drive(string type, uint flags, bool isOpen)
+    {
+        var mounts = MacMounts.Read([
+            .. Entry("/", "apfs", Local, 1),
+            .. Entry("/Volumes/Mock", type, flags, 2),
+        ]);
+
+        Assert.Equal(isOpen, MacMounts.IsOpenDrive(mounts, 2));
+        Assert.False(MacMounts.IsOpenDrive(mounts, 1));
+        Assert.False(MacMounts.IsOpenDrive(mounts, 3));
     }
 
     /// <summary>The system finds the mount under each of these names.</summary>
@@ -84,7 +104,8 @@ public sealed class MacMountsTests : IDisposable
                 (
                     match.Groups[1].Value,
                     match.Groups[2].Value,
-                    match.Groups[3].Value.Contains(", local", StringComparison.Ordinal)
+                    match.Groups[3].Value.Contains(", local", StringComparison.Ordinal),
+                    match.Groups[3].Value.Contains(", noowners", StringComparison.Ordinal)
                 )
             );
 
@@ -93,8 +114,20 @@ public sealed class MacMountsTests : IDisposable
         Assert.Contains(mounts, mount => mount is { Folder: "/", Type: "apfs", IsLocal: true });
         Assert.Equal(
             shown.Order(),
-            mounts.Select(mount => (mount.Folder, mount.Type, mount.IsLocal)).Order()
+            mounts
+                .Select(mount => (mount.Folder, mount.Type, mount.IsLocal, mount.IgnoresOwners))
+                .Order()
         );
+        // The number is the one a folder on the drive has. Those on the volume of the system have that of the
+        // data volume, which belongs to it.
+        const string data = "/System/Volumes/Data";
+        var number = mounts.Single(mount => mount.Folder == data).Device;
+        foreach (var folder in new[] { "/", data })
+        {
+            var shownNumber = await ChildTest.OutputAsync("/usr/bin/stat", ["-f", "%d", folder]);
+            Assert.Equal(long.Parse(shownNumber, CultureInfo.InvariantCulture), number);
+            Assert.Equal(number, new MacFile().StatusOf(folder).Device);
+        }
     }
 
     /// <summary>A file or folder of iCloud, for example, whose content is not here.</summary>
@@ -168,10 +201,11 @@ public sealed class MacMountsTests : IDisposable
             )
         );
 
-    private static byte[] Entry(string folder, string type, uint flags)
+    private static byte[] Entry(string folder, string type, uint flags, int device = 0)
     {
         var entry = new byte[MacMounts.Size];
         BinaryPrimitives.WriteUInt32LittleEndian(entry.AsSpan(64), flags);
+        BinaryPrimitives.WriteInt32LittleEndian(entry.AsSpan(48), device);
         Encoding.UTF8.GetBytes(type, entry.AsSpan(72));
         Encoding.UTF8.GetBytes(folder, entry.AsSpan(88));
         Encoding.UTF8.GetBytes("mock", entry.AsSpan(1112));

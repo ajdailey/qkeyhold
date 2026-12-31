@@ -7,7 +7,17 @@ namespace QKeyhold.Core.Util.Os;
 /// <param name="Folder">Where it is.</param>
 /// <param name="Type">The name of its file system.</param>
 /// <param name="IsLocal">Whether the system calls it local. FUSE lets a share claim that.</param>
-internal sealed record MacMount(string Folder, string Type, bool IsLocal);
+/// <param name="Device">The number that each file on it has.</param>
+/// <param name="IgnoresOwners">
+/// Whether each account counts as the owner of every file, and so has the rights of the owner.
+/// </param>
+internal sealed record MacMount(
+    string Folder,
+    string Type,
+    bool IsLocal,
+    long Device,
+    bool IgnoresOwners
+);
 
 /// <summary>The mounts of macOS as the kernel lists them from memory, which asks none of them.</summary>
 internal sealed class MacMounts
@@ -15,11 +25,13 @@ internal sealed class MacMounts
     /// <summary>The bytes of one mount in the list.</summary>
     internal const int Size = 2168;
 
+    private const int _number = 48;
     private const int _flags = 64;
     private const int _type = 72;
     private const int _folder = 88;
     private const int _device = 1112;
     private const uint _localFlag = 0x1000;
+    private const uint _ownersFlag = 0x200000;
 
     /// <summary>
     /// The folders below it are also those of <c>/</c>, and a mount in one of them can have either name.
@@ -34,6 +46,9 @@ internal sealed class MacMounts
     [
         .. "apfs cd9660 exfat hfs msdos ntfs tmpfs udf".Split(' '),
     ];
+
+    /// <summary>Those that store no mode, whatever the flag says.</summary>
+    private static readonly HashSet<string> _withoutModes = ["exfat", "msdos"];
 
     private readonly HashSet<string> _shares;
 
@@ -60,6 +75,17 @@ internal sealed class MacMounts
         return _shares.Contains(key) || _doubtful.Contains(key);
     }
 
+    /// <summary>
+    /// Tells whether every account can read the files of a drive. The mode of a file does not say so: where
+    /// owners are ignored, it is that of the owner for everybody.
+    /// </summary>
+    /// <param name="list">What <see cref="Read"/> gives.</param>
+    /// <param name="device">The number of a file or folder on the drive.</param>
+    internal static bool IsOpenDrive(IReadOnlyList<MacMount> list, long device) =>
+        list.Any(mount =>
+            mount.Device == device && (mount.IgnoresOwners || _withoutModes.Contains(mount.Type))
+        );
+
     /// <summary>Reads the list of the kernel.</summary>
     /// <param name="list">Mounts of <see cref="Size"/> bytes each.</param>
     /// <exception cref="IOException">It cannot be read.</exception>
@@ -77,7 +103,9 @@ internal sealed class MacMounts
                 new MacMount(
                     Text(list[_folder.._device]),
                     Text(list[_type.._folder]),
-                    (flags & _localFlag) != 0
+                    (flags & _localFlag) != 0,
+                    BinaryPrimitives.ReadInt32LittleEndian(list[_number..]),
+                    (flags & _ownersFlag) != 0
                 )
             );
         }

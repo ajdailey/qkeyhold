@@ -74,7 +74,7 @@ whole delay once it runs.
 | Failed save | A warning and a notice; the change applies until exit |
 
 `DriveCheck` checks once at the start whether the drive of the settings folder stores
-access rights. For a Windows drive that does not, it shows a notice and logs a warning.
+access rights, by `OsTraits.StoresAccess`. If not, it shows a notice and logs a warning.
 
 `SettingsSaver` saves a change of the view on a worker, in order, and combines
 the changes that wait. An unexpected exception is logged and shown like a failed

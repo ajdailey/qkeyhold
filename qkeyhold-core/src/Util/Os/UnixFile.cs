@@ -228,6 +228,15 @@ internal abstract class UnixFile
     /// <exception cref="IOException">The system does not tell.</exception>
     internal UnixStatus Status(SafeFileHandle file) => Status(UnixCalls.Number(file));
 
+    /// <summary>Asks about what has a path, without a right to read it.</summary>
+    /// <exception cref="IOException">The system does not tell.</exception>
+    /// <exception cref="UnauthorizedAccessException">The account may not.</exception>
+    internal UnixStatus StatusOf(string path)
+    {
+        using var handle = OpenHandle(path, NameOnly);
+        return Status(handle);
+    }
+
     /// <summary>Opens a file for reading, without a lock and only to keep its number from another file.</summary>
     internal SafeFileHandle Keep(string path) => OpenHandle(path);
 

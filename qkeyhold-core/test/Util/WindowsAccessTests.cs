@@ -267,6 +267,18 @@ public sealed class WindowsAccessTests : IDisposable
         Assert.True(OsTraits.Current.StoresAccess(_folder.File("missing", "folder")));
     }
 
+    /// <summary>
+    /// The answer is the same for a share that was asked in vain, so a pass alone does not show it. A trace of
+    /// the names that the system looks up does.
+    /// </summary>
+    [Fact]
+    public void On_Windows_a_share_is_not_asked()
+    {
+        SkipElsewhere();
+
+        Assert.True(OsTraits.Current.StoresAccess(@"\\qkeyhold-test.invalid\share\settings"));
+    }
+
     private static void SkipElsewhere() =>
         Assert.SkipUnless(Path.DirectorySeparatorChar == '\\', "Only Windows has access lists");
 

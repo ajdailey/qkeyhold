@@ -7,6 +7,8 @@ public sealed class OwnerOnlyTests : IDisposable
 {
     private const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite;
 
+    private const string FolderVariable = "QKEYHOLD_TEST_NAME_FOLDER";
+
     private readonly TemporaryFolder _folder = new();
 
     public void Dispose() => _folder.Dispose();
@@ -193,6 +195,35 @@ public sealed class OwnerOnlyTests : IDisposable
             Directory.GetFileSystemEntries(_folder.Path, "*", SearchOption.AllDirectories),
             path => path != _folder.File("real")
         );
+    }
+
+    /// <summary>A name alone starts from the current folder, which only a process of its own may change.</summary>
+    [Fact]
+    public async Task A_link_with_a_name_alone_makes_its_file_beside_it()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Uses links of Linux and macOS.");
+        Links.ToFile(_folder.File("link"), "made");
+
+        var (code, text) = await ChildTest.RunAsync(
+            typeof(OwnerOnlyTests),
+            nameof(Opens_a_name_alone),
+            (FolderVariable, _folder.Path)
+        );
+
+        Assert.True(code == 0, text);
+        Assert.Equal("new", File.ReadAllText(_folder.File("made")));
+    }
+
+    [Fact(Explicit = true)]
+    public void Opens_a_name_alone()
+    {
+        Environment.CurrentDirectory = Environment.GetEnvironmentVariable(FolderVariable)!;
+
+        using var file = OsTraits.Current.OpenOwnerOnly(
+            "link",
+            Options(FileMode.Append, FileAccess.Write)
+        );
+        file.Write("new"u8);
     }
 
     /// <summary>Another session creates the lock file between the two steps, or deletes it each time.</summary>

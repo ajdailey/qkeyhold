@@ -23,6 +23,22 @@ public sealed class MessagesTests
         Assert.Equal(Enum.GetNames<UiText>().Order(StringComparer.Ordinal), entries);
     }
 
+    [Theory]
+    [InlineData(UiText.NoticeLogFileFailed)]
+    [InlineData(UiText.NoticeFolderFailed)]
+    [InlineData(UiText.NoticeNotSaved)]
+    [InlineData(UiText.NoticeNotCopied)]
+    public void A_notice_names_the_log_as_the_menu_does(UiText notice)
+    {
+        var (menu, item) = (Messages.Get(UiText.MenuHelp), Messages.Get(UiText.CommandShowLog));
+
+        Assert.EndsWith(
+            $"see {Mnemonics.Plain(menu)} > {Mnemonics.Plain(item)}.",
+            Messages.Get(notice),
+            StringComparison.Ordinal
+        );
+    }
+
     [Fact]
     public void Format_fills_the_placeholder() =>
         Assert.Equal("QKeyhold 1.2.3", Messages.Format(UiText.DetailsVersion, "1.2.3"));

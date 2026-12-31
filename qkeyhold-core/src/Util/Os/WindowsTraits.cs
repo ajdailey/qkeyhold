@@ -239,7 +239,8 @@ public sealed class WindowsTraits : OsTraits
     public override bool WatchHoldsDrive => true;
 
     /// <inheritdoc/>
-    public override bool StoresAccess(string folder) => WindowsAccess.IsStored(folder);
+    public override bool StoresAccess(string folder) =>
+        IsOnNetwork(folder) || WindowsAccess.IsStored(folder);
 
     /// <summary>
     /// Repeats an operation that a scanner, an indexer or a program about to end can block by

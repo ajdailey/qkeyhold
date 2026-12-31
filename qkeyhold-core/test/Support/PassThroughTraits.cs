@@ -63,6 +63,8 @@ internal abstract class PassThroughTraits : OsTraits
 
     public override void CreateOwnerOnlyFolder(string path) => Current.CreateOwnerOnlyFolder(path);
 
+    public override bool StoresAccess(string folder) => Current.StoresAccess(folder);
+
     public override FileStream OpenOwnerOnly(string path, FileStreamOptions options) =>
         Current.OpenOwnerOnly(path, options);
 

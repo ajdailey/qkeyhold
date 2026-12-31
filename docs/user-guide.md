@@ -39,10 +39,10 @@ follows the light or dark mode of the operating system.
 To open the folder, select **Help > Open Settings Folder**. **About QKeyhold** also
 names it.
 
-**Caution:** On a drive that stores no access rights, such as a FAT memory stick, other
-accounts of the computer may be able to read the files in this folder. Choose a settings
-folder on another drive to protect them. On Windows, QKeyhold shows a message in the
-status bar at the start when the folder is on such a drive.
+**Caution:** On a drive that stores no access rights, such as a FAT memory stick or a macOS
+volume that ignores ownership, other accounts of the computer may be able to read the files
+in this folder. QKeyhold then shows a message in the status bar at the start. To protect
+the files, choose a settings folder on another drive with `--settings <dir>`.
 
 QKeyhold uses the first of these folders that applies:
 
@@ -72,7 +72,7 @@ start QKeyhold again.
 
 | Message | Problem | What to do |
 |---|---|---|
-| **it cannot reach a graphical display** (Linux) | QKeyhold has no display to open its window on | Start QKeyhold in a desktop session. The variable `DISPLAY` names the display |
+| **it cannot reach a graphical display** (Linux) | QKeyhold has no display to open its window on | Start QKeyhold in a desktop session. If you are in one, set the variable `DISPLAY` to its display, for example `:0` |
 | **your home folder is missing, or its path is not a full one** | QKeyhold cannot find your settings | Correct the home folder of your account, or the variable `HOME` (Windows: `USERPROFILE`). Or name a settings folder with `--settings <dir>` |
 | **the value of --settings is not a usable folder** | The value names a file or a device | Name a folder. QKeyhold creates a missing one |
 

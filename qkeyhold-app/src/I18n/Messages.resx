@@ -40,18 +40,22 @@ Options:
   -h, --help            Show this help and exit
   -v, --version         Show the version and exit
   -d, --debug &lt;level&gt;   Log to standard error at this level: error, warn, info,
-                        debug or trace, or 1 (info) to 3 (trace)
+                        debug or trace, or 1 (info) to 3 (trace).
+                        The default is warn
   -l, --log             Write the debug log file for this run
       --settings &lt;dir&gt;  Keep the settings in this folder</value>
   </data>
   <data name="CliUnknownOption" xml:space="preserve">
-    <value>Unknown option: {0}</value>
+    <value>Unknown option: {0}
+For the options, run: qkeyhold --help</value>
   </data>
   <data name="CliMissingValue" xml:space="preserve">
-    <value>Option {0} needs a value</value>
+    <value>Option {0} needs a value
+For the options, run: qkeyhold --help</value>
   </data>
   <data name="CliUnexpectedArgument" xml:space="preserve">
-    <value>Unexpected argument: {0}</value>
+    <value>Unexpected argument: {0}
+For the options, run: qkeyhold --help</value>
   </data>
   <data name="MenuView" xml:space="preserve">
     <value>_View</value>
@@ -159,25 +163,27 @@ Options:
     <value>Debug log file closed</value>
   </data>
   <data name="NoticeLogFileFailed" xml:space="preserve">
-    <value>Cannot open the debug log file; Show Log has the reason</value>
+    <value>Cannot open the debug log file. For the reason, see Help &gt; Show Log.</value>
   </data>
   <data name="NoticeFolderFailed" xml:space="preserve">
-    <value>Cannot open {0}; Show Log has the reason</value>
+    <value>Cannot open {0}. For the reason, see Help &gt; Show Log.</value>
   </data>
   <data name="NoticeNotOpened" xml:space="preserve">
-    <value>No application opened {0}</value>
+    <value>No application opened {0}. Open it yourself in a browser or file manager.</value>
   </data>
   <data name="NoticeIssueDetails" xml:space="preserve">
-    <value>Version and system details copied for the issue report</value>
+    <value>Version and system details copied, with the path of your settings folder. Remove what others must not see, then paste them into the issue.</value>
   </data>
   <data name="NoticeNotSaved" xml:space="preserve">
-    <value>Cannot save the settings; Show Log has the reason</value>
+    <value>Cannot save the settings. The change applies until QKeyhold closes. For the reason, see Help &gt; Show Log.</value>
   </data>
   <data name="NoticeNotCopied" xml:space="preserve">
-    <value>Cannot copy to the clipboard; Show Log has the reason</value>
+    <value>Cannot copy to the clipboard. For the reason, see Help &gt; Show Log.</value>
   </data>
   <data name="CliBadLevel" xml:space="preserve">
-    <value>Unknown log level: {0}</value>
+    <value>Unknown log level: {0}
+Use error, warn, info, debug or trace, or 1 (info), 2 (debug) or 3 (trace).
+For the options, run: qkeyhold --help</value>
   </data>
   <data name="ButtonCancel" xml:space="preserve">
     <value>Cancel</value>
@@ -198,9 +204,9 @@ Options:
     <value>QKeyhold cannot start: the value of --settings is not a usable folder. Name a folder that exists or can be created.</value>
   </data>
   <data name="StartNoDisplay" xml:space="preserve">
-    <value>QKeyhold cannot start: it cannot reach a graphical display. Start it in a desktop session. The variable DISPLAY names the display.</value>
+    <value>QKeyhold cannot start: it cannot reach a graphical display. Start it in a desktop session. If you are in one, set the variable DISPLAY to its display, for example :0.</value>
   </data>
   <data name="NoticeNoAccessRights" xml:space="preserve">
-    <value>Other accounts of this computer can read the files in {0}: the drive stores no access rights</value>
+    <value>Other accounts may be able to read the files in {0}. To protect them, choose a settings folder on another drive with --settings.</value>
   </data>
 </root>

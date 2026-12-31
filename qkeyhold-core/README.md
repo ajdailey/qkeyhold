@@ -58,9 +58,16 @@ or folder; `MakeOwnerOnly` changes those of a folder with data of this program a
 `AtomicFile.Write` puts a new file with these rights in the place of the old one, whatever
 rights that had.
 
-`OsTraits.StoresAccess` is false for a Windows drive that keeps no access lists,
-such as FAT. Files are created there without protection; `DriveCheck` in
-`qkeyhold-app` warns the user.
+`OsTraits.StoresAccess` is false for a folder on a drive that keeps no access rights, such as
+FAT. Files are created there without protection; `DriveCheck` in `qkeyhold-app` warns the user.
+
+| System | How it tells such a drive |
+|---|---|
+| Windows | The volume has no access lists |
+| Linux | The type of the mount, unless its options close the drive to other accounts |
+| macOS | The type of the mount, or its option to ignore owners |
+
+It writes nothing, and does not ask a folder on another computer.
 
 ## Failed writes
 
@@ -388,7 +395,8 @@ its unsafe characters with `_`, and each line of an exception is indented.
 | `LogFile`, while open | DEBUG, or `--debug` when finer |
 
 - `LogFile` writes `qkeyhold.log`, or `qkeyhold-<pid>.log` while a second process uses that
-  one. A file past 10 MiB moves to `<name>.1`. A failed write closes the file.
+  one. It refuses a link with that name that leads out of the folder. A file past 10 MiB moves
+  to `<name>.1`. A failed write closes the file.
 - `CrashLog` writes the error that ends the program to
   `crash-<UTC time>-<pid>.log` and keeps the newest 10.
 - Never log a password, key or token.

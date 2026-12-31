@@ -92,25 +92,68 @@ public sealed class LogFileTests : IDisposable
         Assert.True(File.Exists(other));
     }
 
-    [Fact]
-    public void A_link_under_the_name_of_a_second_log_file_is_not_followed_out()
+    /// <summary>
+    /// Who can write to the folder would choose the file that gets the lines, also one that is not there yet.
+    /// </summary>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public void A_link_out_of_the_folder_is_not_written_through(bool isSecond, bool exists)
     {
         var logs = Directory.CreateDirectory(_folder.File("logs")).FullName;
         var victim = _folder.File("victim");
-        File.WriteAllText(victim, "old");
-        Links.ToFile(Path.Combine(logs, $"qkeyhold-{Environment.ProcessId}.log"), victim);
+        if (exists)
+        {
+            File.WriteAllText(victim, "old");
+        }
+        var name = isSecond ? $"qkeyhold-{Environment.ProcessId}.log" : "qkeyhold.log";
+        Links.ToFile(Path.Combine(logs, name), victim);
         var first = new LogFile(logs, OsTraits.Current);
-        first.Open();
+        if (isSecond)
+        {
+            first.Open();
+        }
+        var file = new LogFile(logs, OsTraits.Current);
         try
         {
-            Assert.Throws<IOException>(() => new LogFile(logs, OsTraits.Current).Open());
+            Assert.Throws<IOException>(() => file.Open());
+            file.Write("lost");
         }
         finally
         {
+            file.Close();
             first.Close();
         }
 
-        Assert.Equal("old", File.ReadAllText(victim));
+        Assert.Equal(exists ? "old" : null, File.Exists(victim) ? File.ReadAllText(victim) : null);
+        // Nothing beside the link either.
+        Assert.Equal(isSecond ? 2 : 1, Directory.GetFiles(logs).Length);
+    }
+
+    /// <summary>The name is free for a moment when a full file moves aside.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_link_that_comes_when_the_file_moves_aside_is_not_written_through(bool exists)
+    {
+        var logs = _folder.File("logs");
+        var victim = _folder.File("victim");
+        if (exists)
+        {
+            File.WriteAllText(victim, "old");
+        }
+        var file = new LogFile(logs, new LinkingTraits(victim), maxBytes: 10);
+        var path = file.Open();
+        file.Write("12345678");
+
+        file.Write("next");
+
+        Assert.False(file.IsOpen);
+        Assert.Equal(["12345678"], File.ReadAllLines(path + ".1"));
+        Assert.Equal(victim, new FileInfo(path).LinkTarget);
+        Assert.Equal(exists ? "old" : null, File.Exists(victim) ? File.ReadAllText(victim) : null);
     }
 
     [Fact]
@@ -135,4 +178,14 @@ public sealed class LogFileTests : IDisposable
 
     private LogFile Create(long maxBytes = LogFile.DefaultMaxBytes) =>
         new(_folder.Path, OsTraits.Current, maxBytes);
+
+    /// <summary>A system on which a link takes each name that a move sets free.</summary>
+    private sealed class LinkingTraits(string target) : PassThroughTraits
+    {
+        public override void MoveFile(string source, string destination, TimeSpan patience)
+        {
+            base.MoveFile(source, destination, patience);
+            Links.ToFile(source, target);
+        }
+    }
 }

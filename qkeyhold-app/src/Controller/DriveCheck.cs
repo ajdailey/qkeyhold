@@ -28,7 +28,7 @@ internal sealed class DriveCheck(AppServices services, Action<string> notice)
         services
             .Logs.CreateLogger<DriveCheck>()
             .LogWarning(
-                "Other accounts can read the files in {Folder}: the drive stores no access rights",
+                "Other accounts may be able to read the files in {Folder}: the drive stores no access rights",
                 folder
             );
         services.Ui.Post("drive-notice", () =>

@@ -1,5 +1,7 @@
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 using QKeyhold.App.Cli;
+using QKeyhold.App.I18n;
 
 namespace QKeyhold.App.Tests.Cli;
 
@@ -42,11 +44,40 @@ public sealed class CommandLineTests
     /// <summary>The message goes to a console, which would act on them.</summary>
     [Fact]
     public void An_error_shows_no_control_characters_of_the_argument() =>
-        Assert.Equal("Unexpected argument: b_[31m_", CommandLine.Parse(["b\e[31m\u202e"]).Error);
+        Assert.StartsWith(
+            "Unexpected argument: b_[31m_\n",
+            CommandLine.Parse(["b\e[31m\u202e"]).Error,
+            StringComparison.Ordinal
+        );
 
     [Fact]
-    public void An_unknown_level_is_an_error() =>
-        Assert.Equal("Unknown log level: loud", CommandLine.Parse(["-d", "loud"]).Error);
+    public void An_unknown_level_is_an_error_that_names_the_levels()
+    {
+        var error = CommandLine.Parse(["-d", "loud"]).Error;
+
+        Assert.StartsWith(
+            "Unknown log level: loud\nUse error, warn, info, debug or trace, or 1 (info), 2 (debug) or 3 (trace).\n",
+            error,
+            StringComparison.Ordinal
+        );
+        string[] levels = ["error", "warn", "info", "debug", "trace", "1", "2", "3"];
+        Assert.All(levels, level => Assert.Null(CommandLine.Parse(["-d", level]).Error));
+    }
+
+    [Fact]
+    public void The_help_names_the_default_level()
+    {
+        var name = Regex
+            .Match(
+                Messages.Get(UiText.CliUsage),
+                @"The default is (\w+)",
+                RegexOptions.NonBacktracking
+            )
+            .Groups[1]
+            .Value;
+
+        Assert.Equal(CommandLine.Parse([]).Level, CommandLine.Parse(["-d", name]).Level);
+    }
 
     [Theory]
     [InlineData("--debug")]
@@ -56,11 +87,17 @@ public sealed class CommandLineTests
     [InlineData("two words")]
     [InlineData("mock.kdbx")]
     [InlineData("-host")]
-    public void An_error_names_the_argument(params string[] arguments)
+    [InlineData("--debug", "loud")]
+    public void An_error_names_the_argument_and_the_help(params string[] arguments)
     {
         var parsed = CommandLine.Parse(arguments);
 
         Assert.Equal(CommandAction.Fail, parsed.Action);
-        Assert.Contains(arguments[0], parsed.Error, StringComparison.Ordinal);
+        Assert.Contains(
+            arguments[^1] is "loud" ? "loud" : arguments[0],
+            parsed.Error,
+            StringComparison.Ordinal
+        );
+        Assert.EndsWith("qkeyhold --help", parsed.Error, StringComparison.Ordinal);
     }
 }

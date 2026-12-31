@@ -8,14 +8,26 @@ internal static class UnixPath
     /// <summary>The most links Linux follows in one path; macOS follows fewer.</summary>
     internal const int MostLinks = 40;
 
-    /// <summary>Tells whether a use of a path would reach a share, without touching one.</summary>
+    /// <summary>
+    /// Tells whether a use of a path would reach a share, or nobody can tell. See <see cref="Reach"/>.
+    /// </summary>
+    internal static bool LeadsToShare(
+        string path,
+        Func<string, bool> isShare,
+        Func<string, string?> linkOf
+    ) => Reach(path, isShare, linkOf) is null;
+
+    /// <summary>
+    /// Finds how far a path leads on this computer, without touching a share: to its end, or to the last folder
+    /// before a name the system does not find.
+    /// </summary>
     /// <param name="path">A full path; it need not exist.</param>
     /// <param name="isShare">Whether a folder is the root of a mount that can be a share.</param>
     /// <param name="linkOf">
     /// Where a link leads, empty for what is no link, and null for nothing. What it throws passes through.
     /// </param>
-    /// <returns>True also when nobody can tell.</returns>
-    internal static bool LeadsToShare(
+    /// <returns>The place without links; null when the path leads to a share, or nobody can tell.</returns>
+    internal static string? Reach(
         string path,
         Func<string, bool> isShare,
         Func<string, string?> linkOf
@@ -23,7 +35,7 @@ internal static class UnixPath
     {
         if (isShare("/"))
         {
-            return true;
+            return null;
         }
         var rest = new Stack<string>();
         var links = 0;
@@ -40,22 +52,22 @@ internal static class UnixPath
             // Before the question for the link, which would be a use.
             if (isShare(next))
             {
-                return true;
+                return null;
             }
             var target = linkOf(next);
             // Nothing is there, or the system refuses the path here too. Nothing further on is asked for.
             if (target is null || (target.Length > 0 && ++links > MostLinks))
             {
-                return false;
+                return place;
             }
             // What .NET makes of bytes that are no text. The name is another one.
             if (target.Contains('\uFFFD', StringComparison.Ordinal))
             {
-                return true;
+                return null;
             }
             place = target.Length > 0 ? Follow(place, target) : next;
         }
-        return false;
+        return place;
 
         string Follow(string from, string to)
         {

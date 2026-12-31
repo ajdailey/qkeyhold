@@ -41,6 +41,9 @@ public sealed class MacTraits : UnixTraits
     private protected override Func<string, bool> ShareList() =>
         new MacMounts(MacMounts.Read(MacFile.Mounts())).IsShare;
 
+    private protected override bool IsOpenDrive(UnixStatus folder) =>
+        MacMounts.IsOpenDrive(MacMounts.Read(MacFile.Mounts()), folder.Device);
+
     /// <inheritdoc/>
     /// <remarks>
     /// A file or folder whose content is only in the cloud counts as on another computer. The next name is not

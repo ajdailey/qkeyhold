@@ -44,6 +44,14 @@ starts another process.
 | macOS | `hdiutil create -size 64m -fs APFS -volname small small.dmg`, then `hdiutil attach small.dmg` |
 | Windows | A virtual drive (VHDX) of 64 MB with NTFS |
 
+`OpenDriveTests` has one test for a real drive that stores no access rights. It is skipped unless
+`QKEYHOLD_TEST_OPEN_DRIVE` names a folder on one:
+
+| System | A drive without access rights |
+|---|---|
+| Linux | As root: `mount -o loop,uid=<your number> fat.img <folder>` for an image from `mkfs.vfat` |
+| macOS | `hdiutil create -size 64m -fs "MS-DOS FAT32" -volname OPEN open.dmg`, then `hdiutil attach open.dmg` |
+
 `RecoveryRandomTests` runs edits, recovery files, saves and locks at random. It is explicit:
 `dotnet test qkeyhold-kdbx/test --filter RecoveryRandomTests -- xUnit.Explicit=only`.
 `QKEYHOLD_TEST_ROUNDS` sets the number of cases, 25 rounds each, and `QKEYHOLD_TEST_SEED` the first
