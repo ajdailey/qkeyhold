@@ -247,7 +247,7 @@ public sealed class UnsavedSearchTests : RecoveryTest
         {
             await held.DisposeAsync();
         }
-        using var found = await RingAsync(search);
+        using var found = await PassAsync(search);
 
         Assert.InRange(
             Clock.GetElapsedTime(start),

@@ -16,7 +16,7 @@ namespace QKeyhold.Kdbx.Editing;
 public sealed class KdbxEditor(KdbxDatabase database, TimeProvider clock)
 {
     private readonly HistoryKeeper _history = new(database);
-    private readonly GroupTree _tree = new(database.Root.Group);
+    private readonly GroupTree _tree = new(database);
     private readonly RecycleBin _bin = new(database);
     private readonly DeletionLog _log = new(database);
     private readonly Duplicator _duplicator = new(database);
@@ -116,11 +116,12 @@ public sealed class KdbxEditor(KdbxDatabase database, TimeProvider clock)
         {
             var changed = new KdbxMeta();
             ModelCopy.Copy(database.Meta, changed);
-            var draft = new DatabaseDraft(database, changed, now);
+            var draft = new DatabaseDraft(database, changed, now, Ids);
             if (!Fill(draft, change))
             {
                 return false;
             }
+            draft.RemoveIcons();
             DatabaseDraft.Date(database.Meta, changed, now);
             database.Counter.Check(
                 ModelCount.OfShared(changed) - ModelCount.OfShared(database.Meta)
@@ -128,7 +129,7 @@ public sealed class KdbxEditor(KdbxDatabase database, TimeProvider clock)
             if (draft.Removed.Count > 0)
             {
                 _log.Note(draft.Removed.Select(id => (Guid?)id), now);
-                ClearIcons([.. draft.Removed]);
+                ClearIcons(new(draft.Removed, Ids));
             }
             DatabaseDraft.Replace(database.Meta, changed);
             return true;
@@ -452,17 +453,22 @@ public sealed class KdbxEditor(KdbxDatabase database, TimeProvider clock)
     private static void Touch(KdbxTimes times, DateTime now) =>
         (times.Modified, times.Accessed) = (now, now);
 
+    /// <summary>Compares the UUIDs of removed icons.</summary>
+    internal IdComparer Ids { get; } = new();
+
     /// <summary>Takes removed icons from everything that has them.</summary>
-    private void ClearIcons(HashSet<Guid?> removed)
+    private void ClearIcons(HashSet<Guid> removed)
     {
-        foreach (var group in Root.WithGroups().Where(each => removed.Contains(each.CustomIcon)))
+        foreach (var group in Root.WithGroups().Where(each => IsRemoved(each.CustomIcon)))
         {
             group.CustomIcon = null;
         }
-        foreach (var entry in Root.AllVersions().Where(each => removed.Contains(each.CustomIcon)))
+        foreach (var entry in Root.AllVersions().Where(each => IsRemoved(each.CustomIcon)))
         {
             entry.CustomIcon = null;
         }
+
+        bool IsRemoved(Guid? icon) => icon is { } id && removed.Contains(id);
     }
 
     private static void CheckVersion(KdbxEntry entry, KdbxEntry version)

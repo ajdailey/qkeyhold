@@ -4,13 +4,14 @@ using System.Text;
 using QKeyhold.Core.Cryptography;
 using QKeyhold.Core.Databases;
 using QKeyhold.Core.Security;
+using QKeyhold.Kdbx.Merging;
 using QKeyhold.Kdbx.Tests.Support;
 
 namespace QKeyhold.Kdbx.Tests;
 
 /// <summary>
 /// Searches the memory of another process for the secrets of a mock database that it has opened, changed,
-/// saved with a new password and closed. It shows what stays, but not every copy that was made: other
+/// merged with another version, saved with a new password and closed. It shows what stays, but not every copy that was made: other
 /// work can have written over one before the search. <see cref="KeyCopyTests"/> counts those.
 /// </summary>
 public sealed class KeyMemoryTests : IDisposable
@@ -45,6 +46,8 @@ public sealed class KeyMemoryTests : IDisposable
         var value = "mock value " + RandomNumberGenerator.GetHexString(16);
         var place = "/mock place/" + RandomNumberGenerator.GetHexString(16);
         File.WriteAllText(_folder.File("place"), Hide(place));
+        var merged = "mock merged " + RandomNumberGenerator.GetHexString(16);
+        File.WriteAllText(_folder.File("merged"), Hide(merged));
         var secret = RandomNumberGenerator.GetBytes(32);
         var keyText = isXml ? Convert.ToBase64String(secret) : Convert.ToHexString(secret);
         File.WriteAllText(
@@ -83,6 +86,8 @@ public sealed class KeyMemoryTests : IDisposable
                 needles["text of the key file in UTF-16"] = Encoding.Unicode.GetBytes(keyText);
                 needles["value"] = Encoding.UTF8.GetBytes(value);
                 needles["value in UTF-16"] = Encoding.Unicode.GetBytes(value);
+                needles["value of the other version"] = Encoding.UTF8.GetBytes(merged);
+                needles["the same in UTF-16"] = Encoding.Unicode.GetBytes(merged);
                 return needles;
             }
         );
@@ -104,6 +109,7 @@ public sealed class KeyMemoryTests : IDisposable
         using var database = (Model.KdbxDatabase)opened.Database;
         using var key = opened.Key;
         Mock.Entry(Mock.Editor(database), database.Root.Group, ("Title", "Another", false));
+        Merge();
         Write("2", key);
         Recover();
         using var others = Credentials(folder, typed[1]);
@@ -115,6 +121,23 @@ public sealed class KeyMemoryTests : IDisposable
         var checkedAgain = (OpenResult.Opened)reader.Open(again, other, CancellationToken.None);
         checkedAgain.Database.Dispose();
         checkedAgain.Key.Dispose();
+
+        // Another version of the file, opened with the same key.
+        void Merge()
+        {
+            using var again = File.OpenRead(Path.Combine(folder, "1"));
+            var second = (OpenResult.Opened)reader.Open(again, key, CancellationToken.None);
+            second.Key.Dispose();
+            using var other = (Model.KdbxDatabase)second.Database;
+            using var text = Typed(File.ReadAllText(Path.Combine(folder, "merged")));
+            Mock.Editor(other)
+                .AddEntry(other.Root.Group, draft =>
+                    draft.SetField("Password", text, isProtected: true)
+                );
+            var result = new KdbxMerger().Plan(database, other, CancellationToken.None);
+            using var plan = ((MergePlanResult.Planned)result).Plan;
+            Assert.Equal(MergeOutcome.Applied, plan.Apply(() => { }, CancellationToken.None));
+        }
 
         // The recovery file: a copy in memory with the place of the database, written and read back.
         void Recover()

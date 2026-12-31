@@ -9,7 +9,7 @@ namespace QKeyhold.Kdbx.Editing;
 /// <param name="database">The database.</param>
 internal sealed class Mover(KdbxDatabase database)
 {
-    private readonly GroupTree _tree = new(database.Root.Group);
+    private readonly GroupTree _tree = new(database);
     private readonly RecycleBin _bin = new(database);
 
     /// <summary>Puts an entry behind the others of a group.</summary>

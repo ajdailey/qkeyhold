@@ -17,19 +17,17 @@ internal sealed class HistoryKeeper(KdbxDatabase database)
         versions.RemoveRange(0, drop);
     }
 
-    /// <summary>Finds what <see cref="Keep"/> does and changes nothing.</summary>
-    /// <returns>The new version, how many of the oldest go, and what that adds.</returns>
-    internal (KdbxEntry Version, int Drop, ModelCount Difference) Plan(KdbxEntry entry)
+    /// <summary>The number of the oldest versions that are above a limit.</summary>
+    /// <param name="versions">The versions, the oldest first.</param>
+    /// <param name="limits">Has the limits.</param>
+    internal static int Surplus(KdbxEntry[] versions, KdbxMeta limits)
     {
-        var version = new KdbxEntry();
-        ModelCopy.Copy(entry, version);
-        KdbxEntry[] versions = [.. entry.History?.ItemList ?? [], version];
         var drop = 0;
-        if (database.Meta.HistoryMaxItems is { } items and >= 0)
+        if (limits.HistoryMaxItems is { } items and >= 0)
         {
             drop = Math.Max(0, versions.Length - items);
         }
-        if (database.Meta.HistoryMaxSize is { } most and >= 0)
+        if (limits.HistoryMaxSize is { } most and >= 0)
         {
             var size = versions.Skip(drop).Sum(ModelCopy.Size);
             while (size > most)
@@ -38,6 +36,17 @@ internal sealed class HistoryKeeper(KdbxDatabase database)
                 drop++;
             }
         }
+        return drop;
+    }
+
+    /// <summary>Finds what <see cref="Keep"/> does and changes nothing.</summary>
+    /// <returns>The new version, how many of the oldest go, and what that adds.</returns>
+    internal (KdbxEntry Version, int Drop, ModelCount Difference) Plan(KdbxEntry entry)
+    {
+        var version = new KdbxEntry();
+        ModelCopy.Copy(entry, version);
+        KdbxEntry[] versions = [.. entry.History?.ItemList ?? [], version];
+        var drop = Surplus(versions, database.Meta);
         var difference =
             ModelCount.Of(version) + ModelCount.OfElements(entry.History is null ? 1 : 0);
         foreach (var dropped in versions.Take(drop))

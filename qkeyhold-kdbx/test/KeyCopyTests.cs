@@ -3,6 +3,7 @@ using System.Text;
 using QKeyhold.Core.Databases;
 using QKeyhold.Core.Security;
 using QKeyhold.Kdbx.Crypto;
+using QKeyhold.Kdbx.Merging;
 using QKeyhold.Kdbx.Tests.Support;
 
 namespace QKeyhold.Kdbx.Tests;
@@ -29,6 +30,7 @@ public sealed class KeyCopyTests
     [InlineData(nameof(Count_derivations))]
     [InlineData(nameof(Count_writing_and_reading_with_AES))]
     [InlineData(nameof(Count_writing_and_reading_with_ChaCha20))]
+    [InlineData(nameof(Count_a_merge))]
     [InlineData(nameof(Count_a_planted_copy))]
     public async Task No_copy_is_left_behind(string way)
     {
@@ -171,6 +173,61 @@ public sealed class KeyCopyTests
                 Assert.True(each.First == 0, $"{cipher}, {isCompressed}: {each}")
             );
         }
+    }
+
+    /// <summary>
+    /// Plan and change, with values that win, that lose, that only one version has, and that are compared
+    /// because their times are the same.
+    /// </summary>
+    [Fact(Explicit = true)]
+    public void Count_a_merge()
+    {
+        string[] values =
+        [
+            .. Enumerable.Range(0, 4).Select(_ => RandomNumberGenerator.GetHexString(32)),
+        ];
+        using var start = Mock.New();
+        var clock = new MockClock();
+        var entry = Mock.Entry(
+            Mock.Editor(start, clock),
+            start.Root.Group,
+            ("Password", values[0], true)
+        );
+        using var open = Saved.Reopened(start);
+        using var other = Saved.Reopened(start);
+        clock.Now = clock.Now.AddHours(1);
+        Mock.Set(
+            Mock.Editor(open, clock),
+            open.Root.Group.EntryList[0],
+            "Password",
+            values[1],
+            true
+        );
+        Mock.Set(
+            Mock.Editor(other, clock),
+            other.Root.Group.EntryList[0],
+            "Password",
+            values[2],
+            true
+        );
+        Mock.Entry(Mock.Editor(other, clock), other.Root.Group, ("Password", values[3], true));
+        Assert.Equal(entry.Id, open.Root.Group.EntryList[0].Id);
+        using var copies = new ManagedCopies([
+            .. values.Select(Encoding.UTF8.GetBytes),
+            .. values.Select(Encoding.Unicode.GetBytes),
+        ]);
+
+        using (
+            var plan = ((MergePlanResult.Planned)new KdbxMerger().Plan(open, other, Cancel)).Plan
+        )
+        {
+            Assert.Equal(MergeOutcome.Applied, plan.Apply(() => { }, Cancel));
+        }
+        Assert.Equal(2, open.Root.Group.EntryList.Count);
+        open.Dispose();
+        other.Dispose();
+
+        Assert.Equal(new int[8], copies.CountNew());
     }
 
     /// <summary>The count sees an array that nothing refers to any more.</summary>

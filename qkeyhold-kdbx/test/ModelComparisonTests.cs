@@ -204,6 +204,12 @@ public sealed class ModelComparisonTests
 
         Action Set(object? value)
         {
+            // The parts of a database that a merge replaces have a field of another name.
+            if (owner is KdbxDatabase && property.SetMethod is not null)
+            {
+                property.SetValue(owner, value);
+                return () => property.SetValue(owner, old);
+            }
             var field = owner
                 .GetType()
                 .GetField(

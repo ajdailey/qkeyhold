@@ -36,6 +36,11 @@ public sealed class KdbxDatabase : KdbxNode, IOpenDatabase
     /// <summary>The header of the last save.</summary>
     private DatabaseHeader? _saved;
 
+    private KdbxHeader _fileHeader = null!;
+    private IReadOnlyList<UnknownInnerField> _unknownInnerFields = [];
+    private KdbxMeta _meta = null!;
+    private KdbxRoot _root = null!;
+
     internal KdbxDatabase(SecretPool pool) => _pool = pool;
 
     /// <summary>Creates a snapshot, whose dispose leaves the shared values.</summary>
@@ -46,13 +51,21 @@ public sealed class KdbxDatabase : KdbxNode, IOpenDatabase
         : this(pool) => (_own, _revision) = (own, revision);
 
     /// <summary>The header of the file that was opened.</summary>
-    public required KdbxHeader FileHeader { get; init; }
+    public required KdbxHeader FileHeader
+    {
+        get => _fileHeader;
+        init => _fileHeader = value;
+    }
 
     /// <summary>The cipher of the protected values in the file; a save takes ChaCha20.</summary>
     public required InnerCipherKind InnerCipher { get; init; }
 
     /// <summary>Fields of the inner header this program does not know.</summary>
-    public IReadOnlyList<UnknownInnerField> UnknownInnerFields { get; init; } = [];
+    public IReadOnlyList<UnknownInnerField> UnknownInnerFields
+    {
+        get => _unknownInnerFields;
+        init => _unknownInnerFields = value;
+    }
 
     /// <summary>
     /// The contents of the attachments as they were in the file, by the number
@@ -62,10 +75,18 @@ public sealed class KdbxDatabase : KdbxNode, IOpenDatabase
     public required IReadOnlyDictionary<int, SecretValue> Attachments { get; init; }
 
     /// <summary>The settings and shared data.</summary>
-    public required KdbxMeta Meta { get; init; }
+    public required KdbxMeta Meta
+    {
+        get => _meta;
+        init => _meta = value;
+    }
 
     /// <summary>The element that holds the root group and the deleted objects.</summary>
-    public required KdbxRoot Root { get; init; }
+    public required KdbxRoot Root
+    {
+        get => _root;
+        init => _root = value;
+    }
 
     /// <inheritdoc/>
     public DatabaseHeader Header => _saved ?? FileHeader.Summary;
@@ -116,6 +137,48 @@ public sealed class KdbxDatabase : KdbxNode, IOpenDatabase
             // What only reads, such as the writer of a save, does not disturb it.
             return _isEdited ? null : DatabaseSnapshot.Of(this, _pool, note, DateTimeOffset.UtcNow);
         }
+    }
+
+    /// <summary>
+    /// Copies the database as for <see cref="Snapshot"/>, without a note.
+    /// </summary>
+    /// <param name="own">Holds nothing yet; the dispose of the copy clears it and leaves the original.</param>
+    /// <returns>Null while an edit runs.</returns>
+    internal KdbxDatabase? Copy(SecretPool own)
+    {
+        lock (_gate)
+        {
+            return _isEdited ? null : DatabaseSnapshot.Of(this, _pool, own);
+        }
+    }
+
+    /// <summary>
+    /// Takes over the whole content of a merge during an edit. Nothing in here can fail, so nobody gets a
+    /// part of it.
+    /// </summary>
+    /// <param name="merged">Has the content, with values of this database only.</param>
+    internal void Take(KdbxDatabase merged)
+    {
+        ShareUnknown(merged);
+        (_fileHeader, _unknownInnerFields) = (merged._fileHeader, merged._unknownInnerFields);
+        (_meta, _root) = (merged._meta, merged._root);
+    }
+
+    /// <summary>Gives the value of each unknown inner field to a function and stores what it returns.</summary>
+    internal void MapInnerFields(Func<SecretValue, SecretValue> map)
+    {
+        List<UnknownInnerField> mapped =
+        [
+            .. _unknownInnerFields.Select(field =>
+                map(field.Value) is var value && ReferenceEquals(value, field.Value)
+                    ? field
+                    : field with
+                    {
+                        Value = value,
+                    }
+            ),
+        ];
+        _unknownInnerFields = mapped;
     }
 
     /// <inheritdoc/>

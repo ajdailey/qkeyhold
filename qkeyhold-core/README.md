@@ -177,6 +177,7 @@ does not keep the password. Call it from `Workers`, one operation at a time.
 | `RunRecoveryAsync`, `WriteRecovery` | Write the [recovery file](#recovery-files), at each interval or once |
 | `LockAsync` | Writes the recovery file, lets a running save end, and clears the key and the database |
 | `DiscardAsync` | Clears the key, then removes the recovery file: the user gave the edits up. False when the file stays or its drive is away |
+| `PlanMergeAsync`, `ApplyMergeAsync` | [Merge](#merging) the version another program saved |
 | `LookAsync`, `WaitForChangeAsync` | Tell whether [another program changed the database](#changes-by-other-programs) |
 
 `WriteRecovery`, `LockAsync`, `DiscardAsync`, `Dispose` and the last two may overlap with another
@@ -315,6 +316,32 @@ the whole file.
 
 A drive that does not answer holds up neither a lock nor a dispose. `LocalLook` starts no other look
 until the one under way is back.
+
+## Merging
+
+When `SaveAsync` returns `Changed` or `WaitForChangeAsync` returns `Other`, the session can merge. The
+services need an `IDatabaseMerger`; the [README of the engine](../qkeyhold-kdbx/README.md#merging-two-versions)
+has the rules.
+
+1. `PlanMergeAsync` reads the file and compares it with the open database. Nothing changes, and edits go on.
+2. Show `Items` and `Settings`. The texts are private and untrusted: clean each with `HostText`.
+3. With `HasOtherKey`, ask which password and key file the database shall have: those of the session
+   (`MergeSide.Open`) or those of the file (`MergeSide.Other`).
+4. After a no, dispose the `SessionMerge`. After a yes, call `ApplyMergeAsync` with the choice.
+5. Call `SaveAsync` right after when the merge came from a save. Otherwise the result is an unsaved edit.
+
+| Result | What to do |
+|---|---|
+| `Planned` | Show it. `DroppedKeyChange`: tell the user that a new password or cost whose save was in doubt does not hold |
+| `Unchanged` | Nothing: the file has the version of the session |
+| `NeedsKey` | Ask for password and key file, and call again. They can be the ones the user knows |
+| `Refused`, `NotLoaded`, `NoKeyFile`, `NotOpened` | Tell the reason |
+| `Applied` | The next save replaces the version that was merged |
+| `Outdated` | An edit or a third version came in between: plan again |
+| `Unreadable`, `TooLarge`, `NotEnoughMemory` | Nothing changed; the plan can be applied later |
+
+The other version stays in memory until the merge is applied or disposed, or the session ends. Any thread may
+dispose it. A lock before the next save keeps the edits for the password of the file and for the chosen one.
 
 ## Secrets
 

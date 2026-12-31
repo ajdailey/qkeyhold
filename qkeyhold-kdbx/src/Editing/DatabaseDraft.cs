@@ -12,10 +12,24 @@ namespace QKeyhold.Kdbx.Editing;
 public sealed class DatabaseDraft : Draft
 {
     private readonly KdbxMeta _meta;
+    private readonly IdComparer _ids;
     private readonly List<Guid> _removed = [];
 
-    internal DatabaseDraft(KdbxDatabase database, KdbxMeta meta, DateTime now)
-        : base(database, now) => _meta = meta;
+    /// <summary>The removed icons, which leave the list together: a search for each would take too long.</summary>
+    private readonly HashSet<KdbxIcon> _gone = [];
+
+    /// <summary>
+    /// The icons by UUID once one was asked for, the first on top. A file can have a UUID twice.
+    /// </summary>
+    private Dictionary<Guid, Stack<KdbxIcon>>? _icons;
+
+    /// <summary>Creates a draft.</summary>
+    /// <param name="database">The database.</param>
+    /// <param name="meta">The copy of its shared data that changes.</param>
+    /// <param name="now">The time of the edit.</param>
+    /// <param name="ids">Compares the UUIDs of icons.</param>
+    internal DatabaseDraft(KdbxDatabase database, KdbxMeta meta, DateTime now, IdComparer ids)
+        : base(database, now) => (_meta, _ids) = (meta, ids);
 
     /// <summary>The name of the database.</summary>
     public string? Name
@@ -70,8 +84,9 @@ public sealed class DatabaseDraft : Draft
             LastModificationTime = Time(null),
         };
         Database.Pool.Budget.Retain(ModelSize.Of(icon));
-        Database.Pool.Budget.CheckObjects(Meta.CustomIcons.ItemList.Count + 1);
+        Database.Pool.Budget.CheckObjects(Meta.CustomIcons.ItemList.Count - _gone.Count + 1);
         Meta.CustomIcons.ItemList.Add(icon);
+        _icons?.Add(icon.Id.Value, new([icon]));
         IsChanged = true;
         return icon.Id.Value;
     }
@@ -96,10 +111,19 @@ public sealed class DatabaseDraft : Draft
     /// <param name="id">The icon.</param>
     public void RemoveIcon(Guid id)
     {
-        var icon = Icon(id);
-        Meta.CustomIcons!.ItemList.Remove(icon);
+        _gone.Add(Icon(id));
+        _icons![id].Pop();
         _removed.Add(id);
         IsChanged = true;
+    }
+
+    /// <summary>Takes the removed icons from the list, once the function has returned.</summary>
+    internal void RemoveIcons()
+    {
+        if (_gone.Count > 0)
+        {
+            _meta.CustomIcons!.ItemList.RemoveAll(_gone.Contains);
+        }
     }
 
     /// <summary>Gives new shared data the times of the old, or of now for a text that is another one.</summary>
@@ -124,5 +148,28 @@ public sealed class DatabaseDraft : Draft
         meta.CustomIcons = changed.CustomIcons;
     }
 
-    private KdbxIcon Icon(Guid id) => Find(Meta.CustomIcons?.ItemList ?? [], each => each.Id == id);
+    private KdbxIcon Icon(Guid id)
+    {
+        // Fails once the draft is closed.
+        var meta = Meta;
+        if (_icons is null)
+        {
+            _icons = new(_ids);
+            foreach (var icon in Enumerable.Reverse(meta.CustomIcons?.ItemList ?? []))
+            {
+                if (icon.Id is not { } known)
+                {
+                    continue;
+                }
+                if (!_icons.TryGetValue(known, out var same))
+                {
+                    _icons.Add(known, same = new(1));
+                }
+                same.Push(icon);
+            }
+        }
+        return _icons.TryGetValue(id, out var found) && found.TryPeek(out var first)
+            ? first
+            : throw new EditException(EditError.NotFound);
+    }
 }

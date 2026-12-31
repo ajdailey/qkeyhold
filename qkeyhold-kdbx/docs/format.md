@@ -70,6 +70,11 @@ Seen with KeePass 2.62 and KeePassXC 2.7.6:
 The writer raises 4.0 to 4.1 for `QualityCheck` in the history and for times of all custom
 data too, so that nothing of 4.1 stands in a 4.0 file but `PreviousParentGroup`.
 
+## Merges by the clients
+
+KeePass and KeePassXC also take the entry changed last as a whole and keep the other version in the history.
+Both open the results of this program; KeePass cuts long histories to the limits when it saves.
+
 ## Key files
 
 "Hash" is the SHA-256 of the whole file. "Another key" means that the program took the

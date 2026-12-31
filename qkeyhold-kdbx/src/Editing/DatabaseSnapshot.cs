@@ -33,11 +33,11 @@ internal static class DatabaseSnapshot
         DateTimeOffset now
     )
     {
-        var meta = Meta(from.Meta);
 #pragma warning disable CA2000 // The database disposes it.
         var own = new SecretPool(new Budget(new KdbxLimits(), CancellationToken.None));
 #pragma warning restore CA2000
-        var header = from.Header;
+        var copy = Of(from, pool, own);
+        var (meta, header) = (copy.Meta, from.Header);
         using (var text = new SecretBuffer())
         {
             var digits = text.GetSpan(_digits);
@@ -59,6 +59,15 @@ internal static class DatabaseSnapshot
                 }
             );
         }
+        return copy;
+    }
+
+    /// <summary>Copies a database that no edit changes meanwhile, without a note.</summary>
+    /// <param name="from">The database.</param>
+    /// <param name="pool">Holds its values.</param>
+    /// <param name="own">Holds what the copy adds; its dispose clears that only.</param>
+    internal static KdbxDatabase Of(KdbxDatabase from, SecretPool pool, SecretPool own)
+    {
         var root = new KdbxRoot
         {
             Group = Group(from.Root.Group),
@@ -76,11 +85,11 @@ internal static class DatabaseSnapshot
             UnknownInnerFields = from.UnknownInnerFields,
             Attachments = from.Attachments,
             ReadOnlyReasons = from.ReadOnlyReasons,
-            Meta = meta,
+            Meta = Meta(from.Meta),
             Root = root,
         };
         copy.ShareUnknown(from);
-        copy.MarkSaved(header);
+        copy.MarkSaved(from.Header);
         return copy;
     }
 
@@ -119,7 +128,8 @@ internal static class DatabaseSnapshot
 
     private static byte Digit(int number) => checked((byte)('0' + number));
 
-    private static KdbxMeta Meta(KdbxMeta from)
+    /// <summary>Copies the settings and shared data.</summary>
+    internal static KdbxMeta Meta(KdbxMeta from)
     {
         var to = new KdbxMeta
         {
@@ -173,7 +183,8 @@ internal static class DatabaseSnapshot
         return to;
     }
 
-    private static KdbxEntry Entry(KdbxEntry from)
+    /// <summary>Copies an entry with its history.</summary>
+    internal static KdbxEntry Entry(KdbxEntry from)
     {
         var to = new KdbxEntry();
         ModelCopy.Copy(from, to);

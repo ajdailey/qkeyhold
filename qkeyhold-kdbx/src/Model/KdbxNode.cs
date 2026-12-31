@@ -18,6 +18,9 @@ public abstract class KdbxNode
     /// the file is read.
     /// </summary>
     internal void ShareUnknown(KdbxNode from) => _unknown = from._unknown;
+
+    /// <summary>Puts a list of its own in place of the unknown elements.</summary>
+    internal void SetUnknown(List<UnknownElement>? elements) => _unknown = elements;
 }
 
 /// <summary>A list in the document, which can hold unknown elements too.</summary>

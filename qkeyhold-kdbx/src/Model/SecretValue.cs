@@ -33,6 +33,12 @@ public sealed class SecretValue
     /// <summary>The number of bytes.</summary>
     public int Length => _bytes.Length;
 
+    /// <summary>Whether a dispose of the database with this pool clears the value.</summary>
+    internal bool IsOf(SecretPool pool) => _pool == pool;
+
+    /// <summary>The same value, marked as protected.</summary>
+    internal SecretValue Protected() => new(_pool, _bytes, isProtected: true);
+
     /// <summary>
     /// Gives the bytes to a function, which copies them into cleared memory only. The database can be
     /// disposed meanwhile: the function still sees the whole value, and the clearing follows it. It may

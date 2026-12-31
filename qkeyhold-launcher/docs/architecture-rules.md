@@ -85,6 +85,16 @@ passes it.
 
 It does not see a copy on the stack, one in single fields, or one another module makes.
 
+## Rules on tables of UUIDs and times
+
+`IdTableRules` reads the compiled code of `qkeyhold-kdbx`.
+
+| Rule | Why |
+|---|---|
+| Each `Dictionary`, `HashSet` and LINQ query with a `Guid` or `DateTime` as key, also inside a structure, takes an `IEqualityComparer`, or the structure has a `GetHashCode` of its own | Whoever made a file chose them, and can give thousands the same hash code. One small file then holds a thread for hours |
+
+It does not see how good the comparer or the hash code is.
+
 ## Rules on calls
 
 `CallRules` reads the calls in the compiled code, `async` bodies, iterators and

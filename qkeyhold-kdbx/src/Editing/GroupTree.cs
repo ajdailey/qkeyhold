@@ -3,8 +3,8 @@ using QKeyhold.Kdbx.Model;
 namespace QKeyhold.Kdbx.Editing;
 
 /// <summary>Finds places among the groups of a database and checks new ones.</summary>
-/// <param name="root">The root group.</param>
-internal sealed class GroupTree(KdbxGroup root)
+/// <param name="database">The database, whose root group a merge replaces.</param>
+internal sealed class GroupTree(KdbxDatabase database)
 {
     /// <summary>
     /// The most groups inside each other after an edit. The reader takes 256 elements, and this leaves an
@@ -13,6 +13,8 @@ internal sealed class GroupTree(KdbxGroup root)
     internal const int MostLevels = 200;
 
     private static readonly int _mostElements = new KdbxLimits().Depth;
+
+    private KdbxGroup Root => database.Root.Group;
 
     /// <summary>Checks that a group can go into another one.</summary>
     internal void CheckMove(KdbxGroup group, KdbxGroup target)
@@ -57,25 +59,25 @@ internal sealed class GroupTree(KdbxGroup root)
 
     /// <summary>Returns the group with an identity, or null.</summary>
     internal KdbxGroup? FindGroup(Guid id) =>
-        id == Guid.Empty ? null : root.WithGroups().FirstOrDefault(group => group.Id == id);
+        id == Guid.Empty ? null : Root.WithGroups().FirstOrDefault(group => group.Id == id);
 
     /// <summary>Returns the group an entry is in; a version of an entry is in none.</summary>
     internal KdbxGroup Parent(KdbxEntry entry) =>
-        root.WithGroups().FirstOrDefault(group => group.EntryList.Contains(entry))
+        Root.WithGroups().FirstOrDefault(group => group.EntryList.Contains(entry))
         ?? throw new EditException(EditError.NotFound);
 
     /// <summary>Returns the parent of a group, which the root group does not have.</summary>
     internal KdbxGroup Parent(KdbxGroup group) =>
-        group == root
+        group == Root
             ? throw new EditException(EditError.RootGroup)
-            : root.WithGroups().FirstOrDefault(each => each.GroupList.Contains(group))
+            : Root.WithGroups().FirstOrDefault(each => each.GroupList.Contains(group))
                 ?? throw new EditException(EditError.NotFound);
 
     /// <summary>The number of groups from the root to a group, both included.</summary>
     internal int Level(KdbxGroup group)
     {
         var level = 1;
-        for (var each = group; each != root; each = Parent(each))
+        for (var each = group; each != Root; each = Parent(each))
         {
             level++;
         }

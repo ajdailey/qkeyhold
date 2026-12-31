@@ -37,7 +37,7 @@ internal sealed class DeletionLog(KdbxDatabase database)
     /// The notes of the earliest deletions. One without a time comes before all others, and equal times
     /// keep the order of the list.
     /// </summary>
-    private static HashSet<KdbxDeletedObject> Oldest(List<KdbxDeletedObject> notes, int count) =>
+    internal static HashSet<KdbxDeletedObject> Oldest(List<KdbxDeletedObject> notes, int count) =>
         count <= 0
             ? []
             : [.. notes.OrderBy(each => each.DeletionTime ?? DateTime.MinValue).Take(count)];

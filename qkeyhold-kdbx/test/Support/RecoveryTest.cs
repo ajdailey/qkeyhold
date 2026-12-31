@@ -98,17 +98,28 @@ public abstract class RecoveryTest : SessionTest
             .Bounded();
     }
 
-    /// <summary>Rings what a task waits for until it ends, but no limit of a lock.</summary>
-    private protected async Task<T> RingAsync<T>(Task<T> task)
+    /// <summary>
+    /// Rings the short waits of a task until it ends. The time stands still, so that no limit of a lock comes
+    /// near, however long the work takes that the lock waits for.
+    /// </summary>
+    private protected Task<T> RingAsync<T>(Task<T> task) =>
+        RingAsync(task, () => Clock.RingUpTo(TimeSpan.FromMilliseconds(100)));
+
+    /// <summary>The same for a task that gives up after a time: it passes by each wait.</summary>
+    private protected Task<T> PassAsync<T>(Task<T> task) =>
+        RingAsync(task, () => Clock.Advance(Clock.UntilNext));
+
+    private async Task<T> RingAsync<T>(Task<T> task, Action ring)
     {
         while (!task.IsCompleted)
         {
             await Wait.Until(() => Clock.Waiting > 0 || task.IsCompleted);
-            if (!task.IsCompleted && Clock.UntilNext <= TimeSpan.FromMilliseconds(100))
+            if (!task.IsCompleted)
             {
-                Clock.Advance(Clock.UntilNext);
+                ring();
             }
-            await Task.Yield();
+            // Without a pause it takes a whole thread while the work it waits for goes on.
+            await Task.Delay(1);
         }
         return await task;
     }

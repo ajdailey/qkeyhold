@@ -6,6 +6,7 @@ internal sealed class TimerClock : TimeProvider
     private readonly Lock _gate = new();
     private readonly List<Timer> _timers = [];
     private TimeSpan _now;
+    private int _rung;
 
     public override long TimestampFrequency => TimeSpan.TicksPerSecond;
 
@@ -17,6 +18,18 @@ internal sealed class TimerClock : TimeProvider
             lock (_gate)
             {
                 return _timers.Count;
+            }
+        }
+    }
+
+    /// <summary>How many timers have rung, for a test that waits until some have.</summary>
+    internal int Rung
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _rung;
             }
         }
     }
@@ -52,6 +65,7 @@ internal sealed class TimerClock : TimeProvider
             _now += time;
             due = [.. _timers.Where(timer => timer.Due <= _now)];
             _timers.RemoveAll(due.Contains);
+            _rung += due.Length;
         }
         foreach (var timer in due)
         {
@@ -67,6 +81,7 @@ internal sealed class TimerClock : TimeProvider
         {
             due = [.. _timers.Where(timer => timer.Wait <= wait)];
             _timers.RemoveAll(due.Contains);
+            _rung += due.Length;
         }
         foreach (var timer in due)
         {

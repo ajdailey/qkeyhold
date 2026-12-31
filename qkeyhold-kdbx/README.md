@@ -10,8 +10,9 @@ the module yet; [`qkeyhold-tool`](../qkeyhold-tool/README.md) does.
 | Namespace | Contents |
 |---|---|
 | `QKeyhold.Kdbx` | `KdbxReader` and `KdbxWriter`, which implement `IDatabaseReader` and `IDatabaseWriter` of `qkeyhold-core`. `KdbxLimits` |
-| `Model` | `KdbxDatabase` and everything a file holds. Other modules read it; only `Editing` changes it |
-| `Editing` | `KdbxEditor`: every change of a database. `DatabaseSnapshot`: a copy for the recovery file |
+| `Model` | `KdbxDatabase` and everything a file holds. Other modules read it; only `Editing` and `Merging` change it |
+| `Editing` | `KdbxEditor`: every change of a database. `DatabaseSnapshot`: a copy for the recovery file and for a merge |
+| `Merging` | `KdbxMerger`, which implements `IDatabaseMerger` of `qkeyhold-core`: a plan and its use |
 | `Format` | Header, dictionaries, key derivation settings, inner header |
 | `Crypto` | Composite key, key files, AES-KDF, the range of Argon2, keys of the file, the inner cipher |
 | `IO` | Blocks, encryption and gzip in both directions, the count of expanded bytes, `SecretBuffer` |
@@ -145,6 +146,31 @@ content after the function has returned. A draft used later throws
   KDBX 4.1, and icons a name only when the caller gives one: both need 4.1.
 - An icon is an image nobody has checked. A decoder needs limits of its own.
 
+## Merging two versions
+
+`KdbxMerger.Plan` compares the open database with another version and makes the whole result, which
+`Apply` puts in place as one edit. [`qkeyhold-core`](../qkeyhold-core/README.md#merging) has the use.
+
+- An entry that was changed in both: the version changed last wins as a whole, and the other one goes into
+  the history. Fields are never mixed.
+- An entry or a group that one version deleted, threw into the recycle bin or moved: the later action wins.
+- Settings, names, icons and custom data: the newer one wins, and what only one version has stays.
+- The limits of the history apply. A version with a wrong clock can win or lose by it.
+
+Before anything changes, the plan names every difference and everything that will be gone, including the
+number of earlier versions that the result does not have.
+
+| No plan | Reason |
+|---|---|
+| `ReadOnly`, `OtherReadOnly` | One of the two has a `ReadOnlyReason` |
+| `RepeatedId` | Two groups or two entries of one version have the same UUID |
+| `RootMoved` | The root group of one is below the root of the other |
+| `TooLarge` | A save of the result would be `TooLarge`, or the memory limit has no room |
+
+`Plan` copies the open database first, and edits wait for that. `Apply` replaces all objects at once: look
+groups and entries up again by their UUID. A cancel ends both and changes nothing. With 100,000 entries in
+each version a plan takes some seconds and up to 2 GiB.
+
 ## Writing a database
 
 `KdbxWriter.Write` takes the database, a stream and a `DerivedKey`: the one `Open`
@@ -216,7 +242,7 @@ These tests check this on Linux:
 
 | Test | Shows |
 |---|---|
-| `KeyMemoryTests` | What stays: searches the memory of a process that opened a database of KDBX 4 or 3.1, saved it, wrote and read a recovery file, and closed it, with collections forced during each key derivation |
+| `KeyMemoryTests` | What stays: searches the memory of a process that opened a database of KDBX 4 or 3.1, merged another version into it, saved it, wrote and read a recovery file, and closed it, with collections forced during each key derivation |
 | `DocumentMemoryTests` | What stays of 900 protected values, plain and encrypted, in KDBX 4 and 3.1: after a close, a cancel, a broken document and a damaged block without compression |
 | `KeyCopyTests` | What was made: holds the garbage collector back and counts the arrays and strings with a secret, short-lived ones included. It does not see stacks and native memory |
 | `GzipEndTests` | What the expansion leaves in native memory after a cancel at the start, in the middle and right before the end, or in a block, after a broken document, after a save that fails or is canceled, and after small contents. Stacks are not searched |

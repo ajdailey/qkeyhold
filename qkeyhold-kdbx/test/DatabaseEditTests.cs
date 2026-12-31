@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using QKeyhold.Core.Databases;
 using QKeyhold.Core.Security;
 using QKeyhold.Kdbx.Editing;
@@ -86,6 +87,91 @@ public sealed class DatabaseEditTests : EditTest
         Assert.All(items, item => Assert.Equal(Clock.Seconds, item.LastModificationTime));
         using var again = Saved.Reopened(database);
         Assert.Empty(ModelComparison.Differences(database, again));
+    }
+
+    /// <summary>
+    /// UUIDs whose hash codes in .NET are equal, as somebody can choose them, take no more comparisons than others.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Many_icons_are_removed_in_one_pass(bool isChosen)
+    {
+        const int count = 2000;
+        Guid[] ids = [.. Enumerable.Range(0, count).Select(Id)];
+        Editor.Change(draft => Add(draft, [1]));
+        var icons = Database.Meta.CustomIcons!.ItemList;
+        var data = icons[0].Data;
+        icons.Clear();
+        icons.AddRange(ids.Select(id => new KdbxIcon { Id = id, Data = data }));
+        Root.EntryList.AddRange(
+            ids.Select(id => new KdbxEntry { Id = Guid.NewGuid(), CustomIcon = id })
+        );
+
+        Editor.Change(draft => Array.ForEach(ids, draft.RemoveIcon));
+
+        Assert.All(Root.Entries, entry => Assert.Null(entry.CustomIcon));
+        Assert.Empty(Database.Meta.CustomIcons.Items);
+        // For each icon two in the draft, one for what shows it, and few more. None says that a list is searched.
+        Assert.InRange(Editor.Ids.Comparisons, count * 3, count * 7 / 2);
+
+        Guid Id(int number) =>
+            isChosen
+                ? new Guid(MemoryMarshal.AsBytes<int>([number, number, 1, 2]))
+                : Guid.NewGuid();
+    }
+
+    /// <summary>A file has a UUID twice. The first one goes, and then the second.</summary>
+    [Fact]
+    public void Icons_with_one_uuid_are_removed_one_by_one()
+    {
+        var id = Guid.NewGuid();
+        Editor.Change(draft =>
+        {
+            Add(draft, [1]);
+            Add(draft, [2]);
+            Add(draft, [3]);
+        });
+        var icons = Database.Meta.CustomIcons!.ItemList;
+        (icons[0].Id, icons[2].Id) = (id, id);
+
+        Editor.Change(draft => draft.RemoveIcon(id));
+        Assert.Equal(
+            [2, 3],
+            Database.Meta.CustomIcons!.Items.Select(icon => icon.Data!.Bytes()[0])
+        );
+
+        Editor.Change(draft =>
+        {
+            draft.RemoveIcon(id);
+            Refused(EditError.NotFound, () => draft.RemoveIcon(id));
+            var added = Add(draft, [4]);
+            draft.RenameIcon(added, "new");
+            draft.RemoveIcon(added);
+        });
+        Assert.Equal(2, Assert.Single(Database.Meta.CustomIcons.Items).Data!.Bytes()[0]);
+    }
+
+    /// <summary>The list is full, and one that is removed makes room for one that is added.</summary>
+    [Fact]
+    public void A_removed_icon_makes_room_in_the_same_edit()
+    {
+        Editor.Change(draft =>
+        {
+            Add(draft, [1]);
+            Add(draft, [2]);
+        });
+        using var full = MockDocument.Open(Saved.File(Database), new KdbxLimits { Objects = 2 });
+        var editor = Mock.Editor(full, Clock);
+        Refused(EditError.TooLarge, () => editor.Change(draft => Add(draft, [3])));
+
+        editor.Change(draft =>
+        {
+            draft.RemoveIcon(full.Meta.CustomIcons!.Items[0].Id!.Value);
+            Add(draft, [3]);
+        });
+
+        Assert.Equal([2, 3], full.Meta.CustomIcons!.Items.Select(icon => icon.Data!.Bytes()[0]));
     }
 
     [Fact]

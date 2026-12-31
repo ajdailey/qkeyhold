@@ -26,6 +26,15 @@ internal sealed record SessionVersion(
 internal sealed record SessionTarget(DerivedKey Key, DatabaseStamp Stamp);
 
 /// <summary>
+/// The key of a version that another program wrote with a new salt, cost, password or key file, and that a
+/// merge took over. The file has it until the next save.
+/// </summary>
+/// <param name="Key">The key.</param>
+/// <param name="Changed">When its password or key file changed last.</param>
+/// <param name="IsOther">Whether password and key file are others than those of the session.</param>
+internal sealed record SessionFileKey(DerivedKey Key, DateTime? Changed, bool IsOther);
+
+/// <summary>
 /// The database of a session, its key and the version it is based on. <see cref="Dispose"/>,
 /// <see cref="End"/>, <see cref="HasUnsavedChanges"/>, <see cref="Targets"/>, <see cref="Copy"/> and the two
 /// states are callable from any thread, the rest from the one operation that runs.
@@ -50,6 +59,9 @@ internal sealed class SessionState : IDisposable
 
     /// <summary>The key of the change that runs, until its save has ended.</summary>
     private DerivedKey? _next;
+
+    /// <summary>The key of the file in place, when it is not that of the session.</summary>
+    private SessionFileKey? _fileKey;
 
     /// <summary>The time of the last change of the key before the one that runs, or null without one.</summary>
     private KeyTime? _before;
@@ -128,9 +140,33 @@ internal sealed class SessionState : IDisposable
     internal bool HasUnsavedChanges =>
         IsUnsettled || Interlocked.Read(ref _savedRevision) != Database.Revision;
 
+    /// <summary>How much operations hold, for tests.</summary>
+    internal int Held
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _held.Count;
+            }
+        }
+    }
+
+    /// <summary>The key of the file in place, when it is not that of the session, else null.</summary>
+    internal SessionFileKey? FileKey
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _fileKey;
+            }
+        }
+    }
+
     /// <summary>
-    /// The keys that a file with the edits needs: that of the session, and that of a change which runs or
-    /// whose version is not known to be in place.
+    /// The keys that a file with the edits needs: that of the session, that of the file in place, and that of
+    /// a change which runs or whose version is not known to be in place.
     /// </summary>
     internal IReadOnlyList<SessionTarget> Targets
     {
@@ -141,10 +177,20 @@ internal sealed class SessionState : IDisposable
                 var own = new SessionTarget(Key, Stamp!);
                 lock (_gate)
                 {
-                    return _next is { } next ? [own, own with { Key = next }]
-                        : _unsettled is { } open && open.Key != Key
-                            ? [own, new SessionTarget(open.Key, open.Stamp)]
-                        : [own];
+                    List<SessionTarget> targets = [own];
+                    if (_fileKey is { } file)
+                    {
+                        targets.Add(own with { Key = file.Key });
+                    }
+                    if (_next is { } next)
+                    {
+                        targets.Add(own with { Key = next });
+                    }
+                    else if (_unsettled is { } open && open.Key != Key)
+                    {
+                        targets.Add(new SessionTarget(open.Key, open.Stamp));
+                    }
+                    return targets;
                 }
             }
         }
@@ -174,6 +220,10 @@ internal sealed class SessionState : IDisposable
                 {
                     copy.KeyChanged = before.Time;
                 }
+            }
+            else if (copy is not null && FileKey is { } file && target.Key == file.Key)
+            {
+                copy.KeyChanged = file.Changed;
             }
             return copy;
         }
@@ -264,6 +314,9 @@ internal sealed class SessionState : IDisposable
             lock (_gate)
             {
                 (_unsettled, _next) = (null, null);
+                // The file has the key of this version now.
+                _fileKey?.Key.Dispose();
+                _fileKey = null;
                 if (version.Key != Key)
                 {
                     // After a dispose both are cleared.
@@ -300,6 +353,49 @@ internal sealed class SessionState : IDisposable
             {
                 Database.KeyChanged = version.KeyChanged;
                 version.Key.Dispose();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Goes on from a version of another program that the database holds now. A version in doubt is none any
+    /// more, and its key goes.
+    /// </summary>
+    /// <param name="stamp">The version.</param>
+    /// <param name="file">Its key, which this object owns now, or null when it is that of the session.</param>
+    /// <param name="key">The version whose key the session has from here on.</param>
+    internal void Rebase(DatabaseStamp stamp, SessionFileKey? file, MergeSide key)
+    {
+        lock (_moment)
+        {
+            SessionVersion? open;
+            lock (_gate)
+            {
+                (open, _unsettled) = (_unsettled, null);
+            }
+            Stamp = stamp;
+            if (open is not null && open.Key != Key)
+            {
+                if (key == MergeSide.Open)
+                {
+                    Database.KeyChanged = open.KeyChanged;
+                }
+                open.Key.Dispose();
+            }
+            lock (_gate)
+            {
+                _fileKey?.Key.Dispose();
+                _fileKey = key == MergeSide.Open ? file : null;
+                if (file is not null && key == MergeSide.Other)
+                {
+                    Key.Dispose();
+                    Key = file.Key;
+                }
+                if (_isClosed)
+                {
+                    // It came after everything else was cleared.
+                    file?.Key.Dispose();
+                }
             }
         }
     }
@@ -365,6 +461,7 @@ internal sealed class SessionState : IDisposable
             Key.Dispose();
             _unsettled?.Key.Dispose();
             _next?.Dispose();
+            _fileKey?.Key.Dispose();
             _held.ForEach(each => each.Dispose());
             _held.Clear();
         }
@@ -382,7 +479,11 @@ internal sealed class SessionState : IDisposable
         {
             lock (state._gate)
             {
-                state._held.RemoveAll(secrets.Contains);
+                // Once each: another one can hold the same.
+                foreach (var each in secrets)
+                {
+                    state._held.Remove(each);
+                }
             }
         }
     }

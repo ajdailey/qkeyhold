@@ -16,6 +16,9 @@ public sealed record DatabaseServices(
 {
     /// <summary>Keeps edits that are not saved, or null for none.</summary>
     public RecoveryFolder? Recovery { get; init; }
+
+    /// <summary>Merges versions, or null when no session does.</summary>
+    public IDatabaseMerger? Merger { get; init; }
 }
 
 /// <summary>
@@ -411,6 +414,63 @@ public sealed class DatabaseSession : IDisposable
     /// </returns>
     public Task<VersionResult?> WaitForChangeAsync(CancellationToken cancel) =>
         _watch.WaitAsync(cancel);
+
+    /// <summary>
+    /// Reads the version that another program saved, and plans its merge into the open database. Nothing
+    /// changes, and edits can go on. Ask the user before <see cref="ApplyMergeAsync"/>.
+    /// </summary>
+    /// <param name="password">
+    /// The password of the other version, or null; the caller keeps and disposes it. Without password and key
+    /// file the key of the session is tried, and <see cref="MergeResult.NeedsKey"/> asks for them.
+    /// </param>
+    /// <param name="keyFile">Its key file, or null.</param>
+    /// <param name="limits">The most the key derivation may cost.</param>
+    /// <param name="cancel">Ends the work.</param>
+    /// <exception cref="InvalidOperationException">The services have no merger, or another operation runs.</exception>
+    /// <exception cref="ObjectDisposedException">The session ended.</exception>
+    public async Task<MergeResult> PlanMergeAsync(
+        SecretText? password,
+        SteadyFile? keyFile,
+        KeyDerivationLimits limits,
+        CancellationToken cancel
+    )
+    {
+        using var use = _use.Take();
+        return await new SessionMerger(_services, Reference, _state, _saver)
+            .PlanAsync(password, keyFile, limits, cancel)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Merges as planned, as one unsaved edit, and disposes the plan. From then on the session is based on
+    /// the version it merged: the next save replaces that one without a question, and still asks about a
+    /// later one. Call <see cref="SaveAsync(bool, CancellationToken)"/> right after when the user wanted to
+    /// save.
+    /// </summary>
+    /// <param name="merge">A plan of this session.</param>
+    /// <param name="key">
+    /// The version whose password and key file the database has from here on; cipher, compression and key
+    /// derivation go with them. Ask the user when <see cref="SessionMerge.HasOtherKey"/>, else give
+    /// <see cref="MergeSide.Open"/>. Until the next save the file has its own, and a lock keeps the edits for
+    /// both.
+    /// </param>
+    /// <param name="cancel">Ends the work. The database is as before then.</param>
+    /// <returns>
+    /// Anything but <see cref="MergeOutcome.Applied"/> changed nothing, and the caller disposes the plan.
+    /// </returns>
+    /// <exception cref="InvalidOperationException">An edit or another operation runs.</exception>
+    /// <exception cref="ObjectDisposedException">The session ended, or the plan was disposed.</exception>
+    public async Task<MergeOutcome> ApplyMergeAsync(
+        SessionMerge merge,
+        MergeSide key,
+        CancellationToken cancel
+    )
+    {
+        using var use = _use.Take();
+        return await new SessionMerger(_services, Reference, _state, _saver)
+            .ApplyAsync(merge, key, cancel)
+            .ConfigureAwait(false);
+    }
 
     internal DatabaseServices Services => _services;
 

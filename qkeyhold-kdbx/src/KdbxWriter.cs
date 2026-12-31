@@ -22,7 +22,7 @@ public sealed class KdbxWriter : IDatabaseWriter
     private const int KeyBytes = 32;
 
     /// <summary>The length the format recommends for ChaCha20.</summary>
-    private const int InnerKeyBytes = 64;
+    internal const int InnerKeyBytes = 64;
 
     private readonly KeyDerivationRunner _derivation;
     private readonly IStreamCiphers _ciphers;
@@ -239,6 +239,21 @@ public sealed class KdbxWriter : IDatabaseWriter
         using var innerKey = new SecretBytes(InnerKeyBytes);
         RandomNumberGenerator.Fill(innerKey.Span);
         using var cipher = InnerCipher.Start(_ciphers, InnerCipherKind.ChaCha20, innerKey.Span);
+        WriteContent(database, output, innerKey, cipher);
+    }
+
+    /// <summary>Writes the inner header and the document.</summary>
+    /// <param name="database">The database.</param>
+    /// <param name="output">The content; it counts against the limits.</param>
+    /// <param name="innerKey">The key of the protected values.</param>
+    /// <param name="cipher">Their key stream.</param>
+    internal static void WriteContent(
+        KdbxDatabase database,
+        ContentOutput output,
+        SecretBytes innerKey,
+        IStreamCipher cipher
+    )
+    {
         var attachments = Attachments(database);
         InnerHeaderWriter.Write(
             output,

@@ -4,6 +4,7 @@ using QKeyhold.Core.IO;
 using QKeyhold.Core.Security;
 using QKeyhold.Core.Storage;
 using QKeyhold.Core.Util.Os;
+using QKeyhold.Kdbx.Merging;
 using QKeyhold.Kdbx.Model;
 
 namespace QKeyhold.Kdbx.Tests.Support;
@@ -20,6 +21,8 @@ public abstract class SessionTest : IDisposable
     private protected HookedWriter Writer { get; } = new();
 
     private protected HookedReader Reader { get; } = new();
+
+    private protected HookedMerger Merger { get; } = new();
     private protected LocalStore Store { get; }
 
     private protected TimerClock Clock { get; } = new();
@@ -46,7 +49,11 @@ public abstract class SessionTest : IDisposable
         {
             Clock = Clock,
         };
-        Services = new DatabaseServices(Reader, Writer, Store) { Recovery = Recovery };
+        Services = new DatabaseServices(Reader, Writer, Store)
+        {
+            Recovery = Recovery,
+            Merger = Merger,
+        };
     }
 
     private protected static CancellationToken Cancel => TestContext.Current.CancellationToken;
@@ -203,6 +210,74 @@ internal sealed class HookedWriter : IDatabaseWriter
     }
 }
 
+/// <summary>The merger, with something of the test around each plan and in the middle of a change.</summary>
+internal sealed class HookedMerger : IDatabaseMerger
+{
+    private readonly KdbxMerger _merger = new();
+
+    /// <summary>Gets the other version.</summary>
+    internal Action<IOpenDatabase>? Before { get; set; }
+
+    internal Action? After { get; set; }
+
+    internal Action? BeforeApply { get; set; }
+
+    internal Action? BeforeAdopt { get; set; }
+
+    public MergePlanResult Plan(
+        IOpenDatabase database,
+        IOpenDatabase other,
+        CancellationToken cancel
+    )
+    {
+        Before?.Invoke(other);
+        var result = _merger.Plan(database, other, cancel);
+        After?.Invoke();
+#pragma warning disable CA2000 // The receiver disposes it.
+        return result is MergePlanResult.Planned(var plan)
+            ? new MergePlanResult.Planned(new HookedPlan(this, plan))
+            : result;
+#pragma warning restore CA2000
+    }
+
+    private sealed class HookedPlan(HookedMerger merger, IMergePlan plan) : IMergePlan
+    {
+        public IReadOnlyList<MergeItem> Items => plan.Items;
+
+        public IReadOnlyList<MergeSetting> Settings => plan.Settings;
+
+        public bool IsEmpty => plan.IsEmpty;
+
+        public bool ChangesDatabase => plan.ChangesDatabase;
+
+        public bool HasOtherRoot => plan.HasOtherRoot;
+
+        public DateTime? OtherKeyChanged => plan.OtherKeyChanged;
+
+        public MergeOutcome Apply(
+            MergeSide key,
+            bool isEdit,
+            Action adopt,
+            CancellationToken cancel
+        )
+        {
+            merger.BeforeApply?.Invoke();
+            return plan.Apply(
+                key,
+                isEdit,
+                () =>
+                {
+                    merger.BeforeAdopt?.Invoke();
+                    adopt();
+                },
+                cancel
+            );
+        }
+
+        public void Dispose() => plan.Dispose();
+    }
+}
+
 /// <summary>The reader, with something of the test in the place of what it opens.</summary>
 internal sealed class HookedReader : IDatabaseReader
 {
@@ -232,11 +307,21 @@ internal sealed class HookedReader : IDatabaseReader
     public OpenResult Open(Stream file, DerivedKey key, CancellationToken cancel) =>
         Count(Before?.Invoke() ?? _reader.Open(file, key, cancel));
 
+    /// <summary>Runs before a password is checked against a key.</summary>
+    internal Action? BeforeCheck { get; set; }
+
+    /// <summary>What a check of a password against a key fails with, or null for the real one.</summary>
+    internal Func<DerivedKey, DatabaseError?>? CheckFailure { get; set; }
+
     public DatabaseError? Check(
         DatabaseCredentials credentials,
         DerivedKey key,
         CancellationToken cancel
-    ) => _reader.Check(credentials, key, cancel);
+    )
+    {
+        BeforeCheck?.Invoke();
+        return CheckFailure?.Invoke(key) ?? _reader.Check(credentials, key, cancel);
+    }
 
     /// <summary>Runs before the start of a file is looked at.</summary>
     internal Action? BeforeFits { get; set; }
