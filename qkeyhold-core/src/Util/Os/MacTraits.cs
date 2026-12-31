@@ -12,6 +12,12 @@ public sealed class MacTraits : UnixTraits
     /// <inheritdoc/>
     public override bool HasCommandKey => true;
 
+    /// <inheritdoc/>
+    public override bool DeadKeysNeedInputMethod => true;
+
+    /// <inheritdoc/>
+    protected override ISecureInput SecureInput => new MacSecureInput();
+
     private static readonly MacFile _files = new();
 
     private protected override UnixFile Files => _files;

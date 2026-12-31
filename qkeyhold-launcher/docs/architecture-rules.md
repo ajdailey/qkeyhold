@@ -21,6 +21,8 @@ loosen a rule to pass a build.
 | No `Array.Clear`: `CryptographicOperations.ZeroMemory` clears | The compiler may leave out a clearing nobody reads after. It does not see `Span.Clear`, `Array.Fill` or a loop: do not use them for a secret either |
 | Nothing reads `FileStream.Name` | A stream made from a handle, as `OsTraits.OpenOwnerOnly` returns on Windows, has no path there |
 | Avalonia's `Dispatcher` only in `AvaloniaUiDispatcher` | One route onto the UI thread |
+| `QKeyhold.Ui.Secrets` depends on no other QKeyhold namespace than `QKeyhold.Core.Security` and `QKeyhold.Core.Util.Os` | Another program can take the control for passwords as it is |
+| No `PasswordChar` or `RevealPassword` on a `TextBox`, in code or a view file | A text box keeps its text in strings, which cannot be cleared. Use `SecretField` |
 
 `SecurityRules` checks what shipped code may call. Samples that break each rule
 prove that it finds them.
@@ -36,14 +38,16 @@ prove that it finds them.
 | Nothing pins an existing object: no `Memory.Pin`, `ReadOnlyMemory.Pin`, `MemoryHandle`, `GCHandle` or `fixed`, platform code included. The one exception is `Memory.Pin` in `PinnedText` of `qkeyhold-kdbx`. `PinRules` checks calls, types and variables | A buffer of our own is allocated pinned. The XML parser of .NET allocates its text buffer itself, so one class pins and clears that |
 | No code loaded, created or called by name | A name from data could choose it, and a native build cannot run it |
 
-`SecretRules` reads names and types, fields of `async` bodies and lambdas included.
+`SecretRules` reads names, types and compiled code, `async` bodies and lambdas included.
 Samples break each rule.
 
 | Rule | Why |
 |---|---|
 | No field, parameter, property or result with `password`, `passphrase`, `passcode`, `secret`, `MasterKey`, `PrivateKey`, `pass` or `pwd` in its name is a `string` | A string cannot be cleared |
+| No method reads a string of an Avalonia control and makes a `SecretText`. A string handed to another method first is not found | The string stays in memory. Use `SecretField` |
+| Each UI loop runs after `SecureKeyboard.Start`, inside a `finally` that ends it, and nothing ends it before the loop | Without the start, other programs on macOS can read typed passwords; without the end, the switch can stay on |
 
-The rule goes by names, so a secret in a variable called `text` passes it.
+The first rule goes by names, so a secret in a variable called `text` passes it.
 
 `StringRules` reads the calls in the compiled code. Every call into another module that
 returns a string counts: a list of strings, a result of type `object`, a string parameter
@@ -97,7 +101,7 @@ It does not see how good the comparer or the hash code is.
 
 ## Rules on calls
 
-`CallRules` reads the calls in the compiled code, `async` bodies, iterators and
+`CallRules` reads the calls and the uses of fields in the compiled code, `async` bodies, iterators and
 lambdas included. In an `async` body it skips the one `GetResult` that belongs to
 each `await`.
 

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using QKeyhold.Core.Util.Os;
 
 namespace QKeyhold.Ui;
 
@@ -15,7 +16,14 @@ public sealed partial class QKeyholdApplication : Application
 
     /// <summary>Creates the application.</summary>
     /// <param name="mainWindow">Composes the main window, once the toolkit is ready.</param>
-    public QKeyholdApplication(Func<Window> mainWindow) => _mainWindow = mainWindow;
+    /// <param name="keyboard">
+    /// Shows that typed passwords are kept from other programs. The caller ends it after the UI loop.
+    /// </param>
+    public QKeyholdApplication(Func<Window> mainWindow, SecureKeyboardUse keyboard)
+    {
+        ArgumentNullException.ThrowIfNull(keyboard);
+        _mainWindow = mainWindow;
+    }
 
     /// <inheritdoc/>
     public override void Initialize() => AvaloniaXamlLoader.Load(this);

@@ -185,4 +185,34 @@ public enum UiText
 
     /// <summary>A drive does not store who may read a file; 0 is the folder.</summary>
     NoticeNoAccessRights,
+
+    /// <summary>The name of the switch that shows a hidden text.</summary>
+    SecretShow,
+
+    /// <summary>Pastes into a hidden field.</summary>
+    SecretPaste,
+
+    /// <summary>For a screen reader: a hidden field shows its text.</summary>
+    SecretShown,
+
+    /// <summary>A warning beside a hidden field.</summary>
+    SecretCapsLock,
+
+    /// <summary>A hidden field refused a text; 0 is its largest length.</summary>
+    SecretTooLong,
+
+    /// <summary>A hidden field refused a paste.</summary>
+    SecretSeveralLines,
+
+    /// <summary>A hidden field refused a text with a control character.</summary>
+    SecretControlCharacter,
+
+    /// <summary>A hidden field holds characters such as a zero-width space.</summary>
+    SecretInvisible,
+
+    /// <summary>A hidden field could not paste.</summary>
+    SecretClipboardFailed,
+
+    /// <summary>A hidden field lost its text because it left its window.</summary>
+    SecretLost,
 }

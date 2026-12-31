@@ -6,16 +6,16 @@ using Mono.Cecil.Cil;
 
 namespace QKeyhold.Launcher.Tests;
 
-/// <summary>A call in the compiled code.</summary>
+/// <summary>A call or a use of a field in the compiled code.</summary>
 /// <param name="Type">The full name of the outermost type that makes it.</param>
 /// <param name="Method">
 /// The method of the source that makes it, also from a lambda, a local function or an
 /// <c>async</c> body.
 /// </param>
-/// <param name="Target">What it calls, as <c>Namespace.Type::Method</c>.</param>
+/// <param name="Target">What it uses, as <c>Namespace.Type::Member</c>.</param>
 /// <param name="Result">
 /// The full names of what the call returns and of its parameters by reference, with the type arguments
-/// in place. Of the constructors, only those of a string return something.
+/// in place. Of the constructors, only those of a string return something. Empty for a field.
 /// </param>
 /// <param name="IsOwn">Whether the target is in the same assembly.</param>
 /// <param name="IsGenerated">Whether the compiler wrote the calling method, as for a record.</param>
@@ -36,32 +36,43 @@ internal sealed record CompiledCall(
 internal static partial class CompiledCode
 {
     /// <summary>
-    /// Returns every call, object creation and method reference, and each cast to a string as
-    /// <c>System.String::cast</c>. Left out is the <c>GetResult</c>
-    /// each <c>await</c> becomes, which runs once the task is complete.
+    /// Returns every call, object creation, method reference and use of a field, and each cast to a
+    /// string as <c>System.String::cast</c>. Left out is the <c>GetResult</c> each <c>await</c>
+    /// becomes, which runs once the task is complete.
     /// </summary>
     internal static IReadOnlyList<CompiledCall> Calls(Assembly assembly)
+    {
+        return Read(assembly, methods =>
+            methods.SelectMany(method =>
+                Targets(method)
+                    .Select(target => new CompiledCall(
+                        Outermost(method.DeclaringType).FullName,
+                        Named(method),
+                        target.Name,
+                        target.Result,
+                        target.IsOwn,
+                        method.CustomAttributes.Any(attribute =>
+                            attribute.AttributeType.Name == "CompilerGeneratedAttribute"
+                        )
+                    ))
+            )
+        );
+    }
+
+    /// <summary>Looks at every method with a body.</summary>
+    /// <param name="assembly">The assembly.</param>
+    /// <param name="find">Returns what it finds.</param>
+    internal static IReadOnlyList<T> Read<T>(
+        Assembly assembly,
+        Func<IEnumerable<MethodDefinition>, IEnumerable<T>> find
+    )
     {
         using var module = ModuleDefinition.ReadModule(assembly.Location);
         return
         [
-            .. module
-                .GetTypes()
-                .SelectMany(type => type.Methods)
-                .Where(method => method.HasBody)
-                .SelectMany(method =>
-                    Targets(method)
-                        .Select(target => new CompiledCall(
-                            Outermost(method.DeclaringType).FullName,
-                            Named(method),
-                            target.Name,
-                            target.Result,
-                            target.IsOwn,
-                            method.CustomAttributes.Any(attribute =>
-                                attribute.AttributeType.Name == "CompilerGeneratedAttribute"
-                            )
-                        ))
-                ),
+            .. find(
+                module.GetTypes().SelectMany(type => type.Methods).Where(method => method.HasBody)
+            ),
         ];
     }
 
@@ -74,11 +85,19 @@ internal static partial class CompiledCode
         $"{Outermost(type).FullName["QKeyhold.".Length..]}#{type.Name}";
 
     /// <summary>
-    /// Names what an instruction calls. <c>ToString</c> on a structure is a call of
+    /// Names what an instruction uses. <c>ToString</c> on a structure is a call of
     /// <c>System.Object</c> behind a prefix with the type.
     /// </summary>
     private static (string Name, string Result, bool IsOwn) Target(Instruction instruction)
     {
+        if (instruction.Operand is FieldReference field)
+        {
+            return (
+                $"{field.DeclaringType.FullName}::{field.Name}",
+                "",
+                field.DeclaringType.GetElementType().Scope is ModuleDefinition
+            );
+        }
         if (instruction.Operand is not MethodReference target)
         {
             return ("System.String::cast", "System.String", false);
@@ -134,7 +153,8 @@ internal static partial class CompiledCode
     {
         var targets = method
             .Body.Instructions.Where(instruction =>
-                instruction.Operand is MethodReference || IsCastToString(instruction)
+                instruction.Operand is MethodReference or FieldReference
+                || IsCastToString(instruction)
             )
             .Select(Target)
             .ToList();

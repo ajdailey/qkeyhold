@@ -1,5 +1,6 @@
 using Avalonia;
 using QKeyhold.App.I18n;
+using QKeyhold.Core.Util.Os;
 using QKeyhold.Ui;
 using QKeyhold.Ui.Dialogs;
 
@@ -43,13 +44,18 @@ internal static class StartFailure
         e.GetType() == typeof(Exception) && e.Message == "XOpenDisplay failed";
 
     /// <summary>Shows a message in a window of its own.</summary>
-    internal static void ShowWindow(string message) =>
+    internal static void ShowWindow(string message)
+    {
+        // The window has no field for a password, so a failure needs no word.
+        using var keyboard = OsTraits.Current.SecureKeyboard.Start(_ => { });
         AppBuilder
             .Configure(() =>
-                new QKeyholdApplication(() =>
-                    new MessageWindow(Messages.Get(UiText.StartFailedTitle), message)
+                new QKeyholdApplication(
+                    () => new MessageWindow(Messages.Get(UiText.StartFailedTitle), message),
+                    keyboard
                 )
             )
             .UsePlatformDetect()
             .StartWithClassicDesktopLifetime([]);
+    }
 }

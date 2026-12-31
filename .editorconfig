@@ -32,6 +32,10 @@ dotnet_diagnostic.CA1848.severity = none
 dotnet_diagnostic.CA1873.severity = none
 # Only a library called from another synchronization context needs ConfigureAwait.
 dotnet_diagnostic.CA2007.severity = none
+# Whoever loads a stored password has to look at the result: after a refusal the field holds
+# another text.
+dotnet_diagnostic.CA1806.severity = warning
+dotnet_code_quality.CA1806.additional_use_results_methods = M:QKeyhold.Ui.Secrets.SecretField.Load(System.ReadOnlySpan{System.Char})
 
 # Private fields are _camelCase.
 dotnet_naming_rule.private_fields.symbols = private_fields

@@ -87,6 +87,20 @@ public sealed class ArchitectureTests
                 .ResideInNamespaceMatching(@"^QKeyhold\.App\.Controller(\.|$)")
         );
 
+    /// <summary>Another program can then take the folder as it is.</summary>
+    [Fact]
+    public void The_secret_field_stands_alone() =>
+        Check(
+            Types()
+                .That()
+                .ResideInNamespace("QKeyhold.Ui.Secrets")
+                .Should()
+                .NotDependOnAnyTypesThat()
+                .ResideInNamespaceMatching(
+                    @"^QKeyhold\.(?!(Core\.(Security|Util\.Os)|Ui\.Secrets)$)"
+                )
+        );
+
     [Fact]
     public void Only_the_os_seam_reads_the_operating_system() =>
         Check(

@@ -82,24 +82,37 @@ internal static class Gui
         );
         ShutdownHook? hook = null;
         int status;
-        try
-        {
-            status = AppBuilder
-                .Configure(() =>
-                    new QKeyholdApplication(() => ComposeMainWindow(services, out hook))
+        using (
+            var keyboard = os.SecureKeyboard.Start(reason =>
+                log.LogWarning(
+                    "Other programs can read typed passwords, as secure entry failed: {Reason}",
+                    reason
                 )
-                .UsePlatformDetect()
-                .StartWithClassicDesktopLifetime([]);
-        }
-        catch (Exception e) when (StartFailure.IsMissingDisplay(e))
+            )
+        )
         {
-            // Below the default level: the user gets the message and no stack trace.
-            log.LogInformation(e, "No display");
-            return StartFailure.Report(
-                Messages.Get(UiText.StartNoDisplay),
-                Console.Error,
-                window: null
-            );
+            try
+            {
+                status = AppBuilder
+                    .Configure(() =>
+                        new QKeyholdApplication(
+                            () => ComposeMainWindow(services, out hook),
+                            keyboard
+                        )
+                    )
+                    .UsePlatformDetect()
+                    .StartWithClassicDesktopLifetime([]);
+            }
+            catch (Exception e) when (StartFailure.IsMissingDisplay(e))
+            {
+                // Below the default level: the user gets the message and no stack trace.
+                log.LogInformation(e, "No display");
+                return StartFailure.Report(
+                    Messages.Get(UiText.StartNoDisplay),
+                    Console.Error,
+                    window: null
+                );
+            }
         }
         // The UI loop has ended, so blocking this thread holds nothing up; CloseAsync never
         // resumes on it.

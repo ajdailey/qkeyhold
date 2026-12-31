@@ -14,6 +14,7 @@ public sealed class OsTraitsTests : IDisposable
     {
         Assert.Equal([false, false, true], All.Select(os => os.HasCommandKey));
         Assert.Equal([false, false, true], All.Select(os => os.HasApplicationMenu));
+        Assert.Equal([false, false, true], All.Select(os => os.DeadKeysNeedInputMethod));
     }
 
     [Theory]

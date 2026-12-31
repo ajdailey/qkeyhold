@@ -23,6 +23,9 @@ public sealed class CallRules
 
     private const string _clearing = @"^System\.Array::Clear$";
 
+    private const string _hiddenText =
+        @"^Avalonia\.Controls\.TextBox::(set_)?(PasswordChar|RevealPassword)(Property)?$";
+
     private static readonly Assembly[] _samples = [typeof(CallRuleSamples).Assembly];
 
     [Fact]
@@ -73,6 +76,10 @@ public sealed class CallRules
     public void Arrays_are_cleared_by_the_method_for_secrets() =>
         Assert.Empty(Find(Shipped.All, _clearing));
 
+    /// <summary>A text box keeps its text in strings. A secret goes into a <c>SecretField</c>.</summary>
+    [Fact]
+    public void No_text_box_hides_its_text() => Assert.Empty(Find(Shipped.All, _hiddenText));
+
     [Fact]
     public void Only_an_event_handler_is_async_void() => Assert.Empty(AsyncVoid(Shipped.All));
 
@@ -82,6 +89,7 @@ public sealed class CallRules
     [InlineData(_files, "Files")]
     [InlineData(_streamNames, "Names")]
     [InlineData(_clearing, "Clears")]
+    [InlineData(_hiddenText, "Hides")]
     public void Each_call_rule_finds_every_sample_that_breaks_it(string rule, string prefix) =>
         Assert.Equal(
             Samples(prefix),

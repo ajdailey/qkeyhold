@@ -13,9 +13,12 @@ The Avalonia views: `QKeyholdApplication`, `MainWindow`, `AboutDialog`,
 - `Platform.Desktop` calls the clipboard, the file manager and the browser through
   `UiTasks`, which logs a failure and calls back. The Copy buttons of the dialogs use
   it too, as does the link in `AboutDialog`; their notice shows in the main window.
-- `QuestionPanel` copies an answer from its text box to a `SecretText`. The text box
-  holds a `string`, which cannot be cleared; the owner of the panel empties the box at
-  once with `Clear`.
+- `QuestionPanel` has a `SecretField` for each label of a `QuestionForm`, and is their owner: an
+  answer waits for a running paste, and no text stays in a field after an answer, `Clear` or a
+  failure. The receiver disposes the answers; the panel does when the receiver throws. A lock
+  calls `Clear` before it removes the panel. A field that lost its text has to be filled in again.
+- `Secrets` holds `SecretField`, the control for typing and showing a secret, with a
+  [README of its own](src/Secrets/README.md). `QuestionPanel` uses it.
 - The window looks up each key in `Keymap` before the focused control gets it;
   `KeyMapper` translates the event.
 - `AltTap` gives Alt to a control that reads it itself, except for a tap of the left Alt
@@ -31,3 +34,4 @@ The Avalonia views: `QKeyholdApplication`, `MainWindow`, `AboutDialog`,
 
 Tests run on Avalonia's headless platform, with the real windows and
 `MainController`. They draw with Skia, which needs an installed font.
+`SecretMemoryTests` needs Linux, which shows a program its own memory.

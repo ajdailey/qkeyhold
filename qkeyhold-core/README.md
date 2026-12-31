@@ -4,7 +4,7 @@ Types with no user interface and no Avalonia reference.
 
 | Namespace | Contents |
 |---|---|
-| `Util.Os` | `OsTraits`: what differs by operating system, one class per system: settings folder, cursor, modifier key, file sharing, owner-only files and folders. `OsTraits.Current` is the only reader of the running system's identity |
+| `Util.Os` | `OsTraits`: what differs by operating system, one class per system: settings folder, cursor, modifier key, input method, secure keyboard entry, file sharing, owner-only files and folders. `OsTraits.Current` is the only reader of the running system's identity |
 | `Util` | `HostText`: makes untrusted text safe to show and log |
 | `Config` | `SettingsLocation`: which folder holds the settings |
 | `Concurrency` | `Workers`: starts, cancels and awaits every background task |
@@ -361,6 +361,11 @@ Each has one owner. Use and dispose it on one thread, and hold it in a `using` w
 `Span` is in use: a dispose or the garbage collector would otherwise clear the memory
 during the read, without an error. `SecretBytes.Copy` is the exception: it can meet a
 dispose on another thread, and returns every byte or throws.
+
+`OsTraits.SecureKeyboard` keeps typed keys from other programs on macOS while a field for
+a secret needs it. It does nothing before `Start`. Disposing the result of `Start` turns it off;
+[secure keyboard entry](../qkeyhold-ui-avalonia/src/Secrets/README.md#secure-keyboard-entry)
+has the details.
 
 ## Reading a database
 

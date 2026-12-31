@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using Avalonia.Controls;
+using Avalonia.Styling;
 
 namespace QKeyhold.Launcher.Tests;
 
@@ -138,6 +140,19 @@ internal static class CallRuleSamples
         await Task.Yield();
         Array.Clear(text, 0, 1);
     }
+
+    internal static object HidesByCharacter() => new TextBox { PasswordChar = '*' };
+
+    internal static async Task HidesInAsync(TextBox box)
+    {
+        await Task.Yield();
+        box.RevealPassword = false;
+    }
+
+    internal static void HidesByProperty(TextBox box) =>
+        box.SetValue(TextBox.PasswordCharProperty, '*');
+
+    internal static object HidesByStyle() => new Setter(TextBox.PasswordCharProperty, '*');
 
     internal static async Task<int> AllowedAwaits(Task task, Task<int> value, Process process)
     {

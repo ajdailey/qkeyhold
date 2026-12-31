@@ -8,11 +8,14 @@ using QKeyhold.App.I18n;
 using QKeyhold.App.View;
 using QKeyhold.Core.Security;
 using QKeyhold.Ui.Dialogs;
+using QKeyhold.Ui.Tests.Secrets;
 
 namespace QKeyhold.Ui.Tests.Dialogs;
 
+/// <summary>What the panel shows, and its keys.</summary>
 public sealed class QuestionPanelTests : IDisposable
 {
+    private readonly SecretBuffers _buffers = new();
     private readonly List<IReadOnlyList<SecretText>?> _answers = [];
     private Window? _window;
 
@@ -23,24 +26,23 @@ public sealed class QuestionPanelTests : IDisposable
             secret.Dispose();
         }
         _window?.Close();
+        _buffers.Dispose();
     }
 
     [AvaloniaFact]
-    public void Enter_sends_what_was_typed_and_a_secret_field_shows_none_of_it()
+    public void Enter_sends_what_was_typed_and_the_field_shows_none_of_it()
     {
-        var panel = Show(Form() with { Fields = [new("_Password:", Secret: true)] });
-        var box = Assert.Single(panel.Fields);
+        var panel = Show(Form() with { Fields = ["_Password:", "_Repeat:"] });
+        var box = panel.Fields[0].Box;
         Assert.Same(box, panel.First);
-        Assert.NotEqual(default, box.PasswordChar);
-        Assert.False(box.IsUndoEnabled);
+        Assert.False(box.IsShown);
 
         _window!.KeyTextInput("mock-password");
         Press(PhysicalKey.Enter);
 
-        var answer = Assert.Single(Assert.Single(_answers)!);
-        Assert.Equal("mock-password", new string(answer.Span));
-        panel.Clear();
-        Assert.True(string.IsNullOrEmpty(box.Text));
+        var answer = Assert.Single(_answers)!;
+        Assert.Equal(["mock-password", ""], answer.Select(each => each.Span.ToString()));
+        _buffers.CheckCleared();
     }
 
     [AvaloniaTheory]
@@ -52,17 +54,13 @@ public sealed class QuestionPanelTests : IDisposable
         bool declineIsDefault
     )
     {
-        Show(
-            Form() with
-            {
-                DeclineIsDefault = declineIsDefault,
-                Fields = [new("_Name:", Secret: false)],
-            }
-        );
+        Show(Form() with { DeclineIsDefault = declineIsDefault, Fields = ["_Name:"] });
+        _window!.KeyTextInput("mock-password");
 
         Press(key);
 
         Assert.Null(Assert.Single(_answers));
+        _buffers.CheckCleared();
     }
 
     [AvaloniaTheory]
@@ -80,13 +78,7 @@ public sealed class QuestionPanelTests : IDisposable
     [AvaloniaFact]
     public void Text_without_an_access_key_gets_none()
     {
-        var panel = Show(
-            Form() with
-            {
-                Title = "_File a_b",
-                Fields = [new("a__b", Secret: false), new("_Name:", Secret: false)],
-            }
-        );
+        var panel = Show(Form() with { Title = "_File a_b", Fields = ["a__b", "_Name:"] });
 
         var labels = panel.GetVisualDescendants().OfType<Label>().ToList();
         Assert.Equal("_File a_b", panel.FindControl<TextBlock>("TitleText")!.Text);
@@ -94,6 +86,17 @@ public sealed class QuestionPanelTests : IDisposable
         Assert.Empty(labels[0].GetVisualDescendants().OfType<AccessText>());
         Assert.Single(labels[1].GetVisualDescendants().OfType<AccessText>());
         AccessKeys.CheckControls(panel);
+    }
+
+    [AvaloniaFact]
+    public void An_access_key_moves_the_focus_to_its_field()
+    {
+        var panel = Show(Form() with { Fields = ["_Password:", "_Repeat:"] });
+
+        _window!.KeyPressQwerty(PhysicalKey.AltLeft, RawInputModifiers.Alt);
+        _window!.KeyPressQwerty(PhysicalKey.R, RawInputModifiers.Alt);
+
+        Assert.True(panel.Fields[1].Box.IsFocused);
     }
 
     [AvaloniaFact]

@@ -30,3 +30,4 @@ desktop.ini
 !/qkeyhold-kdbx/docs/fixtures.md
 !/qkeyhold-kdbx/docs/format.md
 !/qkeyhold-launcher/docs/architecture-rules.md
+!/qkeyhold-ui-avalonia/src/Secrets/README.md

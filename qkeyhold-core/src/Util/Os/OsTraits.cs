@@ -9,6 +9,12 @@ namespace QKeyhold.Core.Util.Os;
 /// </summary>
 public abstract class OsTraits
 {
+    private readonly Lazy<SecureKeyboard> _secureKeyboard;
+
+    /// <summary>Creates the traits. It reads nothing from the system.</summary>
+    protected OsTraits() =>
+        _secureKeyboard = new Lazy<SecureKeyboard>(() => new SecureKeyboard(SecureInput));
+
     /// <summary>The traits of the running operating system.</summary>
     public static OsTraits Current { get; } = Detect();
 
@@ -28,6 +34,18 @@ public abstract class OsTraits
     /// macOS.
     /// </summary>
     public virtual bool HasCommandKey => false;
+
+    /// <summary>
+    /// True where dead keys work only through an input method. Elsewhere a password field turns it
+    /// off, so it cannot learn what is typed.
+    /// </summary>
+    public virtual bool DeadKeysNeedInputMethod => false;
+
+    /// <summary>Keeps typed keys from other programs, where the system can. One for the program.</summary>
+    public SecureKeyboard SecureKeyboard => _secureKeyboard.Value;
+
+    /// <summary>The system's switch for <see cref="SecureKeyboard"/>.</summary>
+    protected virtual ISecureInput SecureInput => new NoSecureInput();
 
     /// <summary>The .NET runtime, for example <c>.NET 10.0.5</c>.</summary>
     public static string Runtime => RuntimeInformation.FrameworkDescription;

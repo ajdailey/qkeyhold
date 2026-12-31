@@ -20,14 +20,12 @@ public sealed record QuestionForm(string Title, UiText Accept, UiText Decline)
     /// <summary>The text under the quote, or null.</summary>
     public string? Hint { get; init; }
 
-    /// <summary>What to fill in.</summary>
-    public IReadOnlyList<QuestionField> Fields { get; init; } = [];
+    /// <summary>
+    /// The labels of the passwords to fill in; <c>_</c> marks the access key. What the user enters is
+    /// hidden.
+    /// </summary>
+    public IReadOnlyList<string> Fields { get; init; } = [];
 
     /// <summary>True when Enter declines, for a question where a quick answer is a risk.</summary>
     public bool DeclineIsDefault { get; init; }
 }
-
-/// <summary>A field of a question.</summary>
-/// <param name="Label">The label; <c>_</c> marks the access key.</param>
-/// <param name="Secret">True when the text must not show.</param>
-public sealed record QuestionField(string Label, bool Secret);
