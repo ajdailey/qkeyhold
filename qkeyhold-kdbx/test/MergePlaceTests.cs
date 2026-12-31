@@ -133,7 +133,7 @@ public sealed class MergePlaceTests : MergeTest
     [Theory]
     [InlineData(1, 2, true)]
     [InlineData(2, 1, false)]
-    public void A_deleted_group_comes_back_when_it_was_changed_later(
+    public void A_deleted_group_comes_back_with_its_entries_when_it_was_changed_later(
         int delete,
         int change,
         bool stays
@@ -148,7 +148,7 @@ public sealed class MergePlaceTests : MergeTest
         Merge(open, other);
 
         Assert.Equal(stays, open.Find(_one) is not null);
-        Assert.Null(open.Find(_entry));
+        Assert.Equal(stays, open.Find(_entry) is not null);
     }
 
     /// <summary>An entry that left the group before it was deleted is not in it any more.</summary>

@@ -44,6 +44,9 @@ internal sealed class MergedGroup(Guid id, GroupPlace? open, GroupPlace? other)
     /// </summary>
     internal LastMove? Rescue { get; set; }
 
+    /// <summary>Whether one version has it in its bin, and it stays outside because of a later action.</summary>
+    internal bool IsRescued { get; set; }
+
     /// <summary>
     /// When it was put into a recycle bin of the other version because its own is none any more, or null.
     /// </summary>

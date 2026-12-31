@@ -1,4 +1,5 @@
 using QKeyhold.Core.Databases;
+using QKeyhold.Kdbx.Editing;
 using QKeyhold.Kdbx.Model;
 
 namespace QKeyhold.Kdbx.Merging;
@@ -132,7 +133,12 @@ internal sealed class PlaceMerger(
     /// </summary>
     private void DecideRecycled()
     {
-        Dictionary<GroupPlace, (bool IsAlive, DateTime? LastAction)> known = [];
+        Dictionary<GroupPlace, GroupActions> known = [];
+        // It reads every entry of the groups once more.
+        var asksForOrder = _recycled.Exists(each =>
+            each.Group is { Open.Group.Times: var one, Other.Group.Times: var two }
+            && (each.Without == other ? IsRightAfter(one, two) : IsRightAfter(two, one))
+        );
         foreach (
             var (group, without) in _recycled.OrderByDescending(each =>
                 each.Without.Groups[each.Group.Id].Depth
@@ -141,44 +147,49 @@ internal sealed class PlaceMerger(
         {
             var side = without == open ? MergeSide.Open : MergeSide.Other;
             var recycled = side == MergeSide.Open ? MergeSide.Other : MergeSide.Open;
-            // Nobody can tell which came first when times are equal: outside of the bin it is seen.
-            group.PlaceSide =
-                MergeTime.Compare(
-                    group.At(recycled)!.Group.Times?.LocationChanged,
-                    LastAction(without.Groups[group.Id])
-                ) > 0
-                    ? recycled
-                    : side;
-            if (group.PlaceSide == side)
+            var (thrown, outside) = (group.At(recycled)!.Group.Times, group.At(side)!.Group.Times);
+            var there = Known(without.Groups[group.Id]);
+            // When nobody can tell which came first, it goes outside of the bin, where it is seen.
+            group.IsRescued =
+                MergeTime.Compare(thrown?.LocationChanged, there.Last) <= 0
+                || (IsRightAfter(thrown, outside) && there.CanFollow);
+            group.PlaceSide = group.IsRescued ? side : recycled;
+            if (group.IsRescued)
             {
                 group.Rescue = Rescue(
-                    group.At(recycled)!.Group.Times,
+                    thrown,
                     group.At(recycled)!.Parent!,
-                    group.At(side)!.Group.Times,
+                    outside,
                     group.At(side)!.Group.PreviousParentGroup
                 );
             }
 
-            DateTime? LastAction(GroupPlace place) => Known(place).LastAction;
-
-            (bool IsAlive, DateTime? LastAction) Known(GroupPlace place)
+            GroupActions Known(GroupPlace place)
             {
                 cancel.ThrowIfCancellationRequested();
-                if (known.TryGetValue(place, out var found))
+                if (known.TryGetValue(place, out var earlier))
                 {
-                    return found;
+                    return earlier;
                 }
                 var here = _groups[place.Id];
                 // Also entries that were changed elsewhere and moved into the group by the other version.
-                var time = here
-                    .Entries.Until(cancel)
-                    .Where(entry => entry is { IsAlive: true } && entry.At(side) is not null)
-                    .Select(entry =>
-                        MergeTime.Seconds(actions.Last(entry.At(side)!, entry.At(recycled)))
-                    )
-                    .DefaultIfEmpty()
-                    .Max();
-                var isAlive = !here.IsDoomed || here.Entries.Exists(entry => entry.IsAlive);
+                var found = new GroupActions(
+                    !here.IsDoomed || here.Entries.Exists(entry => entry.IsAlive),
+                    // Those of a deleted group count for nobody.
+                    ActionTimes.Last(place, here.At(recycled)),
+                    ActionTimes.CanFollow(place, here.At(recycled))
+                );
+                foreach (var entry in here.Entries.Until(cancel).Where(entry => entry.IsAlive))
+                {
+                    if (entry.At(side) is { } own)
+                    {
+                        var same = entry.At(recycled);
+                        found = found.With(
+                            actions.Last(own, same),
+                            asksForOrder && !found.CanFollow && actions.CanFollow(own, same)
+                        );
+                    }
+                }
                 // As deep as the reader allows.
                 foreach (var each in place.Group.GroupList.Until(cancel))
                 {
@@ -187,15 +198,13 @@ internal sealed class PlaceMerger(
                     if (
                         below.At(below.PlaceSide)!.Parent!.Id == place.Id
                         && below.At(side) != without.Bin
-                        && Known(below.At(side)!) is (true, var last)
+                        && Known(below.At(side)!) is { IsAlive: true } inside
                     )
                     {
-                        (isAlive, time) = (true, MergeTime.Latest(time, last));
+                        found = found.With(inside.Last, inside.CanFollow) with { IsAlive = true };
                     }
                 }
-                // That of a deleted group counts for nobody.
-                time = MergeTime.Latest(time, ActionTimes.Last(place, here.At(recycled)));
-                return known[place] = (isAlive, time);
+                return known[place] = found;
             }
         }
     }
@@ -250,6 +259,16 @@ internal sealed class PlaceMerger(
         );
 
     /// <summary>
+    /// Whether a throw was dated one second after the last move. An editor does that when the move lies ahead, and
+    /// then the time does not say whether a change came before the throw or after it.
+    /// </summary>
+    /// <param name="thrown">The times of the item in the version that threw it away.</param>
+    /// <param name="outside">Its times in the other one.</param>
+    private static bool IsRightAfter(KdbxTimes? thrown, KdbxTimes? outside) =>
+        outside?.LocationChanged is { } moved
+        && MergeTime.Compare(thrown?.LocationChanged, Clock.Next(moved)) == 0;
+
+    /// <summary>
     /// The move that keeps an item outside of the bin of one version, also when what decided it is not in the
     /// result any more: a merge with the same version again sees a move that was made one second after the throw.
     /// </summary>
@@ -275,10 +294,12 @@ internal sealed class PlaceMerger(
             && MergeTime.Compare(time, own) >= 0
         )
         {
-            return new(bin.Id, time > DateTime.MaxValue.AddSeconds(-1) ? time : time.AddSeconds(1));
+            return new(bin.Id, Clock.Next(time));
         }
-        // The time of its making says nothing alone, but with the bin as the place before it is a move.
-        return ActionTimes.WasNeverMoved(outside, previous) ? new(bin.Id, own) : null;
+        // The time of its making says nothing alone, and other programs drop the group before.
+        return ActionTimes.WasNeverMoved(outside, previous)
+            ? new(bin.Id, own is { } made ? Clock.Next(made) : null)
+            : null;
     }
 
     /// <summary>The version whose place an entry gets that both have.</summary>
@@ -294,11 +315,16 @@ internal sealed class PlaceMerger(
         {
             return Choose(Placement(open, one), Placement(other, two));
         }
-        // What went there in a group that both have follows the group. Nobody can tell which came first when times are
-        // equal: outside of the bin it is seen.
+        // What went there in a group that both have follows the group. When nobody can tell which came first, it goes
+        // outside of the bin, where it is seen.
         var (thrown, outside) = isThrown ? (one, two) : (two, one);
         var last = actions.Last(outside, thrown);
-        var staysThrown = MergeTime.Compare(thrown.Entry.Times?.LocationChanged, last) > 0;
+        var staysThrown =
+            MergeTime.Compare(thrown.Entry.Times?.LocationChanged, last) > 0
+            && !(
+                IsRightAfter(thrown.Entry.Times, outside.Entry.Times)
+                && actions.CanFollow(outside, thrown)
+            );
         if (!staysThrown)
         {
             rescue = Rescue(
@@ -337,7 +363,8 @@ internal sealed class PlaceMerger(
 
     /// <summary>
     /// Two groups can each be moved into the other. The move that was made first is undone, until every group
-    /// leads to the root group.
+    /// leads to the root group. One that keeps a group outside of the bin comes last: undone, it would take a
+    /// later change into the bin.
     /// </summary>
     private void BreakCircles(MergedGroup root)
     {
@@ -376,7 +403,8 @@ internal sealed class PlaceMerger(
             .Where(group =>
                 group is { Open: not null, Other: not null } && !_switched.Contains(group)
             )
-            .OrderBy(group =>
+            .OrderBy(group => group.IsRescued)
+            .ThenBy(group =>
                 MergeTime.Seconds(group.At(group.PlaceSide)!.Group.Times?.LocationChanged)
             )
             .ThenBy(group => group.Id)
@@ -443,6 +471,16 @@ internal sealed class PlaceMerger(
                 || group.Entries.Exists(entry => entry.IsAlive)
                 || group.Groups.Exists(each => each.IsAlive);
         }
+    }
+
+    /// <summary>What was done to a group and in it, in the version that did not throw it away.</summary>
+    /// <param name="IsAlive">Whether the result has the group.</param>
+    /// <param name="Last">When something was done last.</param>
+    /// <param name="CanFollow">Whether something can have come after a throw whose own time is not known.</param>
+    private readonly record struct GroupActions(bool IsAlive, DateTime? Last, bool CanFollow)
+    {
+        internal GroupActions With(DateTime? last, bool canFollow) =>
+            new(IsAlive, MergeTime.Latest(Last, last), CanFollow || canFollow);
     }
 
     /// <summary>What one version says about the place of an item.</summary>

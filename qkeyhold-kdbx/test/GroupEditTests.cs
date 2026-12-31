@@ -116,6 +116,7 @@ public sealed class GroupEditTests : EditTest
         var group = Editor.AddGroup(Root, "g");
         var entry = Entry("a");
         var below = Editor.AddGroup(Root, "below");
+        Later();
         Editor.Move(entry, group);
         Editor.Move(below, group);
         var other = Mock.Entry(Editor, group, ("Title", "b", false));

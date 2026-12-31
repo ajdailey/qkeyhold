@@ -20,6 +20,9 @@ public sealed class MergeOldCopyTests : RescueTest
     private readonly HashSet<int> _throws = [];
     private readonly HashSet<int> _deletions = [];
 
+    /// <summary>Whether a wrong clock moved both at first.</summary>
+    private bool _isAhead;
+
     /// <summary>Whether no limit drops a version, which can be the only one that shows a change.</summary>
     private bool _hasAll;
 
@@ -28,12 +31,34 @@ public sealed class MergeOldCopyTests : RescueTest
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public void The_last_action_decides_whatever_old_copy_comes(int versions, int first)
+    public void The_last_action_decides_whatever_old_copy_comes(int versions, int first) =>
+        RunAll(versions, first);
+
+    /// <summary>
+    /// A wrong clock moved both once, later than all that follows. The times do not say any more which of two
+    /// actions came first, but a throw holds when the other version has nothing that the thrower did not know.
+    /// </summary>
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(0)]
+    public void A_throw_holds_after_a_move_dated_ahead(int versions)
+    {
+        _isAhead = true;
+        At(20 * Rounds);
+        Editor.Move(One, Editor.AddGroup(Base.Root.Group, "Three"));
+        Editor.Move(Entry, Editor.AddGroup(Base.Root.Group, "Four"));
+        RunAll(versions, first: 1);
+    }
+
+    private void RunAll(int versions, int first)
     {
         Editor.SetHistoryLimits(versions, -1);
         _hasAll = versions < 0;
-        // What happens to the entry would count for a group around it.
-        Editor.Move(Entry, Two);
+        if (!_isAhead)
+        {
+            // What happens to the entry would count for a group around it.
+            Editor.Move(Entry, Two);
+        }
         // All have the same bin.
         Editor.Recycle(Mock.Entry(Editor, Base.Root.Group), "Bin");
         for (var seed = first; seed < first + Seeds; seed++)
@@ -157,7 +182,7 @@ public sealed class MergeOldCopyTests : RescueTest
     {
         var last = one.Entries.Union(two.Entries).DefaultIfEmpty().Max();
         Assert.True(
-            _deletions.Contains(last) == (result.Find(Entry) is null),
+            _isAhead || _deletions.Contains(last) == (result.Find(Entry) is null),
             $"Deletion, {Describe(one, two)}"
         );
         if (one.Side.Find(Entry) is not null && two.Side.Find(Entry) is not null)
@@ -182,6 +207,10 @@ public sealed class MergeOldCopyTests : RescueTest
             return;
         }
         var (outside, thrown) = isIn ? (two, one) : (one, two);
+        if (_isAhead && !outside.Known(isGroup).IsSubsetOf(thrown.Known(isGroup)))
+        {
+            return;
+        }
         var last = thrown.Known(isGroup).Where(_throws.Contains).Max();
         var isRescue = outside.Known(isGroup).Contains(last);
         var isLater =

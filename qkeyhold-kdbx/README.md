@@ -123,7 +123,7 @@ content after the function has returned. A draft used later throws
 | `AddGroup`, `AddEntry` | New random UUID, times of now |
 | `Change` | An entry keeps its old content as a version, unless nothing is different. Then the oldest versions above `HistoryMaxItems` or `HistoryMaxSize` go; no value and -1 are no limit |
 | `Change` of the database | Name, description, custom data and icons. A removed icon goes from every group, entry and version, and into `DeletedObjects` |
-| `Move` | Sets `PreviousParentGroup` and `LocationChanged`. Within the same group only the order changes |
+| `Move` | Sets `PreviousParentGroup` and `LocationChanged`, always to a later time than the last move. Within the same group only the order changes |
 | `Duplicate` | New UUIDs, no history |
 | `Recycle` | Moves to the recycle bin, which is created when missing. Returns false, and changes nothing, when the database uses no bin or the item is in it |
 | `Restore` | Moves back to the previous group, or to the root group when that is gone |

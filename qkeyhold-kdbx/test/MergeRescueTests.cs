@@ -294,7 +294,7 @@ public sealed class MergeRescueTests : RescueTest
         }
 
         Assert.Equal(
-            lacksOld ? (lacksNow ? null : Hour(0)) : Hour(5).AddSeconds(1),
+            lacksOld && lacksNow ? null : Hour(lacksOld ? 0 : 5).AddSeconds(1),
             now.Entry(Entry).Times!.LocationChanged
         );
     }
@@ -330,11 +330,13 @@ public sealed class MergeRescueTests : RescueTest
     }
 
     /// <summary>
-    /// A change brings a group back, and the version that threw it away moved the group around it into it. The
-    /// earlier move is undone, and the group is in the bin as that version has it.
+    /// A change brings a group back, and the version that threw it away moved the group around it into it. That
+    /// move is undone, though it is the later one.
     /// </summary>
-    [Fact]
-    public void A_group_that_goes_back_for_a_circle_has_no_rescue()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_group_that_comes_back_does_not_go_into_the_bin_for_a_circle(bool isTurned)
     {
         Editor.Move(One, Two);
         var (changed, thrown) = Both();
@@ -342,27 +344,11 @@ public sealed class MergeRescueTests : RescueTest
         At(9);
         thrown.Editor.Move(thrown.Group(Two), thrown.Group(One));
         Change(changed, isGroup: true, 10);
-        var expected = LastMove(thrown, isGroup: true);
 
-        var result = Joined(changed, thrown);
+        var result = Joined(changed, thrown, isTurned);
 
-        Assert.Equal(("Bin", "One"), (Parent(result, true).Name, result.Parent(Two).Name));
-        Assert.Equal(expected, LastMove(result, isGroup: true));
-    }
-
-    /// <summary>
-    /// A clock ahead made the entry. Its time stays, and the bin as the place before says that it was moved.
-    /// </summary>
-    [Fact]
-    public void A_rescue_of_what_a_clock_ahead_made_stays()
-    {
-        Entry.Times!.Created = Entry.Times.LocationChanged = Hour(900);
-
-        var (old, now) = Rescued(isGroup: false);
-
-        Assert.Equal(Hour(900), LastMove(now, isGroup: false).Time);
-        now = Joined(now, old);
-        Assert.Equal("One", now.Parent(Entry).Name);
+        Assert.Equal(("Two", "Root"), (Parent(result, true).Name, result.Parent(Two).Name));
+        Assert.Equal(Hour(5).AddSeconds(1), LastMove(result, isGroup: true).Time);
     }
 
     /// <summary>The open database has it outside already, and gets the time all the same.</summary>

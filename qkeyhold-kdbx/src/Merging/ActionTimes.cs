@@ -13,8 +13,8 @@ internal sealed class ActionTimes(ContentDigest digest)
     private readonly Dictionary<GroupPlace, DateTime?> _carried = [];
 
     /// <summary>
-    /// The last action on something that only one version has: also a move of a group around it, as a
-    /// restore from the recycle bin, if the other version deleted that group too.
+    /// The last action on something that only one version has: also one on a group around it, as a restore
+    /// from the recycle bin or another name, if the other version deleted that group too.
     /// </summary>
     /// <param name="own">The last action on the item itself, or null when that is not known.</param>
     /// <param name="around">The group it is in.</param>
@@ -34,25 +34,19 @@ internal sealed class ActionTimes(ContentDigest digest)
         }
         // As VersionMark.Covers, without a comparison of each with each.
         HashSet<VersionMark> known = [.. Marked(thrown.Entry)];
-        known.UnionWith([.. known.Select(version => version with { Unknown = default })]);
+        known.UnionWith([.. known.Select(Bare)]);
         var changed = Marked(entry)
             .Where(version => !known.Contains(version))
             .Select(version => version.Modified)
             .DefaultIfEmpty()
             .Max();
-        return MergeTime.Latest(
-            changed,
-            Moved(
-                (place.Parent, entry.Times, entry.PreviousParentGroup),
-                (thrown.Parent, thrown.Entry.Times)
-            )
-        );
+        return MergeTime.Latest(changed, Moved(place, thrown));
     }
 
     /// <summary>The same for a group without what is in it.</summary>
     internal static DateTime? Last(GroupPlace place, GroupPlace? thrown)
     {
-        var (group, times) = (place.Group, place.Group.Times);
+        var times = place.Group.Times;
         if (thrown is null)
         {
             return MergeTime.Action(times);
@@ -61,14 +55,54 @@ internal sealed class ActionTimes(ContentDigest digest)
             MergeTime.Compare(times?.Modified, thrown.Group.Times?.Modified) == 0
                 ? null
                 : times?.Modified;
-        return MergeTime.Latest(
-            changed,
-            Moved(
-                (place.Parent, times, group.PreviousParentGroup),
-                (thrown.Parent, thrown.Group.Times)
-            )
-        );
+        return MergeTime.Latest(changed, Moved(place, thrown));
     }
+
+    /// <summary>
+    /// Whether something was done to an entry that can have come after a throw whose own time is not known.
+    /// </summary>
+    /// <param name="place">The entry.</param>
+    /// <param name="thrown">It in the version that threw it away, or null.</param>
+    internal bool CanFollow(EntryPlace place, EntryPlace? thrown)
+    {
+        if (thrown is null)
+        {
+            return true;
+        }
+        // Without unknown content, which other programs drop when they save.
+        HashSet<VersionMark> known = [.. Marked(thrown.Entry).Select(Bare)];
+        VersionMark[] own = [.. Marked(place.Entry).Select(Bare)];
+        // With no version in common, a limit can have dropped the present one from the other history.
+        return !known.Contains(own[0])
+                && (
+                    own.Any(known.Contains)
+                    || IsLater(place.Entry.Times?.Modified, thrown.Entry.Times?.Modified)
+                )
+            || IsLater(Moved(place, thrown), thrown.Entry.Times?.LocationChanged);
+    }
+
+    /// <summary>The same for a group without what is in it.</summary>
+    internal static bool CanFollow(GroupPlace place, GroupPlace? thrown) =>
+        thrown is null
+        || IsLater(place.Group.Times?.Modified, thrown.Group.Times?.Modified)
+        || IsLater(Moved(place, thrown), thrown.Group.Times?.LocationChanged);
+
+    private static bool IsLater(DateTime? time, DateTime? other) =>
+        MergeTime.Compare(time, other) > 0;
+
+    private static VersionMark Bare(VersionMark version) => version with { Unknown = default };
+
+    private static DateTime? Moved(EntryPlace place, EntryPlace thrown) =>
+        Moved(
+            (place.Parent, place.Entry.Times, place.Entry.PreviousParentGroup),
+            (thrown.Parent, thrown.Entry.Times)
+        );
+
+    private static DateTime? Moved(GroupPlace place, GroupPlace thrown) =>
+        Moved(
+            (place.Parent, place.Group.Times, place.Group.PreviousParentGroup),
+            (thrown.Parent, thrown.Group.Times)
+        );
 
     /// <summary>
     /// When an item was moved last, or null when the version that threw it away has that too: it has the same
@@ -96,7 +130,7 @@ internal sealed class ActionTimes(ContentDigest digest)
         (previous ?? Guid.Empty) == Guid.Empty
         && MergeTime.Compare(times?.LocationChanged, times?.Created) == 0;
 
-    /// <summary>The last move of a group or one around it, of those that the other version deleted.</summary>
+    /// <summary>The last action on a group or one around it, of those that the other version deleted.</summary>
     private DateTime? Carried(GroupPlace place, SideIndex without)
     {
         if (!_carried.TryGetValue(place, out var time))
@@ -105,7 +139,7 @@ internal sealed class ActionTimes(ContentDigest digest)
             time = place.Parent is { } parent ? Carried(parent, without) : null;
             if (!without.Groups.ContainsKey(place.Id) && without.HasNote(place.Id))
             {
-                time = MergeTime.Latest(time, place.Group.Times?.LocationChanged);
+                time = MergeTime.Latest(time, MergeTime.Action(place.Group.Times));
             }
             _carried.Add(place, time);
         }

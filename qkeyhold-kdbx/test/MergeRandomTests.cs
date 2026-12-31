@@ -55,6 +55,7 @@ public sealed class MergeRandomTests : MergeTest
     /// the existence is compared, and of a group nothing: a deletion takes along what an earlier merge brought
     /// in, and a group stays as long as something is in it. Left out is what the order can change: whether a removed icon or something in the recycle bin comes back depends on later
     /// changes that the merge sees at that moment, and a circle of groups can be broken at another move.
+    /// An entry may be missing only where <see cref="Separated"/> has the reason.
     /// </summary>
     [Fact]
     public void Three_versions_give_the_same_in_every_order()
@@ -76,16 +77,18 @@ public sealed class MergeRandomTests : MergeTest
                     .SelectMany(side => side.Database.Root.DeletedObjects?.Items ?? [])
                     .Select(note => $"{note.Id}"),
             ];
-            string[][] results =
+            (string[] Lines, HashSet<string> Separated)[] results =
             [
                 .. new int[][] { [0, 1, 2], [2, 0, 1], [1, 2, 0], [2, 1, 0] }.Select(order =>
                 {
                     var result = Open(sides[order[0]].Database).Database;
+                    HashSet<string> separated = [];
                     foreach (var next in order[1..])
                     {
+                        separated = [.. Separated(result, sides[next], sides)];
                         Apply(Plan(result, Keep(Saved.Reopened(sides[next].Database))), result);
                     }
-                    return MergeContent
+                    var lines = MergeContent
                         .Of(result)
                         .Select(line =>
                             !deleted.Any(id => line.Contains(id, StringComparison.Ordinal)) ? line
@@ -95,20 +98,90 @@ public sealed class MergeRandomTests : MergeTest
                         .Where(line => line.Length > 0)
                         .Order(StringComparer.Ordinal)
                         .ToArray();
+                    return (lines, separated);
                 }),
             ];
 
             foreach (var result in results[1..])
             {
+                var one = Without(results[0].Lines, result);
+                var two = Without(result.Lines, results[0]);
                 Assert.True(
-                    results[0].SequenceEqual(result),
+                    one.SequenceEqual(two),
                     $"Seed {seed}:\n"
-                        + string.Join('\n', results[0].Except(result))
+                        + string.Join('\n', one.Except(two))
                         + "\n---\n"
-                        + string.Join('\n', result.Except(results[0]))
+                        + string.Join('\n', two.Except(one))
                 );
             }
         }
+
+        static string[] Without(
+            string[] lines,
+            (string[] Lines, HashSet<string> Separated) other
+        ) =>
+            [.. lines.Where(line => other.Lines.Contains(line) || !other.Separated.Contains(line))];
+    }
+
+    /// <summary>
+    /// The entries, as lines, that one version deleted with a group and another has in it, where it changed the
+    /// group later. They come back when these two meet. When the third was merged with one of them first, the files
+    /// can have lost the reason: the group stayed for something else and the entry did not, or the entry is in
+    /// another group now.
+    /// </summary>
+    /// <param name="merged">The versions merged so far.</param>
+    /// <param name="next">The version that comes now.</param>
+    /// <param name="sides">All three.</param>
+    private static IEnumerable<string> Separated(KdbxDatabase merged, Side next, Side[] sides)
+    {
+        foreach (var deleted in sides)
+        {
+            var notes = (deleted.Database.Root.DeletedObjects?.Items ?? []).ToDictionary(
+                note => note.Id!.Value,
+                note => note.DeletionTime
+            );
+            foreach (var changed in sides.Where(side => side != deleted))
+            {
+                foreach (
+                    var group in changed
+                        .Root.WithGroups()
+                        .Where(group =>
+                            notes.TryGetValue(group.Id!.Value, out var time)
+                            && group.Times!.Modified > time
+                        )
+                )
+                {
+                    var now = merged
+                        .Root.Group.WithGroups()
+                        .SingleOrDefault(each => each.Id == group.Id);
+                    var inside = Entries(now);
+                    foreach (
+                        var id in Entries(group)
+                            .Where(id =>
+                                notes.TryGetValue(id, out var time) && group.Times!.Modified > time
+                            )
+                    )
+                    {
+                        var hasEntry = Entries(merged.Root.Group).Contains(id);
+                        if (
+                            next == changed
+                                ? now is not null && !hasEntry
+                                : next == deleted && hasEntry && !inside.Contains(id)
+                        )
+                        {
+                            yield return $"entry {id}";
+                        }
+                    }
+                }
+            }
+        }
+
+        static HashSet<Guid> Entries(KdbxGroup? group) =>
+            [
+                .. (group?.WithGroups() ?? [])
+                    .SelectMany(each => each.Entries)
+                    .Select(entry => entry.Id!.Value),
+            ];
     }
 
     private void Round(int seed, Clocks clocks, int versions)

@@ -148,13 +148,13 @@ public sealed class MergeMovedAgainTests : RescueTest
     }
 
     /// <summary>
-    /// A clock far ahead dated a restore, or a move. The files look as if it came after a throw in between, until
-    /// that time has passed.
+    /// A clock far ahead dated a restore. A throw by a right clock counts all the same, before that time and after
+    /// it.
     /// </summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void A_restore_dated_far_ahead_wins_until_that_time(bool isGroup)
+    public void A_throw_after_a_restore_dated_far_ahead_counts(bool isGroup)
     {
         Recycle(new Side(Base, Editor), isGroup, 1);
         var (first, second) = Both();
@@ -169,12 +169,11 @@ public sealed class MergeMovedAgainTests : RescueTest
         }
         second = Joined(second, first);
 
+        var third = Open(second.Database);
         Recycle(second, isGroup, 20);
-        Assert.Equal(Home(isGroup), Parent(Joined(first, second), isGroup).Name);
-
-        At(30);
-        second = Joined(second, first);
-        Recycle(second, isGroup, 901);
         Assert.Equal("Bin", Parent(Joined(first, second), isGroup).Name);
+
+        Recycle(third, isGroup, 901);
+        Assert.Equal("Bin", Parent(Joined(first, third), isGroup).Name);
     }
 }

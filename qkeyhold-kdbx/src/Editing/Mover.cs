@@ -24,7 +24,7 @@ internal sealed class Mover(KdbxDatabase database)
             return true;
         }
         entry.PreviousParentGroup = parent.Id;
-        (entry.Times ??= new KdbxTimes()).LocationChanged = now;
+        SetMoved(entry.Times ??= new KdbxTimes(), now);
         return true;
     }
 
@@ -40,7 +40,7 @@ internal sealed class Mover(KdbxDatabase database)
             return true;
         }
         group.PreviousParentGroup = parent.Id;
-        (group.Times ??= new KdbxTimes()).LocationChanged = now;
+        SetMoved(group.Times ??= new KdbxTimes(), now);
         return true;
     }
 
@@ -49,4 +49,12 @@ internal sealed class Mover(KdbxDatabase database)
         id is { } known && _tree.FindGroup(known) is { } group && !_bin.Holds(group)
             ? group
             : database.Root.Group;
+
+    /// <summary>
+    /// Dates a move after the last one. That can lie ahead when another device has a wrong clock, and a merge
+    /// would undo each throw and each restore with an earlier time.
+    /// </summary>
+    private static void SetMoved(KdbxTimes times, DateTime now) =>
+        times.LocationChanged =
+            times.LocationChanged is { } last && last >= now ? Clock.Next(last) : now;
 }
