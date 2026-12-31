@@ -34,7 +34,7 @@ qkeyhold [options]
 |---|---|
 | `-h`, `--help` | Show the options and exit |
 | `-v`, `--version` | Show the version and exit |
-| `-d`, `--debug <level>` | Log to standard error at this level |
+| `-d`, `--debug <level>` | Log to standard error at this level: `error`, `warn`, `info`, `debug` or `trace` |
 | `-l`, `--log` | Write the debug log file for this run |
 | `--settings <dir>` | Keep the settings in this folder |
 
@@ -69,7 +69,7 @@ Each bundle carries the .NET runtime, so it needs no installed .NET.
 
 | Path | Contents |
 |---|---|
-| `qkeyhold-core/` | Settings folder rules, operating system seam, background workers, safe files and paths, logs, secrets, saving with backups, the interfaces for reading and writing a database; no Avalonia |
+| `qkeyhold-core/` | Settings folder rules, differences between operating systems, background workers, safe files and paths, logs, secrets, saving with backups, the interfaces for reading and writing a database; no Avalonia |
 | `qkeyhold-crypto/` | Argon2, ChaCha20 and Salsa20 |
 | `qkeyhold-kdbx/` | Reads, changes and writes `.kdbx` databases; not connected to the program yet |
 | `qkeyhold-tool/` | Developer tool that checks whether a database can be read and written; in no bundle |

@@ -18,13 +18,8 @@ dotnet run --project qkeyhold-tool/src -- rewrite FILE TARGET [options]
 A path to a pipe, a socket or a device is refused.
 
 `rewrite` replaces no file: `TARGET` must not exist. The new file belongs to the account
-alone.
-
-- When the write fails, or Ctrl+C ends it, the tool empties the new file and deletes it.
-  A program killed in another way leaves a part of a file, which does not open.
-- It deletes by name, and only an empty file. .NET has no way to delete the file it has
-  open, so someone who may change the folder can put another empty file there at that
-  moment, and the tool then deletes that one.
+alone. When the write fails, or Ctrl+C ends it, the tool deletes the new file. A tool killed in
+another way leaves a part of a file, which does not open.
 
 Options:
 
@@ -36,8 +31,8 @@ Options:
 | `--any-cost` | Lift the limits on the key derivation |
 | `--convert` | `rewrite` only: write a KDBX 3.1 database as KDBX 4 |
 
-Without `--password-fd` or `--no-password` the tool asks and shows nothing of what is
-typed. There is no option and no variable for a password: other programs could read
+Without `--password-fd` or `--no-password` the tool prompts for the password and does not
+show it. There is no option and no variable for a password: other programs could read
 it.
 
 A typed password ends with Enter. One with a control character, or with more than 4,096

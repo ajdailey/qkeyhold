@@ -47,7 +47,7 @@ whole delay once it runs.
 
 - `UiActivity` keeps the trail: the operations in progress, outermost first, and
   the last 8 names finished. An operation is a chosen command, a posted task or a call
-  of the clipboard. .NET cannot read another thread's stack, so the trail stands in.
+  of the clipboard.
 - `in the toolkit` means that no QKeyhold operation is in progress: the time goes
   to layout, painting or the system. A computer under load reports such stalls too.
 - The launcher starts it once the first window has opened, when debug logging is
@@ -73,8 +73,8 @@ whole delay once it runs.
 | Unreadable file, a line without `=`, another version, or over 1 MiB | Defaults, with a warning; the next save first renames it to `qkeyhold.conf.invalid` |
 | Failed save | A warning and a notice; the change applies until exit |
 
-`DriveCheck` asks once at the start whether the drive of the settings folder stores
-access rights. A Windows drive that does not gives one notice and one warning.
+`DriveCheck` checks once at the start whether the drive of the settings folder stores
+access rights. For a Windows drive that does not, it shows a notice and logs a warning.
 
 `SettingsSaver` saves a change of the view on a worker, in order, and combines
 the changes that wait. An unexpected exception is logged and shown like a failed

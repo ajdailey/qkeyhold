@@ -2,16 +2,16 @@
 
 ## Report a vulnerability
 
-Report a security problem privately, not in a public issue:
+Report a security problem privately, not in a public issue.
+
+Leave real databases, passwords and key files out of the report. Make a new
+database with invented entries if one is needed to show the problem.
 
 1. Open the [Security tab](https://github.com/ajdailey/qkeyhold/security) of the
    repository.
 2. Select **Report a vulnerability**.
 3. Describe the problem, the QKeyhold version or commit, your system and the
    steps that show it.
-
-Leave real databases, passwords and key files out of the report. Make a new
-database with invented entries if one is needed to show the problem.
 
 Only the maintainer and the people added to the report can read it. The report
 is published as an advisory after a fix is available.
@@ -22,23 +22,29 @@ QKeyhold has no release yet. Fixes go to the `main` branch.
 
 ## Known limits
 
-The code that reads and writes databases overwrites its copies of passwords, keys and
-the fields of entries after use. We tested this on Linux, with invented databases in the
-formats KDBX 4 and KDBX 3.1. After a database was closed, a search of the memory found no
-password, no protected field and no complete key, except the one named below. This is no
-promise that nothing is left. These parts can still be read:
+Parts of a database can stay in the memory of the computer after it was closed:
+
+- Do not open a database on a computer you do not trust.
+- Exit QKeyhold to return its memory to the system. Until that memory is used again,
+  what stays in it can be read.
+
+The code that reads and writes databases, which the program does not use yet, overwrites
+its copies of passwords, keys and the fields of entries after use. We tested this on
+Linux, with invented databases in the formats KDBX 4 and KDBX 3.1. After a database was
+closed, a search of the memory found no password, no field marked as protected and no
+complete key, except the one named below. This is no promise that nothing is left.
+These parts can still be read:
 
 - **Memory of the .NET runtime.** While a database opens, the runtime copies some of the
-  data into memory of its own. QKeyhold overwrites the copies that we know of. A
-  separate test of this, with 780 cases, found no protected field and no key file in the
-  memory. Other copies are possible, also of titles, user names and notes.
+  data into memory of its own. QKeyhold overwrites the copies that we know of. Other
+  copies are possible, also of titles, user names and notes.
 - **One key of a KDBX 3.1 database.** That format stores the key for its password fields
   unencrypted in the file. QKeyhold does not clear this key from memory. In our tests, no
   password field that it could decrypt was left.
 - **Names.** Names of groups, fields and attachments, group notes and tags are not
   cleared at all.
 - **Some key files in XML format.** If the file names another encoding than UTF-8 or is
-  damaged, its text, with its key, stays in memory. No copy of other key files was found.
+  damaged, its text, with its key, stays in memory.
 - **A database that did not open completely.** When opening is canceled or fails,
   QKeyhold spends up to one second to overwrite what it has read. If the file is
   damaged, too large for that or cannot be read to its end, up to 32 KiB of the content,
@@ -51,11 +57,6 @@ promise that nothing is left. These parts can still be read:
   your account can read the memory of your other programs. A build of QKeyhold
   that runs on the .NET runtime also accepts requests of such a program to write
   all its memory to a file.
-
-What stays can be read until the memory is used again. Exit QKeyhold to return its
-memory to the system.
-
-Do not open a database on a computer you do not trust.
 
 ## Audits
 

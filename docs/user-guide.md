@@ -16,6 +16,11 @@ Start `qkeyhold`, or `qkeyhold.exe` on Windows.
 | `-l`, `--log` | Write the debug log file for this run |
 | `--settings <dir>` | Keep the settings in this folder |
 
+## macOS menus
+
+On macOS the menus are in the system menu bar. **About QKeyhold** and **Quit** are
+in the **QKeyhold** menu.
+
 ## Keyboard shortcuts
 
 | Command | Windows and Linux | macOS |
@@ -31,13 +36,20 @@ follows the light or dark mode of the operating system.
 
 ## Settings folder
 
-To open the folder, select **Help > Open Settings Folder**. **Help > About
-QKeyhold** also names it. QKeyhold uses the first of these that applies:
+To open the folder, select **Help > Open Settings Folder**. **About QKeyhold** also
+names it.
+
+**Caution:** On a drive that stores no access rights, such as a FAT memory stick, other
+accounts of the computer may be able to read the files in this folder. Choose a settings
+folder on another drive to protect them. On Windows, QKeyhold shows a message in the
+status bar at the start when the folder is on such a drive.
+
+QKeyhold uses the first of these folders that applies:
 
 | Mode | When | Settings folder |
 |---|---|---|
 | Chosen | You start QKeyhold with `--settings <dir>` | `<dir>` |
-| Portable | `portable.txt` is in the QKeyhold folder | The QKeyhold folder |
+| Portable | A file named `portable.txt` is in the folder of the QKeyhold program | The folder of the program |
 | Per user | Otherwise | Windows: `%APPDATA%\QKeyhold`. macOS: `~/Library/Application Support/QKeyhold`. Linux: `$XDG_CONFIG_HOME/qkeyhold`, by default `~/.config/qkeyhold` |
 
 The folder holds:
@@ -48,28 +60,21 @@ The folder holds:
 | `qkeyhold.conf.invalid` | A copy of a settings file QKeyhold could not read |
 | `logs` | Debug log files and crash files |
 
-Only your account can read these files; on Windows the system and administrators can
-too. On a Windows drive that stores no access rights, such as a FAT memory stick,
-every account of the computer can read them. QKeyhold shows a message in the status
-bar at the start. Choose a settings folder on another drive to protect them.
+On other drives, only your account can read these files; on Windows the system and
+administrators can too.
 
 ## Logs and troubleshooting
 
 ### QKeyhold does not start
 
-On Linux, the message **it cannot reach a graphical display** means that QKeyhold has
-no display to open its window on. Start it in a desktop session. The variable `DISPLAY`
-names the display.
+Find the message in the terminal or in the window that opens, correct the problem and
+start QKeyhold again.
 
-The message **your home folder is missing, or its path is not a full one** means that
-QKeyhold cannot find your settings. Do one of these, then start QKeyhold again:
-
-- Correct the home folder of your account, or the variable `HOME` (Windows:
-  `USERPROFILE`).
-- Name a settings folder with `--settings <dir>`.
-
-The message **the value of --settings is not a usable folder** means that the value
-names a file or a device. Name a folder; QKeyhold creates a missing one.
+| Message | Problem | What to do |
+|---|---|---|
+| **it cannot reach a graphical display** (Linux) | QKeyhold has no display to open its window on | Start QKeyhold in a desktop session. The variable `DISPLAY` names the display |
+| **your home folder is missing, or its path is not a full one** | QKeyhold cannot find your settings | Correct the home folder of your account, or the variable `HOME` (Windows: `USERPROFILE`). Or name a settings folder with `--settings <dir>` |
+| **the value of --settings is not a usable folder** | The value names a file or a device | Name a folder. QKeyhold creates a missing one |
 
 ### Show the log
 
@@ -78,34 +83,30 @@ bar shows a **Warnings** link that opens the same window.
 
 ### Write a debug log file
 
+To log one run only, start QKeyhold with `--log`. To log until you turn it off:
+
 1. Select **Help > Debug Log File**. The status bar names the file.
 2. Reproduce the problem.
 3. Select **Help > Debug Log File** again to stop.
 4. Select **Help > Open Log Folder** to find `qkeyhold.log`.
 
-The setting stays on when you restart QKeyhold. To log one run only, start
-QKeyhold with `--log`. When the file reaches 10 MiB, QKeyhold renames it to
-`qkeyhold.log.1` and starts a new one.
+The setting stays on when you restart QKeyhold. When the file reaches 10 MiB, QKeyhold
+renames it to `qkeyhold.log.1` and starts a new one.
 
 ### Report an issue
 
-For a security problem, follow [SECURITY.md](../SECURITY.md) instead: an issue is
-public.
+**Caution:** An issue is public. For a security problem, follow
+[SECURITY.md](../SECURITY.md) instead. The details that QKeyhold copies include the path
+of your settings folder, which can hold your account name. A crash file can contain
+paths too. Remove what others must not see.
 
-Select **Help > Report an Issue**. QKeyhold copies the version and system
-details to the clipboard and opens the issue page in your browser. Paste the
-details into the report. They include the path of your settings folder, which can
-hold your account name.
-
-If QKeyhold closes after an error, attach the newest `crash-` file from the log
-folder.
+1. Select **Help > Report an Issue...**. QKeyhold copies the version and system
+   details to the clipboard and opens the issue page in your browser.
+2. Create an issue, describe the problem and paste the details.
+3. If QKeyhold closed after an error, select **Help > Open Log Folder** and attach the
+   newest `crash-` file.
 
 ### Check for updates
 
-Select **Help > Check for Updates** to open the page of the latest release in
+Select **Help > Check for Updates...** to open the page of the latest release in
 your browser. QKeyhold does not check for updates itself.
-
-## macOS menus
-
-On macOS the menus are in the system menu bar. **About QKeyhold** and **Quit** are
-in the **QKeyhold** menu.

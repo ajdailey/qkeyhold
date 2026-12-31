@@ -1,19 +1,19 @@
 # Test databases
 
-`test/data/` holds databases that real programs wrote, with mock content only.
+`test/data/` holds databases that real clients wrote, with mock content only.
 `FixtureTests` reads each and fails when a file has no test.
 
-| Program | Version | Wrote |
+| Client | Version | Wrote |
 |---|---|---|
 | KeePass | 2.62 | Every `keepass-` file of version 4.0 and 4.1 |
 | KeePass | 2.47 | Every `keepass-31-` file. KeePass 2.62 saves a 3.1 database as 4.0 |
-| KeePassXC | 2.7.6 | Every `keepassxc-` file: a copy of the KeePass file with a group, an entry, its history and an attachment added |
+| KeePassXC | 2.7.6 | `keepassxc-new.kdbx`, and every other `keepassxc-` file: a copy of the KeePass file with a group, an entry, its history and an attachment added |
 
 Both ran on Ubuntu 24.04 in a container without a network.
 
 ## The matrix
 
-The name is `<program>-<version>-<cipher>-<key derivation>-<credentials>.kdbx`.
+The name is `<client>-<version>-<cipher>-<key derivation>-<credentials>.kdbx`.
 
 | Part | Values |
 |---|---|
@@ -22,7 +22,7 @@ The name is `<program>-<version>-<cipher>-<key derivation>-<credentials>.kdbx`.
 | Key derivation | `aeskdf` (5,003 rounds), `argon2d`, `argon2id` (256 KiB, 2 passes, 2 lanes, version 0x13). 3.1 has `aeskdf` only |
 | Credentials | `password`: `mock-password`. `keyfile`: `key-xml2.keyx`. `both`: both |
 
-Every combination is there for both programs, 78 files, all compressed.
+Every combination is there for both clients, 78 files, all compressed.
 `keepass-<version>-<cipher>-<key derivation>-plain.kdbx` are five files without
 compression, one for each version and cipher, with `mock-password`.
 
@@ -45,33 +45,18 @@ The password is `mock-password` unless the table says otherwise. The settings ar
 
 ## Files of this program
 
-None is in the repository. The writer was checked with 174 of them:
+None is in the repository. The writer was checked with every file above, written again, and with new and
+edited databases in every combination of version (4.0, 4.1), cipher, key derivation, compression and
+credentials:
 
-- Every file above, opened and written again.
-- New databases, edited with every operation of `KdbxEditor`, in every combination of
-  version (4.0, 4.1), cipher, key derivation, compression and credentials.
-- One database with every character the format can store.
-- Four databases of KeePass with unknown content added: a field in both headers, and
-  elements with attributes, children and text first and in the middle of others. Two of
-  them have a protected value in it. Each was written again unchanged and after edits.
+- A program that shares no code with this one checks every checksum and reads the same content.
+- KeePass 2.62 opens each file with the same content and saves it, and this program reads the result.
+- KeePassXC 2.7.6 opens each file, adds a group and saves it, and this program reads the result. Two
+  kinds of files come back with other content: with control characters, and with a protected value in
+  an unknown element.
 
-| Check | Result |
-|---|---|
-| A program that shares no code with this one checks every checksum and reads the same content | 174 of 174 |
-| The same program finds every unknown part at its old place, with its attributes and protected text | 8 of 8 |
-| KeePass 2.62 opens each file and holds the same content | 174 of 174 |
-| KeePass saves the file and this program reads the same content | 174 of 174 |
-| KeePassXC 2.7.6 opens each file and exports the same content | 174 opened, 169 the same |
-| KeePassXC adds a group and saves, and this program reads the same content | 169 of 174 |
-
-- The same five files differ in both rows on KeePassXC. The file of all characters lacks
-  U+007F to U+009F without U+0085. The four with a protected value in an unknown element
-  have wrong protected values, also in the file they were made from.
-- Neither client keeps unknown content when it saves.
-
-"The same" allows for what the two programs do to every file, as
-[`format.md`](format.md#what-the-clients-do-with-our-files) lists. An export of KeePassXC
-has no attachments; the files it saved do.
+[`format.md`](format.md#what-the-clients-do-with-our-files) lists what both clients change in every
+file.
 
 ## Content
 

@@ -22,9 +22,8 @@ The view tests use Avalonia's headless platform and need no display. On a slow
 computer, set `QKEYHOLD_TEST_WAIT_SECONDS` to raise the 30 s a test waits for an
 event.
 
-A test that runs four times as long, 120 s by default, hangs. `HangWatchdog` then
-prints `HANG:` with the name of the test and ends the test process, so the run
-fails. The report of `dotnet test` can take another minute.
+`HangWatchdog` ends a test that runs four times as long, 120 s by default. It prints
+`HANG:` with the name of the test and ends the test process, so the run fails.
 
 Every test project compiles the files in `qkeyhold-core/test/Support/`: the
 watchdog, `TestSettings`, `TemporaryFolder`, `Wait` and `ChildProcess`, through which every test
@@ -36,7 +35,7 @@ starts another process.
 | `dotnet restore QKeyhold.slnx --force-evaluate` | Rewrites the lock files after a package change |
 | `COVERAGE=1 scripts/check.sh` | The gate, plus an HTML and Cobertura coverage report in `dist/coverage/` |
 
-`FullDriveTests` saves on a drive that is really full. It is skipped unless
+`FullDriveTests` saves on a full drive. It is skipped unless
 `QKEYHOLD_TEST_SMALL_DRIVE` names a folder on a drive of at most 1 GiB, which it fills:
 
 | System | A small drive |
@@ -71,13 +70,13 @@ limit. The scan opens no network connection.
 | `secret-compare` | A secret, tag or fingerprint compared by a call that stops early |
 | `secret-text` | A secret in a log, an exception or a text |
 | `silent-catch` | A `catch` that hides a failure without a comment that says why |
-| `shared-temp` | A temporary file outside a folder of ours |
+| `shared-temp` | A file in the shared temporary folder of the system |
 | `open-create` | A file created through a link or with default permissions |
 | `unsafe-parse` | XML or serialized data that can name a file, an address or a type |
 | `suppression-reason` | An analyzer warning suppressed without a reason or for a whole project |
 | `shell-safety`, `shell-temp`, `python-safety` | The same mistakes in scripts |
 
-- A finding is repaired. An exception is a change of the rule, with a test case.
+- Repair each finding. An exception needs a change of the rule, with a test case.
 - Semgrep cannot read the pattern `is var (a, b)`. Write `is (var a, var b)`.
 - The rules read text, so one platform's result holds for all. Semgrep has no build
   for macOS on x86_64 or Windows on ARM64, and the step is skipped off Linux.
@@ -109,10 +108,11 @@ the launcher and that list differ. After a package or SDK change:
 
 1. `scripts/publish.sh linux-x86_64` fetches the packages and the .NET runtime. Its last step
    fails while the notices are out of date.
-2. `scripts/notices.py` writes the file. It opens no network connection and names what it lacks:
-   a package without a part in `PARTS`, or one whose texts in `qkeyhold-dist/src/notices/` are
-   from another commit.
-3. For the second, take the texts from the repository and commit that the package names.
+2. `scripts/notices.py` writes the file and opens no network connection. It stops at a package that
+   has no part in `PARTS`, or whose texts in `qkeyhold-dist/src/notices/` are from another commit
+   than the package.
+3. For texts from another commit, take those of the repository and commit that the package names,
+   set the commit in `PARTS`, and run `scripts/notices.py` again.
 
 ## Container build
 

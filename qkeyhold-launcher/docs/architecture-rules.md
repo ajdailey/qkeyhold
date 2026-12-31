@@ -14,11 +14,11 @@ loosen a rule to pass a build.
 | `qkeyhold-crypto` references `qkeyhold-core` only, and of it `SecretBytes` and the interfaces for cryptography | Another program can use the module |
 | BouncyCastle only in tests, which compare with it: no shipped module uses it or has it in its lock file | It keeps copies of keys that nobody can clear |
 | Native calls (P/Invoke) only in `QKeyhold.Core.Util.Os` and namespaces ending in `.Platform` | A native call sits behind an interface with one class per platform, chosen once |
-| `Task.Run`, `StartNew`, threads, the thread pool and timers, `PeriodicTimer` included, only in `Workers`. `LaneCrew` hands lanes of Argon2 to the thread pool; its call waits for every helper at work and throws their failure | A task outside `Workers` is not canceled at exit and its failure is lost |
+| `Task.Run`, `StartNew`, threads, the thread pool and timers, `PeriodicTimer` included, only in `Workers`, and in `LaneCrew` for the lanes of Argon2 | A task outside `Workers` is not canceled at exit and its failure is lost |
 | No `Wait`, `Result` or `GetResult` on a task or value task, `Process.WaitForExit`, `Thread.Sleep` or `Join`, and no blocking wait for a semaphore, wait handle, event, countdown, barrier or monitor, except in `Gui` after the UI loop has ended and in the held-file retry of `WindowsTraits` | A blocked UI thread freezes every window |
 | `async void` only in event handlers | Its failure reaches no caller |
-| Files are moved, replaced and deleted only through `OsTraits` | On Windows a file another program holds open fails all three, so the seam tries again |
-| No `Array.Clear`: `CryptographicOperations.ZeroMemory` clears | The compiler may leave out a clearing nobody reads after. No rule sees which array holds a secret, so it covers all. It does not see `Span.Clear`, `Array.Fill` or a loop |
+| Files are moved, replaced and deleted only through `OsTraits` | On Windows a file another program holds open fails all three, and `OsTraits` tries again |
+| No `Array.Clear`: `CryptographicOperations.ZeroMemory` clears | The compiler may leave out a clearing nobody reads after. It does not see `Span.Clear`, `Array.Fill` or a loop: do not use them for a secret either |
 | Nothing reads `FileStream.Name` | A stream made from a handle, as `OsTraits.OpenOwnerOnly` returns on Windows, has no path there |
 | Avalonia's `Dispatcher` only in `AvaloniaUiDispatcher` | One route onto the UI thread |
 
@@ -33,7 +33,7 @@ prove that it finds them.
 | Processes start only in namespaces ending in `.Platform`, never with a command string or `UseShellExecute` | A shell would run text as a command |
 | No own check of a TLS certificate | The system's check stays in force |
 | `Marshal`, `NativeLibrary`, `Unsafe`, vector loads and stores without a bounds check, and other native memory only in `QKeyhold.Core.Util.Os` and namespaces ending in `.Platform` | Lengths are checked in one place |
-| Nothing is held in place in memory: no `Memory.Pin`, `ReadOnlyMemory.Pin`, `MemoryHandle`, `GCHandle` or `fixed`, platform code included. The one exception is `Memory.Pin` in `PinnedText` of `qkeyhold-kdbx`. `PinRules` checks calls, types and variables | A buffer of our own is allocated pinned. The XML parser of .NET allocates its text buffer itself, and the garbage collector would leave copies of it that nobody can clear. A forgotten handle keeps memory for good, so one class does it |
+| Nothing pins an existing object: no `Memory.Pin`, `ReadOnlyMemory.Pin`, `MemoryHandle`, `GCHandle` or `fixed`, platform code included. The one exception is `Memory.Pin` in `PinnedText` of `qkeyhold-kdbx`. `PinRules` checks calls, types and variables | A buffer of our own is allocated pinned. The XML parser of .NET allocates its text buffer itself, so one class pins and clears that |
 | No code loaded, created or called by name | A name from data could choose it, and a native build cannot run it |
 
 `SecretRules` reads names and types, fields of `async` bodies and lambdas included.
@@ -55,22 +55,15 @@ by reference and a cast to a string too.
 | `qkeyhold-kdbx` uses no `StringBuilder` and no text writer | They keep characters in memory nobody clears |
 | `QKeyhold.Core.Security` and `qkeyhold-crypto` make no string | They hold every secret |
 
-What the rule does not see:
-
-- One more string in a listed method, because the list names methods.
-- Characters copied into a string that exists already.
-- A type that holds a string inside, such as `Uri`.
-- A copy of bytes or characters nobody clears, such as one of `ToArray`.
-
-The text the compiler writes for a record counts only where it has a member made of
-characters.
+The rule names methods and calls. It does not see one more string in a listed method, or a copy of
+characters or bytes that nobody clears, such as one of `ToArray`.
 
 `TypeRules` reads the types each compiled module names. Its samples name one in a
 property, a parameter, a call, an `async` body and an `async` lambda.
 
 | Rule | Why |
 |---|---|
-| No shipped module uses a type of `System.Net` | The program makes no network connection. A type without a connection, such as `WebUtility`, is refused too |
+| No shipped module uses a type of `System.Net` | The program makes no network connection. Types without a connection are refused too |
 | No shipped module uses `SecureString` | It is not encrypted on Linux and macOS, and each use of its text makes a copy to clear. `SecretText` and `SecretBytes` hold secrets |
 
 `CryptographyRules` reads the compiled code. Samples break each rule, `async` bodies included.
@@ -80,20 +73,9 @@ property, a parameter, a call, an `async` body and an `async` lambda.
 | Only `qkeyhold-crypto` holds cryptography of its own | One place to review, with one set of rules for clearing |
 | In it, only `Vectors.Shuffle` calls `Vector128.Shuffle` on bytes | A native build for x86-64 replaces that call by a loop. Argon2 then takes twice as long as without vectors, and every result stays right |
 
-The first rule finds:
-
-- Calls that rotate a number, on `IBinaryInteger` too.
-- A rotation of 8, 16, 32 or 64 bits written with two shifts by constants, signed or not.
-- Every vector type.
-- Classes with a base or an interface of `System.Security.Cryptography`, such as `HashAlgorithm`,
-  `RandomNumberGenerator` and `ICryptoTransform`.
-
-It does not see:
-
-- A rotation by a distance in a variable, by a multiplication, on `UInt128`, or with its two shifts
-  in different methods.
-- An algorithm made of other operations, such as a table with exclusive or.
-- Random numbers that derive from no type of .NET.
+The first rule finds rotations of numbers, vector types, and classes with a base or an interface of
+`System.Security.Cryptography`. An algorithm made of other operations, such as a table with exclusive or,
+passes it.
 
 `KeyCopyRules` reads the compiled code. Samples break it, `async` bodies included.
 

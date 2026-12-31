@@ -19,8 +19,7 @@ The Avalonia views: `QKeyholdApplication`, `MainWindow`, `AboutDialog`,
 - The window looks up each key in `Keymap` before the focused control gets it;
   `KeyMapper` translates the event.
 - `AltTap` gives Alt to a control that reads it itself, except for a tap of the left Alt
-  key alone, which opens the menu bar. Its owner calls it from a class handler, because
-  the toolkit's own access key handler listens on the window too.
+  key alone, which opens the menu bar. Its owner calls it from a class handler.
 - `AltTap`, `CloseDialog` and `QuestionPanel` have tests and no caller in the program
   yet.
 - `QKeyholdApplication` takes a function that composes the main window, because
