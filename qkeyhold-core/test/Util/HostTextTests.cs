@@ -83,4 +83,52 @@ public sealed class HostTextTests
         Assert.Equal("ab\U0001F600", HostText.Clean("ab\U0001F600c", new(4, Replacement: '_')));
         Assert.Equal("", HostText.Clean("abc", new(0, Replacement: '_')));
     }
+
+    [Theory]
+    [InlineData("a b", false, null)]
+    [InlineData("", false, null)]
+    [InlineData("a\u200bb", false, "a[U+200B]b")]
+    [InlineData(" a b  ", false, "[U+0020]a b[U+0020][U+0020]")]
+    [InlineData("  ", false, "[U+0020][U+0020]")]
+    [InlineData("a\u00a0b\u3000c", false, "a[U+00A0]b[U+3000]c")]
+    [InlineData("a\tb\r\nc", false, "a[U+0009]b[U+000D][U+000A]c")]
+    [InlineData("\U0001F600\u202e\U0001F600", false, "\U0001F600[U+202E]\U0001F600")]
+    [InlineData("\udb40\udc41", false, "[U+E0041]")]
+    [InlineData("\u2764\ufe0f", false, "\u2764[U+FE0F]")]
+    [InlineData("\u2764\ufe0f", true, null)]
+    [InlineData(" a\tb\r\nc\n ", true, null)]
+    [InlineData("a\rb\r\nc", true, "a[U+000D]b\r\nc")]
+    [InlineData("a\u200db", true, "a[U+200D]b")]
+    public void A_mark_shows_each_character_that_cannot_be_seen(
+        string text,
+        bool lines,
+        string? expected
+    ) => Assert.Equal(expected, HostText.Mark(text, 100, lines));
+
+    [Theory]
+    [InlineData("abc\u200bdef", 5, "abc[U...")]
+    [InlineData("\u200babc", 9, "[U+200B]a...")]
+    [InlineData("\u200babc", 11, "[U+200B]abc")]
+    [InlineData("\u200b\U0001F600", 9, "[U+200B]...")]
+    [InlineData("abcdefghi\u200b", 3, "abc...")]
+    public void A_mark_is_cut_between_characters(string text, int length, string expected) =>
+        Assert.Equal(expected, HostText.Mark(text, length));
+
+    /// <summary>Whatever a window leaves out has a mark, or two texts would look the same.</summary>
+    [Fact]
+    public void Every_character_that_a_window_leaves_out_has_a_mark()
+    {
+        for (var value = 0; value <= 0x10FFFF; value++)
+        {
+            if (!Rune.IsValid(value))
+            {
+                continue;
+            }
+            var text = $"a{new Rune(value)}b";
+            if (HostText.Clean(text, new(100)) != text)
+            {
+                Assert.Equal($"a[U+{value:X4}]b", HostText.Mark(text, 100));
+            }
+        }
+    }
 }

@@ -162,7 +162,10 @@ public sealed class DatabaseSession : IDisposable
     /// <summary>Opens a database.</summary>
     /// <param name="services">What the session works with.</param>
     /// <param name="reference">The place of the database.</param>
-    /// <param name="password">The password or null; the caller keeps and disposes it.</param>
+    /// <param name="password">
+    /// The password, or null when nothing was typed; the caller keeps and disposes it. With a key file null
+    /// means no password, and an empty one if that is refused as a wrong key.
+    /// </param>
     /// <param name="keyFile">The key file or null, of at most <see cref="LongestKeyFile"/>.</param>
     /// <param name="limits">The most the key derivation may cost.</param>
     /// <param name="cancel">Ends the work.</param>
@@ -189,11 +192,12 @@ public sealed class DatabaseSession : IDisposable
             {
                 return new SessionResult.NoKeyFile();
             }
-            using var file = content.OpenRead();
-#pragma warning disable CA2000 // The caller keeps the password; the session disposes the rest.
-            var result = services.Reader.Open(
-                file,
-                SessionKey.Join(password, keyBytes),
+#pragma warning disable CA2000 // The session disposes the database and the key.
+            var result = SessionKey.Open(
+                services.Reader,
+                content,
+                password,
+                keyBytes,
                 limits,
                 cancel
             );

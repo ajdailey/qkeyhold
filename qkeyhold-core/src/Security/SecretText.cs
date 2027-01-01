@@ -17,12 +17,18 @@ public sealed class SecretText : IDisposable
     private readonly char[] _text;
     private bool _disposed;
 
+    /// <summary>
+    /// Gives each new array to a test, which later checks that it was cleared; null in the program.
+    /// </summary>
+    internal static AsyncLocal<Action<char[]>?> Made { get; } = new();
+
     /// <summary>Copies a text; the caller clears its own where it can.</summary>
     /// <param name="text">The text.</param>
     public SecretText(ReadOnlySpan<char> text)
     {
         _text = GC.AllocateUninitializedArray<char>(text.Length, pinned: true);
         text.CopyTo(_text);
+        Made.Value?.Invoke(_text);
     }
 
     /// <summary>Clears a text whose receiver did not dispose it.</summary>

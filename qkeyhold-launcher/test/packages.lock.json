@@ -354,6 +354,8 @@
         "type": "Project",
         "dependencies": {
           "Avalonia.Desktop": "[12.2.2, )",
+          "QKeyhold.Crypto": "[0.1.0-SNAPSHOT, )",
+          "QKeyhold.Kdbx": "[0.1.0-SNAPSHOT, )",
           "QKeyhold.Ui.Avalonia": "[0.1.0-SNAPSHOT, )"
         }
       },

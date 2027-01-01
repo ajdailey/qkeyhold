@@ -31,6 +31,7 @@ A result that arrives after the window has closed is dropped.
   `BusyCounter`, runs the work, handles the result on the UI thread and lowers the
   counter, also when the work or the handler throws. The busy cursor shows while
   the counter is above 0.
+- `BusyWork.StartTask` does the same for work that waits, for example for a file.
 - Upkeep the user does not wait for, such as saving the theme, uses
   `Workers.TryStart` and shows no busy cursor.
 - `BusyCoverageTests` in the launcher's tests lists every place that starts a task
@@ -62,6 +63,9 @@ whole delay once it runs.
 |---|---|---|
 | `ui.theme` | `system`, `light`, `dark` | `system` |
 | `log.file` | `true`, `false` | `false` |
+| `layout.details` | `right`, `below` | `right` |
+| `layout.groups-width`, `layout.details-width`, `layout.details-height`, `layout.user-name-width`, `layout.address-width`, `layout.changed-width` | 40 to 4000 | 216, 344, 264, 116, 191, 95 |
+| `recent.1` to `recent.10` | The full path of a database, the newest first. `%` and four hexadecimal digits stand for `%`, a control character and a blank at an end | None |
 
 `Load` and `Update` handle a bad file as follows:
 

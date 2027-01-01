@@ -239,4 +239,247 @@ For the options, run: qkeyhold --help</value>
   <data name="SecretLost" xml:space="preserve">
     <value>For your security, the text was removed when this question was hidden. Enter it again.</value>
   </data>
+  <data name="CommandOpen" xml:space="preserve">
+    <value>_Open File...</value>
+  </data>
+  <data name="CommandCloseTab" xml:space="preserve">
+    <value>_Close Tab</value>
+  </data>
+  <data name="CommandLock" xml:space="preserve">
+    <value>_Lock</value>
+  </data>
+  <data name="CommandLockAll" xml:space="preserve">
+    <value>Lock _All</value>
+  </data>
+  <data name="CommandNextTab" xml:space="preserve">
+    <value>_Next Tab</value>
+  </data>
+  <data name="CommandPreviousTab" xml:space="preserve">
+    <value>_Previous Tab</value>
+  </data>
+  <data name="CommandDetailsRight" xml:space="preserve">
+    <value>Details on the _Right</value>
+  </data>
+  <data name="CommandDetailsBelow" xml:space="preserve">
+    <value>Details _Below</value>
+  </data>
+  <data name="RecentTitle" xml:space="preserve">
+    <value>Recent files</value>
+  </data>
+  <data name="TabLocked" xml:space="preserve">
+    <value>Locked</value>
+  </data>
+  <data name="UnlockTitle" xml:space="preserve">
+    <value>Unlock {0}</value>
+  </data>
+  <data name="LockedTitle" xml:space="preserve">
+    <value>{0} is locked</value>
+  </data>
+  <data name="UnlockFolder" xml:space="preserve">
+    <value>Folder: {0}</value>
+  </data>
+  <data name="UnlockPassword" xml:space="preserve">
+    <value>_Password</value>
+  </data>
+  <data name="UnlockKeyFile" xml:space="preserve">
+    <value>Key file</value>
+  </data>
+  <data name="UnlockNoKeyFile" xml:space="preserve">
+    <value>None</value>
+  </data>
+  <data name="ButtonChooseKeyFile" xml:space="preserve">
+    <value>_Choose...</value>
+  </data>
+  <data name="ButtonRemoveKeyFile" xml:space="preserve">
+    <value>Re_move</value>
+  </data>
+  <data name="ButtonUnlock" xml:space="preserve">
+    <value>_Unlock</value>
+  </data>
+  <data name="UnlockWorking" xml:space="preserve">
+    <value>Opening the database...</value>
+  </data>
+  <data name="ChooseDatabaseTitle" xml:space="preserve">
+    <value>Open a database</value>
+  </data>
+  <data name="ChooseKeyFileTitle" xml:space="preserve">
+    <value>Choose a key file</value>
+  </data>
+  <data name="FilesDatabase" xml:space="preserve">
+    <value>KeePass databases</value>
+  </data>
+  <data name="FilesAll" xml:space="preserve">
+    <value>All files</value>
+  </data>
+  <data name="LoadMissing" xml:space="preserve">
+    <value>The file is not there. It was moved, renamed or deleted, or its drive is not connected. Connect the drive, or open the file from its new place.</value>
+  </data>
+  <data name="LoadNotAFile" xml:space="preserve">
+    <value>This is not a file that can be opened. Choose a KeePass database, which usually ends in .kdbx.</value>
+  </data>
+  <data name="LoadTooLarge" xml:space="preserve">
+    <value>This file is larger than {0}, the most that QKeyhold opens. Check that you chose the right file.</value>
+  </data>
+  <data name="LoadBusy" xml:space="preserve">
+    <value>Another program is changing this file. Wait until it has finished, then unlock again.</value>
+  </data>
+  <data name="LoadNoAccess" xml:space="preserve">
+    <value>This file cannot be opened: your account has no right to read it, or another program holds it. Close the other program or change the rights of the file, then unlock again.</value>
+  </data>
+  <data name="LoadUnreadable" xml:space="preserve">
+    <value>The file could not be read. Check that its drive or network folder is connected and that no other program holds the file, then unlock again.</value>
+  </data>
+  <data name="OpenNoKeyFile" xml:space="preserve">
+    <value>The key file could not be read. Check that it is in its place and not larger than {0}, or choose it again. Then enter the password again.</value>
+  </data>
+  <data name="OpenWrongPassword" xml:space="preserve">
+    <value>The password is wrong, or this database also needs a key file. Enter the password again, and choose the key file if there is one.</value>
+  </data>
+  <data name="OpenWrongKey" xml:space="preserve">
+    <value>The password or the key file is wrong. Enter the password again, and check that you chose the right key file.</value>
+  </data>
+  <data name="OpenWrongKeyFile" xml:space="preserve">
+    <value>This key file alone does not open the database. Enter the password, or choose another key file.</value>
+  </data>
+  <data name="OpenWrongKeyOrDamaged" xml:space="preserve">
+    <value>The password or the key file is wrong, or the file is damaged. Enter the password again and check the key file. If both are right, open a backup of the file.</value>
+  </data>
+  <data name="OpenDamaged" xml:space="preserve">
+    <value>The file is damaged. Open a backup of it, or copy it again from where you got it.</value>
+  </data>
+  <data name="OpenInvalid" xml:space="preserve">
+    <value>The content of this file does not follow the format of KeePass databases. Open it with the program that saved it and save it again, or open a backup.</value>
+  </data>
+  <data name="OpenNotADatabase" xml:space="preserve">
+    <value>This file is not a KeePass database. Check that you chose the right file.</value>
+  </data>
+  <data name="OpenOlderFormat" xml:space="preserve">
+    <value>This file has the format of KeePass 1, which QKeyhold does not read. Open it with KeePass 2 or KeePassXC and save it as a .kdbx file.</value>
+  </data>
+  <data name="OpenUnsupported" xml:space="preserve">
+    <value>This file uses a version of the format or an encryption that QKeyhold does not have. Open it with the program that saved it, and save it with AES or ChaCha20 as encryption and Argon2 or AES-KDF as key derivation.</value>
+  </data>
+  <data name="OpenTooLarge" xml:space="preserve">
+    <value>This database holds more than QKeyhold can open. Open it with the program that saved it, and remove large attachments or old versions of entries.</value>
+  </data>
+  <data name="OpenNoMemory" xml:space="preserve">
+    <value>The computer has too little free memory to open this database. Close other programs, then unlock again.</value>
+  </data>
+  <data name="OpenDamagedKeyFile" xml:space="preserve">
+    <value>The key file is damaged, or it has a format that QKeyhold does not know. Choose a copy of the key file.</value>
+  </data>
+  <data name="OpenKeyFileTooLarge" xml:space="preserve">
+    <value>The key file is larger than any key file of KeePass. Check that you chose the right file.</value>
+  </data>
+  <data name="OpenHalfCharacter" xml:space="preserve">
+    <value>The password holds an incomplete character. Enter it again.</value>
+  </data>
+  <data name="OpenFailed" xml:space="preserve">
+    <value>The database could not be opened. For the reason, see Help &gt; Show Log.</value>
+  </data>
+  <data name="CostTitle" xml:space="preserve">
+    <value>Open a database with a high cost?</value>
+  </data>
+  <data name="CostArgon2" xml:space="preserve">
+    <value>To open this file, QKeyhold needs {0} of memory and {1} passes over it. That is more than usual: the computer can become slow or run out of memory.</value>
+  </data>
+  <data name="CostAesKdf" xml:space="preserve">
+    <value>To open this file, QKeyhold has to compute {0} rounds. That is more than usual and can take minutes.</value>
+  </data>
+  <data name="CostHint" xml:space="preserve">
+    <value>Go on only if you trust the source of this file. You then enter the password again.</value>
+  </data>
+  <data name="ButtonGoOn" xml:space="preserve">
+    <value>_Go On</value>
+  </data>
+  <data name="CostAccepted" xml:space="preserve">
+    <value>The cost is accepted. Enter the password again to open the database.</value>
+  </data>
+  <data name="NoticeLocked" xml:space="preserve">
+    <value>Database locked.</value>
+  </data>
+  <data name="NoticeAllLocked" xml:space="preserve">
+    <value>All databases locked.</value>
+  </data>
+  <data name="NoticeNotAPlace" xml:space="preserve">
+    <value>This file cannot be opened from its place. Copy it to a folder on this computer and open the copy.</value>
+  </data>
+  <data name="StatusReadOnly" xml:space="preserve">
+    <value>Read only</value>
+  </data>
+  <data name="ReadOnlyNewer" xml:space="preserve">
+    <value>This database is open for reading only, because it has a newer version of the format. To change it, use the program that saved it.</value>
+  </data>
+  <data name="ReadOnlyUnknown" xml:space="preserve">
+    <value>This database is open for reading only, because it holds data that QKeyhold would lose in a save. To change it, use the program that saved it.</value>
+  </data>
+  <data name="ReadOnlyFlawed" xml:space="preserve">
+    <value>This database is open for reading only, because a part of its content is damaged or missing. Compare it with a backup. To change it, use the program that saved it.</value>
+  </data>
+  <data name="StatusEntries" xml:space="preserve">
+    <value>{0} entries</value>
+  </data>
+  <data name="StatusOneEntry" xml:space="preserve">
+    <value>1 entry</value>
+  </data>
+  <data name="GroupsTitle" xml:space="preserve">
+    <value>Groups</value>
+  </data>
+  <data name="DetailsTitle" xml:space="preserve">
+    <value>Details</value>
+  </data>
+  <data name="ColumnTitle" xml:space="preserve">
+    <value>Title</value>
+  </data>
+  <data name="ColumnUserName" xml:space="preserve">
+    <value>User name</value>
+  </data>
+  <data name="ColumnAddress" xml:space="preserve">
+    <value>Address</value>
+  </data>
+  <data name="ColumnChanged" xml:space="preserve">
+    <value>Changed</value>
+  </data>
+  <data name="DetailsPassword" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="DetailsNotes" xml:space="preserve">
+    <value>Notes</value>
+  </data>
+  <data name="DetailsTags" xml:space="preserve">
+    <value>Tags</value>
+  </data>
+  <data name="DetailsExpires" xml:space="preserve">
+    <value>Expires</value>
+  </data>
+  <data name="DetailsAttachments" xml:space="preserve">
+    <value>Attachments</value>
+  </data>
+  <data name="DetailsFields" xml:space="preserve">
+    <value>Other fields</value>
+  </data>
+  <data name="DetailsMore" xml:space="preserve">
+    <value>{0} more are not shown.</value>
+  </data>
+  <data name="EntryExpired" xml:space="preserve">
+    <value>Expired</value>
+  </data>
+  <data name="HiddenCharacters" xml:space="preserve">
+    <value>This text holds characters you cannot see: {0}</value>
+  </data>
+  <data name="HiddenValue" xml:space="preserve">
+    <value>Hidden</value>
+  </data>
+  <data name="SizeBytes" xml:space="preserve">
+    <value>{0} bytes</value>
+  </data>
+  <data name="SizeKilobytes" xml:space="preserve">
+    <value>{0} KB</value>
+  </data>
+  <data name="SizeMegabytes" xml:space="preserve">
+    <value>{0} MB</value>
+  </data>
+  <data name="SizeGigabytes" xml:space="preserve">
+    <value>{0} GB</value>
+  </data>
 </root>

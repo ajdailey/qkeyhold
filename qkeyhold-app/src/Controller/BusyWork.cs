@@ -20,22 +20,26 @@ public sealed class BusyWork(Workers workers, IUiDispatcher ui, BusyCounter busy
     /// log.
     /// </param>
     /// <returns>False, with nothing started, once the workers are closed.</returns>
-    public bool Start<T>(string name, Func<CancellationToken, T> work, Action<T> done)
+    public bool Start<T>(string name, Func<CancellationToken, T> work, Action<T> done) =>
+        StartTask(name, stop => Task.FromResult(work(stop)), done);
+
+    /// <summary>The same for work that waits, for example for a file.</summary>
+    /// <inheritdoc cref="Start"/>
+    public bool StartTask<T>(string name, Func<CancellationToken, Task<T>> work, Action<T> done)
     {
         busy.Raise();
-        var started = workers.TryStart(name, stop =>
+        var started = workers.TryStart(name, async stop =>
         {
             Action handle = () => { };
             try
             {
-                var result = work(stop);
+                var result = await work(stop).ConfigureAwait(false);
                 handle = () => done(result);
             }
             finally
             {
                 ui.Post(name, () => Finish(handle));
             }
-            return Task.CompletedTask;
         });
         if (!started)
         {

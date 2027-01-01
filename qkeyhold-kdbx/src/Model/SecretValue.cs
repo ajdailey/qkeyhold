@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
+using QKeyhold.Core.Databases;
 using QKeyhold.Core.Security;
 using QKeyhold.Kdbx.Memory;
 
@@ -15,7 +16,7 @@ public delegate T SecretRead<out T>(ReadOnlySpan<byte> bytes);
 /// The value of a field or an attachment, valid until the database is disposed. A text is UTF-8 with
 /// every character the document has, invisible ones included. Any thread may read it.
 /// </summary>
-public sealed class SecretValue
+public sealed class SecretValue : IPrivateText
 {
     private readonly SecretPool _pool;
     private readonly ReadOnlyMemory<byte> _bytes;
@@ -56,6 +57,9 @@ public sealed class SecretValue
     /// <summary>Decodes a text for one action; the caller disposes it.</summary>
     /// <exception cref="ObjectDisposedException">The database was disposed.</exception>
     public SecretText ToText() => Read(Decode);
+
+    /// <inheritdoc/>
+    public int CopyTo(Span<char> target) => _pool.Decode(_bytes, target);
 
     /// <summary>Never the value.</summary>
     public override string ToString() => "(secret)";

@@ -158,7 +158,12 @@ public sealed class MainWindowTests : IDisposable
 
         AccessKeys.Check(menu.Items.OfType<MenuItem>());
         Assert.Equal("Ctrl+Q", _fixture.Item(CommandId.Exit).Keys);
-        foreach (var command in keymap.Bindings.Select(binding => binding.Command))
+        foreach (
+            var command in keymap
+                .Bindings.Select(binding => binding.Command)
+                // This window shows no databases, so its menus leave their commands out.
+                .Where(command => !MenuTable.IsForDatabases(command))
+        )
         {
             Assert.Equal(keymap.MenuText(command), _fixture.Item(command).Keys);
         }

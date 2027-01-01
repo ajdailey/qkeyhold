@@ -3,6 +3,30 @@ namespace QKeyhold.App.Command;
 /// <summary>What the user can choose in the main window.</summary>
 public enum CommandId
 {
+    /// <summary>Lets the user choose a database to open.</summary>
+    Open,
+
+    /// <summary>Closes the selected tab.</summary>
+    CloseTab,
+
+    /// <summary>Locks the database of the selected tab.</summary>
+    Lock,
+
+    /// <summary>Locks every open database.</summary>
+    LockAll,
+
+    /// <summary>Selects the tab on the right, or the first one.</summary>
+    NextTab,
+
+    /// <summary>Selects the tab on the left, or the last one.</summary>
+    PreviousTab,
+
+    /// <summary>Shows the details right of the entries.</summary>
+    DetailsRight,
+
+    /// <summary>Shows the details below the entries.</summary>
+    DetailsBelow,
+
     /// <summary>Ends the program.</summary>
     Exit,
 

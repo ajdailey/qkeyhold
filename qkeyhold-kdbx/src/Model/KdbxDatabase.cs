@@ -1,6 +1,7 @@
 using QKeyhold.Core.Databases;
 using QKeyhold.Core.Security;
 using QKeyhold.Kdbx.Editing;
+using QKeyhold.Kdbx.Listing;
 using QKeyhold.Kdbx.Memory;
 
 namespace QKeyhold.Kdbx.Model;
@@ -179,6 +180,27 @@ public sealed class KdbxDatabase : KdbxNode, IOpenDatabase
             ),
         ];
         _unknownInnerFields = mapped;
+    }
+
+    /// <inheritdoc/>
+    public DatabaseList? List(CancellationToken cancel) =>
+        Browse(() => ListBuilder.Build(this, cancel));
+
+    /// <summary>
+    /// Looks at the model while no edit runs; one that starts meanwhile waits. A dispose does not wait.
+    /// </summary>
+    /// <param name="read">What to do, for a moment only.</param>
+    /// <param name="revision">The revision the caller knows, or null for any.</param>
+    /// <returns>Null while an edit runs, or when the database has another revision.</returns>
+    /// <exception cref="ObjectDisposedException">The database was disposed.</exception>
+    internal T? Browse<T>(Func<T> read, long? revision = null)
+        where T : class
+    {
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(IsClosed, this);
+            return _isEdited || (revision ?? Revision) != Revision ? null : read();
+        }
     }
 
     /// <inheritdoc/>

@@ -19,6 +19,8 @@ public sealed class KeymapTests
     {
         Assert.Equal("Ctrl+Q", Keymap.Defaults(mac: false).MenuText(CommandId.Exit));
         Assert.Equal("", Keymap.Defaults(mac: false).MenuText(CommandId.About));
+        Assert.Equal("Ctrl+PgDn", Keymap.Defaults(mac: false).MenuText(CommandId.NextTab));
+        Assert.Equal("Cmd+PgUp", Keymap.Defaults(mac: true).MenuText(CommandId.PreviousTab));
         Assert.Equal("Cmd+Shift+Q", new KeyStroke(StrokeKey.Q, Shift: true).Text(mac: true));
     }
 

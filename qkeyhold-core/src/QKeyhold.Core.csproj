@@ -3,6 +3,7 @@
     <RootNamespace>QKeyhold.Core</RootNamespace>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="QKeyhold.App.Tests" />
     <InternalsVisibleTo Include="QKeyhold.Core.Tests" />
     <InternalsVisibleTo Include="QKeyhold.Kdbx.Tests" />
     <InternalsVisibleTo Include="QKeyhold.Tool.Tests" />

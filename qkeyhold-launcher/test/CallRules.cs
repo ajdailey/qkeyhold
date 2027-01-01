@@ -26,6 +26,9 @@ public sealed class CallRules
     private const string _hiddenText =
         @"^Avalonia\.Controls\.TextBox::(set_)?(PasswordChar|RevealPassword)(Property)?$";
 
+    private const string _storedText =
+        @"^QKeyhold\.Core\.Databases\.(IPrivateText::CopyTo|DatabaseList::ReadField)$";
+
     private static readonly Assembly[] _samples = [typeof(CallRuleSamples).Assembly];
 
     [Fact]
@@ -80,6 +83,20 @@ public sealed class CallRules
     [Fact]
     public void No_text_box_hides_its_text() => Assert.Empty(Find(Shipped.All, _hiddenText));
 
+    /// <summary>
+    /// A title, user name, address or note is read where its copy is cleared and only what is on the screen
+    /// becomes a string. A new name here needs a review of both.
+    /// </summary>
+    [Fact]
+    public void Stored_texts_are_read_in_one_place() =>
+        Assert.Equal(
+            ["App.Browse.EntryTexts#CopyCell", "App.Browse.EntryTexts#Show"],
+            Find(Shipped.All, _storedText)
+                .Select(call => call.Site)
+                .Distinct()
+                .Order(StringComparer.Ordinal)
+        );
+
     [Fact]
     public void Only_an_event_handler_is_async_void() => Assert.Empty(AsyncVoid(Shipped.All));
 
@@ -90,6 +107,7 @@ public sealed class CallRules
     [InlineData(_streamNames, "Names")]
     [InlineData(_clearing, "Clears")]
     [InlineData(_hiddenText, "Hides")]
+    [InlineData(_storedText, "Reads")]
     public void Each_call_rule_finds_every_sample_that_breaks_it(string rule, string prefix) =>
         Assert.Equal(
             Samples(prefix),

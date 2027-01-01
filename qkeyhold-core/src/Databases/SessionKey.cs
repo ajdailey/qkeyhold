@@ -14,6 +14,48 @@ internal static class SessionKey
     internal static DatabaseCredentials Join(SecretText? password, SecretBytes? keyFile) =>
         new(password, keyFile);
 
+    /// <summary>
+    /// Opens a database with what the user gave. A key file and nothing typed can mean no password or an empty
+    /// one, which give different keys: the key file counts alone first, and with an empty password only when
+    /// that is refused as a wrong key. Each try derives a key within the limits.
+    /// </summary>
+    /// <param name="reader">Opens it.</param>
+    /// <param name="content">The file.</param>
+    /// <param name="password">The password, or null when nothing was typed; the caller keeps it.</param>
+    /// <param name="keyFile">The content of the key file or null; the caller keeps it.</param>
+    /// <param name="limits">The most a key derivation may cost.</param>
+    /// <param name="cancel">Ends both tries.</param>
+    /// <returns>The result of the last try.</returns>
+    internal static OpenResult Open(
+        IDatabaseReader reader,
+        SteadyContent content,
+        SecretText? password,
+        SecretBytes? keyFile,
+        KeyDerivationLimits limits,
+        CancellationToken cancel
+    )
+    {
+        var result = Try(password);
+        // KDBX 3.1 does not tell a wrong key from a damaged file.
+        if (
+            password is null
+            && keyFile is not null
+            && result
+                is OpenResult.Refused(DatabaseError.WrongKey or DatabaseError.WrongKeyOrDamaged)
+        )
+        {
+            using var empty = new SecretText([]);
+            result = Try(empty);
+        }
+        return result;
+
+        OpenResult Try(SecretText? typed)
+        {
+            using var file = content.OpenRead();
+            return reader.Open(file, Join(typed, keyFile), limits, cancel);
+        }
+    }
+
     /// <summary>Tells why a key file must not become part of a key, or null.</summary>
     internal static KeyChangeResult? Refuse(
         DatabaseServices services,

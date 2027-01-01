@@ -6,8 +6,23 @@ namespace QKeyhold.App.Command;
 /// </summary>
 public enum StrokeKey
 {
+    /// <summary>The letter L.</summary>
+    L,
+
+    /// <summary>The letter O.</summary>
+    O,
+
     /// <summary>The letter Q.</summary>
     Q,
+
+    /// <summary>The letter W.</summary>
+    W,
+
+    /// <summary>Page Down.</summary>
+    PageDown,
+
+    /// <summary>Page Up.</summary>
+    PageUp,
 }
 
 /// <summary>A key pressed with Cmd on macOS and with Ctrl elsewhere.</summary>
@@ -17,7 +32,16 @@ public readonly record struct KeyStroke(StrokeKey Key, bool Shift = false)
 {
     /// <summary>Names the keys, for example <c>Ctrl+Q</c>.</summary>
     /// <param name="mac">True for macOS names.</param>
-    public string Text(bool mac) => (mac ? "Cmd+" : "Ctrl+") + (Shift ? "Shift+" : "") + Key;
+    public string Text(bool mac)
+    {
+        var key = Key switch
+        {
+            StrokeKey.PageDown => "PgDn",
+            StrokeKey.PageUp => "PgUp",
+            _ => Key.ToString(),
+        };
+        return (mac ? "Cmd+" : "Ctrl+") + (Shift ? "Shift+" : "") + key;
+    }
 }
 
 /// <summary>A key stroke and the command it runs.</summary>

@@ -86,8 +86,12 @@ internal sealed class FakeMainView : IMainView
         FailIfAsked(failed);
     }
 
+    /// <summary>Runs right before the window closes.</summary>
+    internal Action? Closing { get; set; }
+
     public void CloseNow()
     {
+        Closing?.Invoke();
         IsClosed = true;
         Closed?.Invoke(this, EventArgs.Empty);
     }

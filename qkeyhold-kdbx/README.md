@@ -4,14 +4,15 @@ Reads KeePass databases (`.kdbx`) of version 3.1, 4.0 and 4.1, changes them in m
 and writes them to a stream as 4.0 or 4.1. It opens and replaces no file itself.
 The module references `qkeyhold-core` only. Its reader and writer get Argon2 and the
 stream ciphers as `IArgon2` and `IStreamCiphers`, which
-[`qkeyhold-crypto`](../qkeyhold-crypto/README.md) implements. Nothing in the program uses
-the module yet; [`qkeyhold-tool`](../qkeyhold-tool/README.md) does.
+[`qkeyhold-crypto`](../qkeyhold-crypto/README.md) implements. [`qkeyhold-launcher`](../qkeyhold-launcher/README.md) composes them for the
+program, which has no window for databases yet; [`qkeyhold-tool`](../qkeyhold-tool/README.md) uses the module.
 
 | Namespace | Contents |
 |---|---|
 | `QKeyhold.Kdbx` | `KdbxReader` and `KdbxWriter`, which implement `IDatabaseReader` and `IDatabaseWriter` of `qkeyhold-core`. `KdbxLimits` |
 | `Model` | `KdbxDatabase` and everything a file holds. Other modules read it; only `Editing` and `Merging` change it |
 | `Editing` | `KdbxEditor`: every change of a database. `DatabaseSnapshot`: a copy for the recovery file and for a merge |
+| `Listing` | `KdbxList`: groups and entries for browsing, see [Browsing](../qkeyhold-core/README.md#browsing). Its texts are the `SecretValue` of the database |
 | `Merging` | `KdbxMerger`, which implements `IDatabaseMerger` of `qkeyhold-core`: a plan and its use |
 | `Format` | Header, dictionaries, key derivation settings, inner header |
 | `Crypto` | Composite key, key files, AES-KDF, the range of Argon2, keys of the file, the inner cipher |

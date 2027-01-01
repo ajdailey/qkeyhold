@@ -17,6 +17,9 @@ the program go on, unless more than 10 come within 1 s. An error that ends the
 program is written to a crash file in the log folder. A missing display writes no
 crash file; the debug log has the toolkit's error.
 
+`Databases.Compose` connects `qkeyhold-crypto`, `qkeyhold-kdbx` and `LocalStore` to a view of
+the databases, for `MainController`. `Gui` does not call it, as no window implements `IDatabasesView`.
+
 `ShutdownHook` handles SIGTERM, SIGINT and SIGHUP, and on Windows a closed
 console and a shutdown. It closes the window without a question, so running saves
 finish and the log closes; `Workers` waits at most 5 s for them. SIGKILL, a

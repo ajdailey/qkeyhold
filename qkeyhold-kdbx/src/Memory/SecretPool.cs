@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text.Unicode;
 using QKeyhold.Kdbx.IO;
 using QKeyhold.Kdbx.Model;
 
@@ -118,28 +119,59 @@ internal sealed class SecretPool(Budget budget) : IDisposable
     /// <exception cref="ObjectDisposedException">The pool was disposed before the call.</exception>
     internal T Read<T>(ReadOnlyMemory<byte> bytes, SecretRead<T> read)
     {
-        lock (_gate)
-        {
-            ObjectDisposedException.ThrowIf(_isDisposed, this);
-            _reads++;
-        }
+        Enter();
         try
         {
             return read(bytes.Span);
         }
         finally
         {
-            // Also keeps the pool from being finalized while the function runs.
-            bool isLast;
-            lock (_gate)
-            {
-                _reads--;
-                isLast = _isDisposed && _reads == 0;
-            }
-            if (isLast)
-            {
-                Clear();
-            }
+            Leave();
+        }
+    }
+
+    /// <summary>Decodes the start of a text, as much as the target has room for.</summary>
+    /// <param name="bytes">The text in UTF-8.</param>
+    /// <param name="target">Receives whole characters; the caller clears it.</param>
+    /// <returns>The number of UTF-16 units.</returns>
+    /// <exception cref="ObjectDisposedException">The pool was disposed before the call.</exception>
+    internal int Decode(ReadOnlyMemory<byte> bytes, Span<char> target)
+    {
+        Enter();
+        try
+        {
+            Utf8.ToUtf16(bytes.Span, target, out _, out var written);
+            return written;
+        }
+        finally
+        {
+            Leave();
+        }
+    }
+
+    /// <summary>Keeps the values whole until <see cref="Leave"/>.</summary>
+    private void Enter()
+    {
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_isDisposed, this);
+            _reads++;
+        }
+    }
+
+    /// <summary>Ends a read, and clears the values when a dispose waits for it.</summary>
+    private void Leave()
+    {
+        // Also keeps the pool from being finalized during the read.
+        bool isLast;
+        lock (_gate)
+        {
+            _reads--;
+            isLast = _isDisposed && _reads == 0;
+        }
+        if (isLast)
+        {
+            Clear();
         }
     }
 

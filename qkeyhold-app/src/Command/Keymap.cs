@@ -20,7 +20,16 @@ public sealed class Keymap
     /// <param name="mac">True for macOS, where the system supplies Quit's key.</param>
     public static Keymap Defaults(bool mac)
     {
-        Binding[] bindings = [new(CommandId.Exit, new KeyStroke(StrokeKey.Q))];
+        Binding[] bindings =
+        [
+            new(CommandId.Open, new KeyStroke(StrokeKey.O)),
+            new(CommandId.CloseTab, new KeyStroke(StrokeKey.W)),
+            new(CommandId.Lock, new KeyStroke(StrokeKey.L)),
+            new(CommandId.LockAll, new KeyStroke(StrokeKey.L, Shift: true)),
+            new(CommandId.Exit, new KeyStroke(StrokeKey.Q)),
+            new(CommandId.NextTab, new KeyStroke(StrokeKey.PageDown)),
+            new(CommandId.PreviousTab, new KeyStroke(StrokeKey.PageUp)),
+        ];
         return new Keymap(
             mac,
             [.. bindings.Where(binding => !mac || binding.Command != CommandId.Exit)]

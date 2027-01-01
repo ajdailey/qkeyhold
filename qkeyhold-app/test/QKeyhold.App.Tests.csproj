@@ -1,5 +1,17 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <!-- The engine the program uses, with databases of its own tests. -->
+    <ProjectReference Include="../../qkeyhold-crypto/src/QKeyhold.Crypto.csproj" />
+    <ProjectReference Include="../../qkeyhold-kdbx/src/QKeyhold.Kdbx.csproj" />
+    <Compile Include="../../qkeyhold-kdbx/test/Support/Engine.cs" LinkBase="Engine" />
+    <Compile Include="../../qkeyhold-kdbx/test/Support/Fixture.cs" LinkBase="Engine" />
+    <Compile Include="../../qkeyhold-kdbx/test/Support/MockFile.cs" LinkBase="Engine" />
+    <Compile Include="../../qkeyhold-kdbx/test/Support/SearchedChild.cs" LinkBase="Engine" />
+    <None
+      Include="../../qkeyhold-kdbx/test/data/keepass-40-aes-argon2id-*.kdbx;../../qkeyhold-kdbx/test/data/key-xml2.keyx"
+      LinkBase="data"
+      CopyToOutputDirectory="PreserveNewest"
+    />
     <ProjectReference Include="../src/QKeyhold.App.csproj" />
   </ItemGroup>
 </Project>

@@ -215,4 +215,247 @@ public enum UiText
 
     /// <summary>A hidden field lost its text because it left its window.</summary>
     SecretLost,
+
+    /// <summary>Lets the user choose a database.</summary>
+    CommandOpen,
+
+    /// <summary>Closes the selected tab.</summary>
+    CommandCloseTab,
+
+    /// <summary>Locks the selected database.</summary>
+    CommandLock,
+
+    /// <summary>Locks every database.</summary>
+    CommandLockAll,
+
+    /// <summary>Selects the tab on the right.</summary>
+    CommandNextTab,
+
+    /// <summary>Selects the tab on the left.</summary>
+    CommandPreviousTab,
+
+    /// <summary>Layout A.</summary>
+    CommandDetailsRight,
+
+    /// <summary>Layout B.</summary>
+    CommandDetailsBelow,
+
+    /// <summary>The heading of the recent files.</summary>
+    RecentTitle,
+
+    /// <summary>The state of a tab.</summary>
+    TabLocked,
+
+    /// <summary>The form of a file that was not open yet; 0 is its name.</summary>
+    UnlockTitle,
+
+    /// <summary>The form of a database that was locked; 0 is its name.</summary>
+    LockedTitle,
+
+    /// <summary>The folder of the file; 0 is the folder.</summary>
+    UnlockFolder,
+
+    /// <summary>The label of the password.</summary>
+    UnlockPassword,
+
+    /// <summary>The label of the key file.</summary>
+    UnlockKeyFile,
+
+    /// <summary>No key file is chosen.</summary>
+    UnlockNoKeyFile,
+
+    /// <summary>Chooses a key file.</summary>
+    ButtonChooseKeyFile,
+
+    /// <summary>Removes the chosen key file.</summary>
+    ButtonRemoveKeyFile,
+
+    /// <summary>Opens the database.</summary>
+    ButtonUnlock,
+
+    /// <summary>The database is being opened.</summary>
+    UnlockWorking,
+
+    /// <summary>The title of the file dialog for a database.</summary>
+    ChooseDatabaseTitle,
+
+    /// <summary>The title of the file dialog for a key file.</summary>
+    ChooseKeyFileTitle,
+
+    /// <summary>The files of databases, in a file dialog.</summary>
+    FilesDatabase,
+
+    /// <summary>Every file, in a file dialog.</summary>
+    FilesAll,
+
+    /// <summary>The database is not there.</summary>
+    LoadMissing,
+
+    /// <summary>The path leads to no file.</summary>
+    LoadNotAFile,
+
+    /// <summary>The file is too large; 0 is the limit.</summary>
+    LoadTooLarge,
+
+    /// <summary>Another program changes the file.</summary>
+    LoadBusy,
+
+    /// <summary>The account may not read the file.</summary>
+    LoadNoAccess,
+
+    /// <summary>The drive failed.</summary>
+    LoadUnreadable,
+
+    /// <summary>The key file cannot be read; 0 is the limit.</summary>
+    OpenNoKeyFile,
+
+    /// <summary>The password does not fit, and no key file was chosen.</summary>
+    OpenWrongPassword,
+
+    /// <summary>Password and key file do not fit.</summary>
+    OpenWrongKey,
+
+    /// <summary>The key file alone does not fit.</summary>
+    OpenWrongKeyFile,
+
+    /// <summary>KDBX 3.1: the key does not fit, or the file is damaged.</summary>
+    OpenWrongKeyOrDamaged,
+
+    /// <summary>The file is damaged.</summary>
+    OpenDamaged,
+
+    /// <summary>The content is not as the format demands.</summary>
+    OpenInvalid,
+
+    /// <summary>The file is no database.</summary>
+    OpenNotADatabase,
+
+    /// <summary>The file has the format of KeePass 1.</summary>
+    OpenOlderFormat,
+
+    /// <summary>The file needs something QKeyhold does not have.</summary>
+    OpenUnsupported,
+
+    /// <summary>The content is too large.</summary>
+    OpenTooLarge,
+
+    /// <summary>There is too little memory.</summary>
+    OpenNoMemory,
+
+    /// <summary>The key file is damaged.</summary>
+    OpenDamagedKeyFile,
+
+    /// <summary>An XML key file is too large.</summary>
+    OpenKeyFileTooLarge,
+
+    /// <summary>The password has half of a character.</summary>
+    OpenHalfCharacter,
+
+    /// <summary>An unexpected failure.</summary>
+    OpenFailed,
+
+    /// <summary>The question before an expensive opening.</summary>
+    CostTitle,
+
+    /// <summary>What it costs; 0 is the memory, 1 the passes.</summary>
+    CostArgon2,
+
+    /// <summary>What it costs; 0 is the number of rounds.</summary>
+    CostAesKdf,
+
+    /// <summary>What to do.</summary>
+    CostHint,
+
+    /// <summary>Accepts the cost.</summary>
+    ButtonGoOn,
+
+    /// <summary>The form after the user accepted the cost.</summary>
+    CostAccepted,
+
+    /// <summary>A database was locked.</summary>
+    NoticeLocked,
+
+    /// <summary>Every database was locked.</summary>
+    NoticeAllLocked,
+
+    /// <summary>A chosen file has a path that nothing can be read from.</summary>
+    NoticeNotAPlace,
+
+    /// <summary>The database cannot be changed.</summary>
+    StatusReadOnly,
+
+    /// <summary>The file is of a newer version.</summary>
+    ReadOnlyNewer,
+
+    /// <summary>A save would lose something.</summary>
+    ReadOnlyUnknown,
+
+    /// <summary>The file has a flaw.</summary>
+    ReadOnlyFlawed,
+
+    /// <summary>The number of entries in the table; 0 is the number.</summary>
+    StatusEntries,
+
+    /// <summary>One entry is in the table.</summary>
+    StatusOneEntry,
+
+    /// <summary>The heading of the tree.</summary>
+    GroupsTitle,
+
+    /// <summary>The heading of the details.</summary>
+    DetailsTitle,
+
+    /// <summary>The column of the titles.</summary>
+    ColumnTitle,
+
+    /// <summary>The column and the field of the user names.</summary>
+    ColumnUserName,
+
+    /// <summary>The column and the field of the addresses.</summary>
+    ColumnAddress,
+
+    /// <summary>The column of the last change.</summary>
+    ColumnChanged,
+
+    /// <summary>The password in the details.</summary>
+    DetailsPassword,
+
+    /// <summary>The notes in the details.</summary>
+    DetailsNotes,
+
+    /// <summary>The tags in the details.</summary>
+    DetailsTags,
+
+    /// <summary>When the entry expires.</summary>
+    DetailsExpires,
+
+    /// <summary>The attachments in the details.</summary>
+    DetailsAttachments,
+
+    /// <summary>Other fields in the details.</summary>
+    DetailsFields,
+
+    /// <summary>Tags, fields and attachments that are not shown; 0 is the number.</summary>
+    DetailsMore,
+
+    /// <summary>The mark of an expired entry or group.</summary>
+    EntryExpired,
+
+    /// <summary>The sign beside a text with characters nobody can see; 0 is the text with their codes.</summary>
+    HiddenCharacters,
+
+    /// <summary>For a screen reader, in place of eight dots.</summary>
+    HiddenValue,
+
+    /// <summary>A size; 0 is the number.</summary>
+    SizeBytes,
+
+    /// <summary>A size; 0 is the number.</summary>
+    SizeKilobytes,
+
+    /// <summary>A size; 0 is the number.</summary>
+    SizeMegabytes,
+
+    /// <summary>A size; 0 is the number.</summary>
+    SizeGigabytes,
 }

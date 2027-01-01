@@ -13,12 +13,14 @@ public sealed class MainController
     private readonly IMainView _view;
     private readonly HelpController _help;
     private readonly SettingsSaver _saver;
+    private readonly DatabasesController? _databases;
     private bool _closed;
 
     /// <summary>Connects the controller to its view and applies the saved settings.</summary>
     /// <param name="view">The main window.</param>
     /// <param name="services">The shared services.</param>
-    public MainController(IMainView view, AppServices services)
+    /// <param name="desk">Opens and shows databases, or null for a window that cannot.</param>
+    public MainController(IMainView view, AppServices services, DatabaseDesk? desk = null)
     {
         _view = view;
         var work = new BusyWork(
@@ -36,13 +38,17 @@ public sealed class MainController
         );
         view.SetTitle(AppInfo.Name);
         view.SetTheme(services.Settings.Current.Theme);
+        _databases = desk is null
+            ? null
+            : new DatabasesController(view, desk, services, work, _saver);
         new DriveCheck(services, text => IfOpen(() => view.ShowNotice(text))).Start();
         view.CommandChosen += command =>
             services.Activity.Run(command.ToString(), () => Execute(command));
-        view.CloseRequested += view.CloseNow;
+        view.CloseRequested += Close;
         view.Closed += (_, _) =>
         {
             _closed = true;
+            _databases?.CloseAll();
             _help.Detach();
         };
     }
@@ -52,7 +58,7 @@ public sealed class MainController
         switch (command)
         {
             case CommandId.Exit:
-                _view.CloseNow();
+                Close();
                 break;
             case CommandId.ThemeSystem:
                 ChangeTheme(ThemeMode.System);
@@ -63,9 +69,24 @@ public sealed class MainController
             case CommandId.ThemeDark:
                 ChangeTheme(ThemeMode.Dark);
                 break;
+            case var _ when MenuTable.IsForDatabases(command):
+                _databases?.Execute(command);
+                break;
             default:
                 _help.Execute(command);
                 break;
+        }
+    }
+
+    private void Close()
+    {
+        if (_databases is null)
+        {
+            _view.CloseNow();
+        }
+        else
+        {
+            _databases.RequestClose(_view.CloseNow);
         }
     }
 

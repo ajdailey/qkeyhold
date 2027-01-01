@@ -24,6 +24,7 @@ desktop.ini
 !/docs/building.md
 !/docs/ci.md
 !/docs/user-guide.md
+!/qkeyhold-app/docs/databases.md
 !/qkeyhold-app/docs/help-and-logs.md
 !/qkeyhold-*/README.md
 !/qkeyhold-*/TESTING.md

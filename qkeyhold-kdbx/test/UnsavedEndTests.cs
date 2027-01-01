@@ -309,6 +309,8 @@ public sealed class UnsavedEndTests : RecoveryTest
 
         public SecretBytes? TakeNote() => database.TakeNote();
 
+        public DatabaseList? List(CancellationToken cancel) => database.List(cancel);
+
         public bool HasSameContent(IOpenDatabase other, CancellationToken cancel) =>
             database.HasSameContent(other, cancel);
 

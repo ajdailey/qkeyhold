@@ -172,7 +172,11 @@ public sealed class MainControllerTests : IDisposable
     [Fact]
     public void Every_menu_command_is_handled()
     {
-        foreach (var command in Enum.GetValues<CommandId>().Except([CommandId.Exit]))
+        foreach (
+            var command in Enum.GetValues<CommandId>()
+                .Except([CommandId.Exit])
+                .Where(command => !MenuTable.IsForDatabases(command))
+        )
         {
             var fresh = new FakeMainView();
             _ = new MainController(fresh, _services.App);

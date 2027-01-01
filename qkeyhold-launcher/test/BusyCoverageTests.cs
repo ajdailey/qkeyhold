@@ -10,6 +10,8 @@ public sealed class BusyCoverageTests
 
     private const string _busyWork = "QKeyhold.App.Controller.BusyWork::Start";
 
+    private const string _busyTask = "QKeyhold.App.Controller.BusyWork::StartTask";
+
     /// <summary>What the user sees while a task runs.</summary>
     private enum Shows
     {
@@ -32,8 +34,15 @@ public sealed class BusyCoverageTests
         ["App.Controller.BusyWork#Start"] = new(
             Shows.Busy,
             "App.Controller.BusyWork#Start",
+            _busyTask
+        ),
+        ["App.Controller.BusyWork#StartTask"] = new(
+            Shows.Busy,
+            "App.Controller.BusyWork#StartTask",
             "QKeyhold.App.View.BusyCounter::Raise"
         ),
+        // Opening a database, sorting its table and reading an entry.
+        ["App.Controller.Lane#Start"] = new(Shows.Busy, "App.Controller.Lane#Start", _busyTask),
         // The log switch, the folders and the licenses of the Help menu.
         ["App.Controller.HelpController#Show"] = new(
             Shows.Busy,
@@ -42,6 +51,9 @@ public sealed class BusyCoverageTests
         ),
         ["App.Controller.DriveCheck#Start"] = _upkeep,
         ["App.Controller.SettingsSaver#Save"] = _upkeep,
+        // Memory that is cleared after the view was emptied.
+        ["App.Controller.Upkeep#Clear"] = _upkeep,
+        ["App.Controller.Upkeep#End"] = _upkeep,
         ["App.Log.EventLoopWatchdog#Start"] = _upkeep,
         ["Launcher.ShutdownHook#Request"] = _upkeep,
     };
@@ -53,7 +65,7 @@ public sealed class BusyCoverageTests
         Assert.Equal(
             _sites.Keys.Order(StringComparer.Ordinal),
             _calls
-                .Where(call => call.Target is _workers or _busyWork)
+                .Where(call => call.Target is _workers or _busyWork or _busyTask)
                 .Select(call => call.Site)
                 .Distinct()
                 .Order(StringComparer.Ordinal)
@@ -73,7 +85,9 @@ public sealed class BusyCoverageTests
     [Fact]
     public void A_missing_call_is_noticed()
     {
-        Assert.True(Makes("App.Controller.BusyWork#Start", "QKeyhold.App.View.BusyCounter::Raise"));
+        Assert.True(
+            Makes("App.Controller.BusyWork#StartTask", "QKeyhold.App.View.BusyCounter::Raise")
+        );
         Assert.False(
             Makes("App.Controller.SettingsSaver#Save", "QKeyhold.App.View.BusyCounter::Raise")
         );

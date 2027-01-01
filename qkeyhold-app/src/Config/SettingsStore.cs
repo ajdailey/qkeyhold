@@ -17,6 +17,9 @@ public sealed class SettingsStore(string folder, OsTraits os, ILogger log)
     /// <summary>The file's name.</summary>
     public const string FileName = "qkeyhold.conf";
 
+    /// <summary>The most recent files that are kept.</summary>
+    public const int MostRecent = 10;
+
     private const string _version = "1";
     private const long _maxBytes = 1024 * 1024;
 
@@ -60,7 +63,11 @@ public sealed class SettingsStore(string folder, OsTraits os, ILogger log)
             Current = new Settings(
                 Choose("ui.theme", ThemeMode.System, Enum.GetValues<ThemeMode>()),
                 Choose("log.file", false, true, false)
-            );
+            )
+            {
+                Layout = ReadLayout(),
+                Recent = ReadRecent() is { Count: > 0 } recent ? (IReadOnlyList<string>)recent : [],
+            };
             return Current;
         }
     }
@@ -76,6 +83,8 @@ public sealed class SettingsStore(string folder, OsTraits os, ILogger log)
             _values["version"] = _version;
             _values["ui.theme"] = Text(Current.Theme);
             _values["log.file"] = Text(Current.DebugLogFile);
+            WriteLayout(Current.Layout.Bounded());
+            WriteRecent(Current.Recent);
             try
             {
                 if (_keepInvalid)
@@ -93,6 +102,84 @@ public sealed class SettingsStore(string folder, OsTraits os, ILogger log)
             }
         }
     }
+
+    private LayoutSettings ReadLayout()
+    {
+        var normal = new LayoutSettings();
+        return new LayoutSettings(
+            Choose("layout.details", normal.Details, Enum.GetValues<DetailsPlace>()),
+            Size("layout.groups-width", normal.GroupsWidth),
+            Size("layout.details-width", normal.DetailsWidth),
+            Size("layout.details-height", normal.DetailsHeight),
+            Size("layout.user-name-width", normal.UserNameWidth),
+            Size("layout.address-width", normal.AddressWidth),
+            Size("layout.changed-width", normal.ChangedWidth)
+        );
+    }
+
+    private void WriteLayout(LayoutSettings layout)
+    {
+        _values["layout.details"] = Text(layout.Details);
+        _values["layout.groups-width"] = Text(layout.GroupsWidth);
+        _values["layout.details-width"] = Text(layout.DetailsWidth);
+        _values["layout.details-height"] = Text(layout.DetailsHeight);
+        _values["layout.user-name-width"] = Text(layout.UserNameWidth);
+        _values["layout.address-width"] = Text(layout.AddressWidth);
+        _values["layout.changed-width"] = Text(layout.ChangedWidth);
+    }
+
+    private int Size(string key, int fallback)
+    {
+        if (!_values.TryGetValue(key, out var text))
+        {
+            return fallback;
+        }
+        if (
+            int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var size)
+            && size is >= LayoutSettings.Smallest and <= LayoutSettings.Largest
+        )
+        {
+            return size;
+        }
+        Ignore(key, text);
+        return fallback;
+    }
+
+    private List<string> ReadRecent()
+    {
+        var recent = new List<string>();
+        for (var i = 1; i <= MostRecent && _values.TryGetValue(RecentKey(i), out var text); i++)
+        {
+            if (SettingsText.Read(text) is { } address)
+            {
+                recent.Add(address);
+            }
+            else
+            {
+                // Not its value, which is private.
+                log.LogWarning("Ignoring {Key} in {File}", RecentKey(i), _path);
+            }
+        }
+        return recent;
+    }
+
+    private void WriteRecent(IReadOnlyList<string> recent)
+    {
+        for (var i = 1; i <= MostRecent; i++)
+        {
+            if (i <= recent.Count)
+            {
+                _values[RecentKey(i)] = SettingsText.Write(recent[i - 1]);
+            }
+            else
+            {
+                _values.Remove(RecentKey(i));
+            }
+        }
+    }
+
+    private static string RecentKey(int number) =>
+        "recent." + number.ToString(CultureInfo.InvariantCulture);
 
     private void KeepInvalid()
     {

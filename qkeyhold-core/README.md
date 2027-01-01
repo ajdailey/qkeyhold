@@ -12,8 +12,8 @@ Types with no user interface and no Avalonia reference.
 | `IO` | `AtomicFile`: replaces a file as a whole; `Write` for the program's files, `WriteWithFolderAccess` for what the user saves. `SteadyFile`, `FileStamp`: see [Files that others write](#files-that-others-write). `SafePath`, `ConfiguredPath`: see [Paths](#paths) |
 | `Security` | `SecretText`, `SecretBytes`, `SecretCharacters`: a password, a key or another secret that is cleared |
 | `Cryptography` | `IArgon2`, `IStreamCiphers` and `IStreamCipher`: the algorithms .NET does not have. `qkeyhold-crypto` implements them |
-| `Databases` | `IDatabaseReader`, `IDatabaseWriter` and `IOpenDatabase`: reading and writing a database, whatever its format. `qkeyhold-kdbx` implements them. `DatabaseSession`: see [Sessions](#sessions) |
-| `Storage` | `IDatabaseStore`: where databases are kept. `LocalStore` and `DatabaseBackups` keep them in files, see [Saving](#saving). `RecoveryFolder`: see [Recovery files](#recovery-files) |
+| `Databases` | `IDatabaseReader`, `IDatabaseWriter` and `IOpenDatabase`: reading and writing a database, whatever its format. `qkeyhold-kdbx` implements them. `DatabaseSession`: see [Sessions](#sessions). `DatabaseList`: see [Browsing](#browsing) |
+| `Storage` | `IDatabaseStore`: where databases are kept. `IDatabasePlaces`: their places as text, for the recent files; it asks no drive. `LocalStore` implements both, and `DatabaseBackups` keeps the backups, see [Saving](#saving). `RecoveryFolder`: see [Recovery files](#recovery-files) |
 
 ## Settings folder
 
@@ -200,6 +200,10 @@ End of a session:
   `WriteError.Closed`. A later one goes on, after a discard too, and can still put the edits into the
   database.
 
+Opening with a key file and no password (null): `SessionKey.Open` tries the key file alone, and with an empty password only after
+`WrongKey` or `WrongKeyOrDamaged`. Each try derives a key within the limits. `DatabaseSession.OpenAsync` uses it. A merge and the
+opening of a recovery file try once.
+
 Edits and saves:
 
 - An edit fails with `InvalidOperationException` while the database is written and compared. A
@@ -378,6 +382,26 @@ has the details.
 `Open` blocks for as long as the key derivation takes: call it through `Workers`. An
 `IOException` of the stream and a cancel pass through as exceptions.
 
+## Browsing
+
+`IOpenDatabase.List` returns the groups and entries of one `Revision` as a `DatabaseList`. The list never changes, and
+any thread may read it.
+
+| Member | Gives |
+|---|---|
+| `Groups`, `Entries` | Flat lists, each group before those in it. The entries of a group and of its subgroups are neighbors |
+| `Lists(group, entry)` | Whether a group lists an entry: its own and those of its subgroups. Only the recycle bin and its groups list what is in the bin. `GroupItem.Count` is the number |
+| `Describe(entry)` | Notes, the names of other fields, names and sizes of attachments |
+| `ReadField(field)` | The value of a password or another field for one action, as a `SecretText` the receiver disposes |
+
+- Titles, user names, addresses and notes are `IPrivateText`: no copy, but a view of the memory of the open database. Its end
+  clears them, and a later `CopyTo` throws `ObjectDisposedException`. Copy into a buffer that you clear, and make a string only
+  for what is on the screen.
+- A user name, address or notes that the file marks as protected are null, and `Hidden` or `HidesNotes` says so. A title is
+  always there.
+- `List`, `Describe` and `ReadField` return null during an edit. The last two do so after one too: list the database again.
+- Call `List` and `Describe` on a worker. An edit waits for them.
+
 ## Writing a database
 
 - `NewDatabase.DefaultHeader` holds what a new database gets unless the user chooses
@@ -418,5 +442,8 @@ look.
 |---|---|---|---|
 | Without `Replacement` | Removed; a tab becomes a blank, blanks at the ends go | Marked with `...` | Windows |
 | With `Replacement` | Each replaced | Unmarked | The log, the console |
+
+`HostText.Mark` returns the text with a code in the place of each character that `Clean` leaves out, as in `a[U+200B]b`, and null when
+there is none. Show it beside a text that has one, so that two names that look the same show how they differ.
 
 `Lines` keeps line ends and variation selectors, and with `Replacement` tabs too.

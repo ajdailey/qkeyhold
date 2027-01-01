@@ -14,7 +14,7 @@ public sealed class LocalStore(
     OsTraits os,
     ILogger log,
     int longest = LocalStore.Longest
-) : IDatabaseStore
+) : IDatabaseStore, IDatabasePlaces
 {
     /// <summary>
     /// Above every file the reader opens: 512 MiB of content, the header, and what encryption adds.
@@ -186,13 +186,20 @@ public sealed class LocalStore(
         {
             return null;
         }
+        return Refer(path) is { } database ? (database, StampOf(file, null)) : null;
+    }
+
+    /// <inheritdoc/>
+    public DatabaseReference? Refer(string address)
+    {
+        if (!Path.IsPathFullyQualified(address))
+        {
+            return null;
+        }
         try
         {
-            return (
-                new LocalDatabase(
-                    ConfiguredPath.Resolve(path, Path.GetPathRoot(path)!, PathKind.Unseen, os)
-                ),
-                StampOf(file, null)
+            return new LocalDatabase(
+                ConfiguredPath.Resolve(address, Path.GetPathRoot(address)!, PathKind.Unseen, os)
             );
         }
         catch (Exception e) when (LocalTarget.IsOfDrive(e))
@@ -201,6 +208,13 @@ public sealed class LocalStore(
             return null;
         }
     }
+
+    /// <inheritdoc/>
+    public string AddressText(DatabaseReference database) => PathOf(database);
+
+    /// <inheritdoc/>
+    public string FolderNameOf(DatabaseReference database) =>
+        Path.GetDirectoryName(PathOf(database)) ?? "";
 
     /// <inheritdoc/>
     public bool IsOnNetwork(DatabaseReference database) => os.IsOnNetwork(PathOf(database));

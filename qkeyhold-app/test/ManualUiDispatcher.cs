@@ -15,6 +15,9 @@ internal sealed class ManualUiDispatcher : IUiDispatcher
 
     internal UiActivity Activity { get; } = new();
 
+    /// <summary>The number of tasks that wait.</summary>
+    internal int Waiting => _posted.Count;
+
     /// <summary>Waits for the next task and runs it.</summary>
     internal void RunNext()
     {

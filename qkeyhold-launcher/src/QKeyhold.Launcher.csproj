@@ -9,6 +9,8 @@
   <ItemGroup>
     <InternalsVisibleTo Include="QKeyhold.Launcher.Tests" />
     <PackageReference Include="Avalonia.Desktop" />
+    <ProjectReference Include="../../qkeyhold-crypto/src/QKeyhold.Crypto.csproj" />
+    <ProjectReference Include="../../qkeyhold-kdbx/src/QKeyhold.Kdbx.csproj" />
     <ProjectReference Include="../../qkeyhold-ui-avalonia/src/QKeyhold.Ui.Avalonia.csproj" />
   </ItemGroup>
 </Project>

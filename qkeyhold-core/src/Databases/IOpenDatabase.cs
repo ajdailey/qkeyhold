@@ -77,6 +77,15 @@ public interface IOpenDatabase : IDisposable
     bool HasSameContent(IOpenDatabase other, CancellationToken cancel);
 
     /// <summary>
+    /// Lists groups and entries to browse them. An edit that starts meanwhile waits. The list is of no use
+    /// once the database was disposed.
+    /// </summary>
+    /// <param name="cancel">Ends the work.</param>
+    /// <returns>Null while an edit runs.</returns>
+    /// <exception cref="ObjectDisposedException">The database was disposed.</exception>
+    DatabaseList? List(CancellationToken cancel);
+
+    /// <summary>
     /// Why the database must not be saved, each reason once: a save would lose or change something. What
     /// this program does not know but keeps whole is no reason. Empty when it can be saved.
     /// </summary>

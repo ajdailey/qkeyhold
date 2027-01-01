@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Styling;
+using QKeyhold.Core.Databases;
 
 namespace QKeyhold.Launcher.Tests;
 
@@ -176,4 +177,21 @@ internal static class CallRuleSamples
     }
 
     private static async void AllowedHandler(object? sender, EventArgs e) => await Task.Yield();
+
+    internal static int ReadsText(IPrivateText text) => text.CopyTo(new char[1]);
+
+    internal static async Task<int> ReadsTextInAsync(EntryItem entry)
+    {
+        await Task.Yield();
+        return entry.Title!.CopyTo(new char[1]);
+    }
+
+    internal static Func<char[], int> ReadsTextInLambda(EntryDetails details) =>
+        target => details.Notes!.CopyTo(target);
+
+    internal static async Task ReadsFieldInAsync(DatabaseList list, FieldItem field)
+    {
+        await Task.Yield();
+        using var value = list.ReadField(field);
+    }
 }

@@ -3,7 +3,7 @@ using System.Text;
 
 namespace QKeyhold.Core.Util;
 
-/// <summary>How <see cref="HostText.Clean"/> treats a text.</summary>
+/// <summary>How <see cref="HostText.Clean(string, HostTextOptions)"/> treats a text.</summary>
 /// <param name="Length">The most UTF-16 units to keep.</param>
 /// <param name="Lines">True to keep line ends; a Windows one becomes a plain one.</param>
 /// <param name="Replacement">
@@ -30,14 +30,24 @@ public static class HostText
     /// <param name="text">The text.</param>
     /// <param name="options">What stays.</param>
     public static string Clean(string text, HostTextOptions options) =>
+        Clean(text.AsSpan(), options);
+
+    /// <summary>Cleans a text without a string of the whole.</summary>
+    /// <param name="text">The text.</param>
+    /// <param name="options">What stays.</param>
+    public static string Clean(ReadOnlySpan<char> text, HostTextOptions options) =>
         options.Replacement is { } replacement
             ? Replace(text, options, replacement)
             : Tidy(text, options);
 
-    private static string Replace(string text, HostTextOptions options, char replacement)
+    private static string Replace(
+        ReadOnlySpan<char> text,
+        HostTextOptions options,
+        char replacement
+    )
     {
         var clean = new StringBuilder(Math.Min(text.Length, options.Length));
-        var safe = options.Lines ? text.ReplaceLineEnds() : text;
+        var safe = options.Lines && text.Contains('\r') ? text.ToString().ReplaceLineEnds() : text;
         foreach (var rune in safe.EnumerateRunes())
         {
             var stays =
@@ -58,7 +68,7 @@ public static class HostText
         return clean.ToString();
     }
 
-    private static string Tidy(string text, HostTextOptions options)
+    private static string Tidy(ReadOnlySpan<char> text, HostTextOptions options)
     {
         var clean = new StringBuilder();
         foreach (var rune in text.EnumerateRunes())
@@ -89,6 +99,49 @@ public static class HostText
         }
         return clean.ToString().Trim();
     }
+
+    /// <summary>
+    /// Shows what a window cannot: each unsafe character, and each blank that looks like another one or
+    /// stands at an end, becomes its code in place, as in <c>a[U+200B]b</c>. Two texts that differ in such
+    /// characters alone differ here.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="length">The most UTF-16 units to keep; <c>...</c> follows a cut.</param>
+    /// <param name="lines">Whether line ends, tabs and the forms of characters are nothing to show.</param>
+    /// <returns>Null when there is no such character.</returns>
+    public static string? Mark(ReadOnlySpan<char> text, int length, bool lines = false)
+    {
+        var (first, last) = (text.IndexOfAnyExcept(' '), text.LastIndexOfAnyExcept(' '));
+        StringBuilder? marked = null;
+        var at = 0;
+        foreach (var rune in text.EnumerateRunes())
+        {
+            var isEnd = !lines && rune.Value == ' ' && (first < 0 || at < first || at > last);
+            var isLineEnd = lines && text[at..].StartsWith("\r\n");
+            if (isEnd || !(isLineEnd || IsPlain(rune, lines)))
+            {
+                // The characters before it are as they are.
+                marked ??= new StringBuilder().Append(text[..Math.Min(at, length + 1)]);
+                marked.Append(CultureInfo.InvariantCulture, $"[U+{rune.Value:X4}]");
+            }
+            else
+            {
+                marked?.Append(rune.ToString());
+            }
+            at += rune.Utf16SequenceLength;
+            if (marked?.Length > length)
+            {
+                marked.Length = char.IsHighSurrogate(marked[length - 1]) ? length - 1 : length;
+                return marked.Append("...").ToString();
+            }
+        }
+        return marked?.ToString();
+    }
+
+    private static bool IsPlain(Rune rune, bool lines) =>
+        rune.Value == ' '
+        || (lines && rune.Value is '\n' or '\t')
+        || (IsSafe(rune, lines) && Rune.GetUnicodeCategory(rune) != UnicodeCategory.SpaceSeparator);
 
     private static string ReplaceLineEnds(this string text) =>
         text.Replace("\r\n", "\n", StringComparison.Ordinal);

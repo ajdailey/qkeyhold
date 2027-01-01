@@ -22,6 +22,7 @@ loosen a rule to pass a build.
 | Nothing reads `FileStream.Name` | A stream made from a handle, as `OsTraits.OpenOwnerOnly` returns on Windows, has no path there |
 | Avalonia's `Dispatcher` only in `AvaloniaUiDispatcher` | One route onto the UI thread |
 | `QKeyhold.Ui.Secrets` depends on no other QKeyhold namespace than `QKeyhold.Core.Security` and `QKeyhold.Core.Util.Os` | Another program can take the control for passwords as it is |
+| `IPrivateText.CopyTo` and `DatabaseList.ReadField` are called only in the methods the rule lists, now two of `EntryTexts` | The caller clears the copy of a title, user name, address or note, and makes a string only of what is on the screen |
 | No `PasswordChar` or `RevealPassword` on a `TextBox`, in code or a view file | A text box keeps its text in strings, which cannot be cleared. Use `SecretField` |
 
 `SecurityRules` checks what shipped code may call. Samples that break each rule

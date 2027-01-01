@@ -7,10 +7,27 @@ public static class MenuTable
 {
     private static readonly IReadOnlyList<MenuGroup> _menus =
     [
-        new(UiText.MenuFile, [new MenuCommand(CommandId.Exit, UiText.CommandExit)]),
+        new(
+            UiText.MenuFile,
+            [
+                new MenuCommand(CommandId.Open, UiText.CommandOpen),
+                new MenuCommand(CommandId.CloseTab, UiText.CommandCloseTab),
+                new MenuSeparator(),
+                new MenuCommand(CommandId.Lock, UiText.CommandLock),
+                new MenuCommand(CommandId.LockAll, UiText.CommandLockAll),
+                new MenuSeparator(),
+                new MenuCommand(CommandId.Exit, UiText.CommandExit),
+            ]
+        ),
         new(
             UiText.MenuView,
             [
+                new MenuCommand(CommandId.DetailsRight, UiText.CommandDetailsRight, MenuMark.Radio),
+                new MenuCommand(CommandId.DetailsBelow, UiText.CommandDetailsBelow, MenuMark.Radio),
+                new MenuSeparator(),
+                new MenuCommand(CommandId.NextTab, UiText.CommandNextTab),
+                new MenuCommand(CommandId.PreviousTab, UiText.CommandPreviousTab),
+                new MenuSeparator(),
                 new MenuGroup(
                     UiText.MenuTheme,
                     [
@@ -51,22 +68,61 @@ public static class MenuTable
         ),
     ];
 
+    private static readonly HashSet<CommandId> _database =
+    [
+        CommandId.Open,
+        CommandId.CloseTab,
+        CommandId.Lock,
+        CommandId.LockAll,
+        CommandId.NextTab,
+        CommandId.PreviousTab,
+        CommandId.DetailsRight,
+        CommandId.DetailsBelow,
+    ];
+
+    /// <summary>Whether a command is for a window that shows databases.</summary>
+    /// <param name="command">The command.</param>
+    public static bool IsForDatabases(CommandId command) => _database.Contains(command);
+
     /// <summary>Returns the menus of the menu bar.</summary>
     /// <param name="applicationMenu">
     /// True where the system has an application menu, which then holds About and Exit; the menu bar
     /// leaves them out, and a menu left empty with them.
     /// </param>
-    public static IReadOnlyList<MenuGroup> Menus(bool applicationMenu) =>
-        applicationMenu ? [.. _menus.Select(Trim).Where(menu => menu.Entries.Count > 0)] : _menus;
+    /// <param name="databases">
+    /// False for a window without an <see cref="View.IDatabasesView"/>, whose menus leave out what it
+    /// cannot do.
+    /// </param>
+    public static IReadOnlyList<MenuGroup> Menus(bool applicationMenu, bool databases = false) =>
+        [
+            .. _menus
+                .Select(menu =>
+                    Trim(menu, command =>
+                        (!applicationMenu || command is not (CommandId.About or CommandId.Exit))
+                        && (databases || !IsForDatabases(command))
+                    )
+                )
+                .Where(menu => menu.Entries.Count > 0),
+        ];
 
-    private static MenuGroup Trim(MenuGroup menu)
+    /// <summary>Leaves out commands, and with them the lines that would separate nothing.</summary>
+    private static MenuGroup Trim(MenuGroup menu, Func<CommandId, bool> stays)
     {
-        var entries = menu
-            .Entries.Where(entry =>
-                entry is not MenuCommand { Command: CommandId.About or CommandId.Exit }
-            )
-            .ToList();
-        while (entries.Count > 0 && entries[^1] is MenuSeparator)
+        var entries = new List<MenuEntry>();
+        foreach (var entry in menu.Entries)
+        {
+            var isKept = entry switch
+            {
+                MenuCommand command => stays(command.Command),
+                MenuSeparator => entries.Count > 0 && entries[^1] is not MenuSeparator,
+                _ => true,
+            };
+            if (isKept)
+            {
+                entries.Add(entry);
+            }
+        }
+        if (entries.Count > 0 && entries[^1] is MenuSeparator)
         {
             entries.RemoveAt(entries.Count - 1);
         }

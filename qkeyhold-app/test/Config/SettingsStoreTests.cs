@@ -40,6 +40,58 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Equal(new Settings(ThemeMode.System, DebugLogFile: true), Create().Load());
     }
 
+    [Fact]
+    public void Layout_and_recent_files_come_back_and_a_shorter_list_leaves_no_rest()
+    {
+        var layout = new LayoutSettings(DetailsPlace.Below, 1, 9999, 100);
+        var store = Create();
+        store.Load();
+        store.Update(settings =>
+            settings with
+            {
+                Layout = layout,
+                Recent = ["/a\nlog.file=true", "/b", "/c"],
+            }
+        );
+
+        var loaded = Create().Load();
+        Assert.Equal(layout.Bounded(), loaded.Layout);
+        Assert.Equal((40, 4000), (loaded.Layout.GroupsWidth, loaded.Layout.DetailsWidth));
+        Assert.Equal(["/a\nlog.file=true", "/b", "/c"], loaded.Recent);
+        Assert.False(loaded.DebugLogFile);
+        store.Update(settings => settings with { Recent = ["/c"] });
+        Assert.Equal(["/c"], Create().Load().Recent);
+        Assert.DoesNotContain("recent.2", Read(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_size_or_place_that_cannot_be_gives_the_default_and_no_path_is_logged()
+    {
+        Write(
+            "version=1\nlayout.groups-width=39\nlayout.details-width=4001\nlayout.address-width=x\n"
+                + "layout.changed-width=50\nlayout.details=above\nrecent.1=/mock%zz\nrecent.2=/b\n"
+        );
+        var recent = new RecentLog();
+        using var logs = new LogHub(
+            TextWriter.Null,
+            LogLevel.Warning,
+            recent,
+            new LogFile(_folder.File("logs"), OsTraits.Current)
+        );
+
+        var settings = new SettingsStore(
+            _folder.Path,
+            OsTraits.Current,
+            logs.CreateLogger<SettingsStore>()
+        ).Load();
+
+        Assert.Equal(new LayoutSettings() with { ChangedWidth = 50 }, settings.Layout);
+        Assert.Equal(["/b"], settings.Recent);
+        var log = string.Join('\n', recent.Snapshot());
+        Assert.Contains("recent.1", log, StringComparison.Ordinal);
+        Assert.DoesNotContain("/mock%zz", log, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("version=2\nui.theme=dark\n")]
     [InlineData("ui.theme=dark\n")]
