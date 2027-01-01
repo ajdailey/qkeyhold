@@ -99,7 +99,7 @@ public sealed class WindowMemoryTests(ITestOutputHelper output)
             for (var i = 0; i < 3; i++)
             {
                 fixture.Press(PhysicalKey.ArrowDown);
-                await Wait.Until(() => fixture.AllText().Contains("Notes"));
+                await fixture.Details("Notes");
             }
             fixture.Press(PhysicalKey.PageDown);
             Note();

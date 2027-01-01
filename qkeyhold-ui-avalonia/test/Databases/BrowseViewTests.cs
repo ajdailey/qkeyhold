@@ -415,7 +415,7 @@ public sealed class BrowseViewTests : IDisposable
     private Task Kept(LayoutSettings layout) =>
         Wait.Until(() => _fixture.Main.Settings.Current.Layout == layout);
 
-    private Task Details(string text) => Wait.Until(() => _fixture.AllText().Contains(text));
+    private Task Details(string text) => _fixture.Details(text);
 
     private string[] Visible(string text) =>
         [

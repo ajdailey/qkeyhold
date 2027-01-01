@@ -215,7 +215,7 @@ public sealed class LargeViewTests(ITestOutputHelper output) : IDisposable
         _fixture.Entries.Choose(
             _fixture.Entries.Lines.First(line => line.Spoken.Contains("U+202E")).Index
         );
-        await Wait.Until(() => _fixture.AllText().Contains("U+202E"));
+        await _fixture.Details("U+202E");
     }
 
     [AvaloniaFact]
@@ -260,7 +260,7 @@ public sealed class LargeViewTests(ITestOutputHelper output) : IDisposable
             + string.Concat(Enumerable.Range(0, 300).Select(i => MockContent.Field($"f {i}", "v")));
         await _fixture.Open(MockContent.With(MockContent.Entry("One", more: more)));
         _fixture.Press(PhysicalKey.ArrowDown);
-        await Wait.Until(() => _fixture.AllText().Contains("200 more are not shown."));
+        await _fixture.Details("200 more are not shown.");
         Tell("width with the largest details", 20, i => _fixture.Tab.Width = 700 + (i * 9));
         var parts = _fixture.Tab.GetVisualDescendants().OfType<NotesView>().Last().Children;
         Assert.InRange(parts.Count, 10, 20);

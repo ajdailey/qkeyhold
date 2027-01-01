@@ -166,6 +166,22 @@ internal sealed class DatabaseFixture : IDisposable
     }
 
     /// <summary>
+    /// Waits until the details show a text. The table, or the form to unlock, can have the same text before.
+    /// </summary>
+    internal Task Details(string text) =>
+        Wait.Until(() =>
+        {
+            Layout();
+            return Tab
+                .Panes.Details.GetVisualDescendants()
+                .OfType<TextBlock>()
+                .Any(block =>
+                    block.IsEffectivelyVisible
+                    && block.Text?.Contains(text, StringComparison.Ordinal) == true
+                );
+        });
+
+    /// <summary>
     /// Times some calls with the layout after each, and the picture on its own: the program draws it on
     /// another thread.
     /// </summary>

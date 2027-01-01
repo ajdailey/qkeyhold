@@ -29,7 +29,7 @@ public sealed class LockViewTests : IDisposable
     {
         await Open();
         _fixture.Press(PhysicalKey.ArrowDown);
-        await Wait.Until(() => _fixture.AllText().Contains("notes of " + _text));
+        await _fixture.Details("notes of " + _text);
         var peers = Peers(ControlAutomationPeer.CreatePeerForElement(_fixture.Window)).ToList();
         Assert.Contains(peers, peer => peer.GetName().Contains(_text));
         var texts = Texts();
@@ -61,7 +61,7 @@ public sealed class LockViewTests : IDisposable
     {
         await Open("one.kdbx");
         _fixture.Press(PhysicalKey.ArrowDown);
-        await Wait.Until(() => _fixture.AllText().Contains("notes of " + _text));
+        await _fixture.Details("notes of " + _text);
         var one = _fixture.Tab;
         await Open("two.kdbx");
         Assert.NotEmpty(Of(one));

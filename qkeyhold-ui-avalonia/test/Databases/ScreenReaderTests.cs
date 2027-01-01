@@ -88,7 +88,7 @@ public sealed class ScreenReaderTests : IDisposable
             )
         );
         _fixture.Press(PhysicalKey.ArrowDown);
-        await Wait.Until(() => _fixture.AllText().Contains(Messages.Get(UiText.DetailsPassword)));
+        await _fixture.Details(Messages.Get(UiText.DetailsPassword));
 
         Assert.Equal("One, User name: Hidden", Line(_fixture.Entries, 0).GetName());
         var names = _fixture
