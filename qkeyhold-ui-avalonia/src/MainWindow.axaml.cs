@@ -24,7 +24,7 @@ using QKeyhold.Ui.Secrets;
 namespace QKeyhold.Ui;
 
 /// <summary>The main window.</summary>
-public sealed partial class MainWindow : Window, IMainView
+public sealed partial class MainWindow : Window, IMainView, IMinimizedWindow
 {
     /// <summary>The key of the system to copy the selected text, and here the one for a password.</summary>
     private static readonly KeyStroke _copy = new(StrokeKey.C);
@@ -131,6 +131,8 @@ public sealed partial class MainWindow : Window, IMainView
     /// <summary>Tells the controller that a key or the mouse is used, before anything else.</summary>
     /// <param name="input">Canceled when the input must have no effect.</param>
     internal void NoteInput(CancelEventArgs input) => InputComes?.Invoke(input);
+
+    void IMinimizedWindow.Minimizes() => _databases.TellMinimized();
 
     /// <inheritdoc/>
     public void SetTitle(string title) => Title = title;

@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Microsoft.Extensions.Logging;
 using QKeyhold.Core.Logging;
 using QKeyhold.Core.Util.Os;
+using static QKeyhold.Ui.Platform.ObjectiveC;
 
 namespace QKeyhold.Ui.Platform;
 
@@ -13,11 +14,6 @@ namespace QKeyhold.Ui.Platform;
 /// <param name="log">Receives a failure of what a notification starts.</param>
 internal sealed class MacDesktopWatch(ILogger log) : IDesktopWatch
 {
-    /// <summary>It has the classes. The program can look for them before the toolkit has loaded it.</summary>
-    private const string _appKit = "/System/Library/Frameworks/AppKit.framework/AppKit";
-
-    private const string _objc = "/usr/lib/libobjc.A.dylib";
-
     /// <summary>A class of our own in the Objective-C runtime. The process has it once.</summary>
     private const string _className = "QKeyholdDesktopWatch";
 
@@ -51,8 +47,7 @@ internal sealed class MacDesktopWatch(ILogger log) : IDesktopWatch
         Action<DesktopChange, string?> missing
     )
     {
-        // A failure shows in the classes, which are 0 then.
-        _ = NativeLibrary.TryLoad(_appKit, out _);
+        LoadAppKit();
         var workspace = Workspace();
         var observer = Call(Call(Class(), "alloc"), "init");
         if (workspace == 0 || observer == 0)
@@ -144,87 +139,4 @@ internal sealed class MacDesktopWatch(ILogger log) : IDesktopWatch
                 "v@:@"
             );
     }
-
-    private static nint Call(nint target, string selector) => Send(target, Name(selector));
-
-    private static nint Text(string text)
-    {
-        var bytes = Marshal.StringToCoTaskMemUTF8(text);
-        try
-        {
-            return Send(objc_getClass("NSString"), Name("stringWithUTF8String:"), bytes);
-        }
-        finally
-        {
-            Marshal.FreeCoTaskMem(bytes);
-        }
-    }
-
-    private static nint Name(string selector) => sel_registerName(selector);
-
-    [DllImport(_objc, BestFitMapping = false, ThrowOnUnmappableChar = true)]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern nint objc_getClass([MarshalAs(UnmanagedType.LPStr)] string name);
-
-    [DllImport(_objc, BestFitMapping = false, ThrowOnUnmappableChar = true)]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern nint sel_registerName([MarshalAs(UnmanagedType.LPStr)] string name);
-
-    [DllImport(_objc, BestFitMapping = false, ThrowOnUnmappableChar = true)]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern nint objc_allocateClassPair(
-        nint parent,
-        [MarshalAs(UnmanagedType.LPStr)] string name,
-        nint extra
-    );
-
-    [DllImport(_objc)]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern void objc_registerClassPair(nint made);
-
-    [DllImport(_objc, BestFitMapping = false, ThrowOnUnmappableChar = true)]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [return: MarshalAs(UnmanagedType.I1)]
-    private static extern bool class_addMethod(
-        nint type,
-        nint selector,
-        nint code,
-        [MarshalAs(UnmanagedType.LPStr)] string types
-    );
-
-    // One signature for each number of arguments: the function of the system takes what its target takes.
-    [DllImport(_objc, EntryPoint = "objc_msgSend")]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern nint Send(nint target, nint selector);
-
-    [DllImport(_objc, EntryPoint = "objc_msgSend")]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern nint Send(nint target, nint selector, nint first);
-
-    [DllImport(_objc, EntryPoint = "objc_msgSend")]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern nint Send(nint target, nint selector, nint first, nint second);
-
-    [DllImport(_objc, EntryPoint = "objc_msgSend")]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern nint Send(
-        nint target,
-        nint selector,
-        nint first,
-        nint second,
-        nint third,
-        nint fourth
-    );
-
-    [DllImport(_objc, EntryPoint = "objc_msgSend")]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern nint Send(
-        nint target,
-        nint selector,
-        nint first,
-        nint second,
-        nint third,
-        nint fourth,
-        nint fifth
-    );
 }

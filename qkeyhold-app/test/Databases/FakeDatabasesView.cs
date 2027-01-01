@@ -15,6 +15,8 @@ internal sealed class FakeDatabasesView : IDatabasesView
 
     public event Action<LayoutSettings>? LayoutChanged;
 
+    public event Action? Minimized;
+
     internal List<FakeDatabaseView> Tabs { get; } = [];
 
     internal FakeDatabaseView? Selected { get; private set; }
@@ -94,6 +96,8 @@ internal sealed class FakeDatabasesView : IDatabasesView
     }
 
     internal void RequestClose(FakeDatabaseView tab) => TabCloseRequested?.Invoke(tab);
+
+    internal void Minimize() => Minimized?.Invoke();
 
     internal void ChangeLayout(LayoutSettings layout) => LayoutChanged?.Invoke(layout);
 }

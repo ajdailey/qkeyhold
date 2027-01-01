@@ -103,7 +103,7 @@ internal sealed class DatabaseController
     /// <summary>Shows the password of the selected entry, or hides it.</summary>
     internal void TogglePassword() => _fields.Toggle(new FieldPlace(FieldKind.Password));
 
-    /// <summary>Hides a value that shows, because the user leaves the tab.</summary>
+    /// <summary>Hides a value that shows, because the user leaves the tab or the window.</summary>
     internal void HideValue() => _fields.Hide();
 
     /// <summary>

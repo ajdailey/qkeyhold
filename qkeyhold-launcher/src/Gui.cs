@@ -104,7 +104,8 @@ internal static class Gui
                     .Configure(() =>
                         new QKeyholdApplication(
                             () => ComposeMainWindow(services, out hook),
-                            keyboard
+                            keyboard,
+                            logs.CreateLogger<QKeyholdApplication>()
                         )
                     )
                     .UsePlatformDetect()

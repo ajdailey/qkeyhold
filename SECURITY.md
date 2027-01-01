@@ -73,8 +73,11 @@ These parts can still be read:
   database.
 - **The automatic lock.** When the computer goes to sleep, QKeyhold clears the window at once
   and the memory shortly after. Only on Linux does the sleep wait for that, for a few
-  seconds. The picture of a minimized window can stay as it was before the lock. While the
-  window does not respond, QKeyhold cannot lock.
+  seconds. While the window does not respond, QKeyhold cannot lock.
+- **Minimized windows.** QKeyhold hides a shown password when you minimize the window. On
+  Windows and macOS, the taskbar and the Dock show the icon of QKeyhold in place of the
+  content. On Linux, a desktop can show the last picture of a minimized window, also after
+  a lock.
 - **Other programs of your account.** On most systems, a program that runs under
   your account can read the memory of your other programs. A build of QKeyhold
   that runs on the .NET runtime also accepts requests of such a program to write

@@ -36,6 +36,9 @@ public interface IDatabasesView
     /// <summary>Raised when the user has moved a divider or the edge of a column.</summary>
     event Action<LayoutSettings>? LayoutChanged;
 
+    /// <summary>Raised when the window is minimized, where possible before it is, and then once more.</summary>
+    event Action? Minimized;
+
     /// <summary>Adds a tab behind the others without selecting it.</summary>
     IDatabaseView AddTab();
 

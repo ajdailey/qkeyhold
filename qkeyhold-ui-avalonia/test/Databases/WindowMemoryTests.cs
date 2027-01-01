@@ -199,13 +199,14 @@ public sealed class WindowMemoryTests(ITestOutputHelper output)
             }
             fixture.Press(PhysicalKey.PageDown);
             Note();
-            var first = fixture.Spoken(fixture.Entries).Min();
+            var before = fixture.Spoken(fixture.Entries);
             fixture.Click(
                 fixture.Tab.Panes.Entries.Header.Children.OfType<Button>().ElementAt(1),
                 12,
                 12
             );
-            await Wait.Until(() => fixture.Spoken(fixture.Entries).Min() != first);
+            // The content is random, so a part of it can be the same.
+            await Wait.Until(() => !fixture.Spoken(fixture.Entries).SequenceEqual(before));
             Note();
             // A search reads every text, and shows nothing of it here.
             fixture.Press(PhysicalKey.F, RawInputModifiers.Control);

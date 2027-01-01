@@ -163,6 +163,16 @@ internal sealed class DatabaseTab : Panel, IDatabaseView
         TakeFocus();
     }
 
+    /// <summary>Hides what was typed and shows. It stays in the fields.</summary>
+    internal void HideTyped()
+    {
+        _form.Password.Box.IsShown = false;
+        foreach (var field in _question?.Fields ?? [])
+        {
+            field.Box.IsShown = false;
+        }
+    }
+
     /// <inheritdoc/>
     public void CloseQuestion()
     {

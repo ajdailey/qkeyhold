@@ -66,6 +66,8 @@ internal sealed class DatabasesController
         _view.RecentChosen += index => Open(_recent.At(index));
         _view.TabSelected += tab => Select(Find(tab));
         _view.TabCloseRequested += tab => Close(Find(tab));
+        // The system can show the last picture of a minimized window for a long time.
+        _view.Minimized += () => _selected?.HideValue();
         _view.ShowRecent(_recent.Show());
         ShowState();
     }

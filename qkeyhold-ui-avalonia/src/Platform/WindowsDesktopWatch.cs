@@ -21,9 +21,6 @@ internal sealed class WindowsDesktopWatch(TopLevel window) : IDesktopWatch
     private const nint _logsOff = 6;
     private const nint _locks = 7;
 
-    /// <summary>Draw the whole window before the call returns.</summary>
-    private const uint _drawNow = 0x0001 | 0x0100;
-
     /// <summary>Tell of the session of this program alone.</summary>
     private const int _thisSession = 0;
 
@@ -51,7 +48,7 @@ internal sealed class WindowsDesktopWatch(TopLevel window) : IDesktopWatch
                 )
                 {
                     // The system goes on with the sleep after the return, and would show the last picture at the wake.
-                    RedrawWindow(shown, 0, 0, _drawNow);
+                    WindowsMinimizedPicture.DrawNow(shown);
                 }
             }
             return 0;
@@ -90,11 +87,6 @@ internal sealed class WindowsDesktopWatch(TopLevel window) : IDesktopWatch
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool WTSRegisterSessionNotification(nint window, int flags);
-
-    [DllImport("user32.dll")]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool RedrawWindow(nint window, nint area, nint region, uint flags);
 
     [DllImport("wtsapi32.dll")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

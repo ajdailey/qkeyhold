@@ -17,6 +17,17 @@ shows, and `Icons` the pictures of entries and groups.
 - `Platform.SecretClipboard` puts a value of a database on the clipboard, with the marks of `OsTraits.ClipboardMarks`.
   Use it for every such value, and `Desktop` for other texts only.
 - `Platform.DesktopWatch` chooses the class that follows sleep and session, see [Sleep and session](#sleep-and-session).
+- `Platform.MinimizedPicture` keeps the content of every window out of the previews of the system: a minimized window
+  draws nothing, and the system would go on to show its last picture. It follows each window that opens, so a new kind of
+  window needs nothing. One that hides something when it is minimized implements `IMinimizedWindow`.
+
+  | System | Class | What shows |
+  |---|---|---|
+  | Windows | `WindowsMinimizedPicture` | The icon on a plain ground. The system asks the window for each preview, minimized or not |
+  | macOS | `MacMinimizedPicture` | The icon, as the picture of the window in the Dock |
+  | Linux | None | What the desktop keeps |
+
+  On all systems the main window hides a shown password once it is minimized, and on Windows before.
 - `InputWatch` tells the main window of each key and each use of the mouse in all its windows. A move counts when the
   pointer is on another place of the screen: the systems also send one when a window opens under it. Register it before
   every other class handler for input.

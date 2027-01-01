@@ -468,6 +468,7 @@ public sealed class FieldTests : DatabaseTest
     [InlineData("tab")]
     [InlineData("lock")]
     [InlineData("search")]
+    [InlineData("minimize")]
     public void Another_entry_field_or_tab_hides_it(string how)
     {
         Show();
@@ -492,6 +493,9 @@ public sealed class FieldTests : DatabaseTest
                 tab.Search("other");
                 Services.Ui.RunUntil(() => tab.Shown is null);
                 break;
+            case "minimize":
+                View.Minimize();
+                break;
             default:
                 Window.Choose(CommandId.LockAll);
                 break;
@@ -499,6 +503,24 @@ public sealed class FieldTests : DatabaseTest
 
         Assert.Throws<ObjectDisposedException>(() => value.Span.Length);
         Assert.NotEqual(value, tab.Shown);
+    }
+
+    /// <summary>It would show in a window that is minimized by then.</summary>
+    [Fact]
+    public async Task A_value_that_is_being_read_does_not_show_after_the_minimizing()
+    {
+        Show();
+        Window.Choose(CommandId.ShowPassword);
+
+        View.Minimize();
+        // The timer of the lock alone, and nothing that waits for the thread.
+        await TimersAsync(_look);
+        while (Services.Ui.TryRunNext()) { }
+        Assert.Null(Tab.Shown);
+
+        // What comes next shows, and only that.
+        ShowPassword();
+        Assert.Equal("mock-pass", Tab.Shown!.Span.ToString());
     }
 
     [Fact]

@@ -100,6 +100,9 @@ internal sealed partial class DatabasesView : UserControl, IDatabasesView
     /// <inheritdoc/>
     public event Action<LayoutSettings>? LayoutChanged;
 
+    /// <inheritdoc/>
+    public event Action? Minimized;
+
     /// <summary>Raised when what the status bar shows of <see cref="Selected"/> can have changed.</summary>
     internal event Action? StatusChanged;
 
@@ -111,6 +114,16 @@ internal sealed partial class DatabasesView : UserControl, IDatabasesView
 
     /// <summary>The heads of the tabs.</summary>
     internal IEnumerable<TabHead> Heads => Strip.Items.OfType<TabHead>();
+
+    /// <summary>Hides what the user lets show, as the window is minimized or will be at once.</summary>
+    internal void TellMinimized()
+    {
+        foreach (var head in Heads)
+        {
+            head.Tab.HideTyped();
+        }
+        Minimized?.Invoke();
+    }
 
     /// <inheritdoc/>
     public IDatabaseView AddTab()

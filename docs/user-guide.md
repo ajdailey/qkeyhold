@@ -77,7 +77,7 @@ Select the entry, then:
 | Copy the password | Press `Ctrl+C` (macOS: `Cmd+C`), or select **Copy** beside it |
 | Copy the user name, address or another field | Select **Copy** beside it. For the user name and address there are shortcuts too |
 | Copy a field from the table | Double-click its cell. This does not work for the title |
-| Show the password or another protected field | Select **Show** beside it. It hides again after 30 seconds, and when you select another entry or tab |
+| Show the password or another protected field | Select **Show** beside it. It hides again after 30 seconds, and when you select another entry or tab or minimize the window |
 
 A message shows for a moment after each copy, and the status bar counts the seconds until
 QKeyhold clears the clipboard. It clears the clipboard after 15 seconds, when you lock or
