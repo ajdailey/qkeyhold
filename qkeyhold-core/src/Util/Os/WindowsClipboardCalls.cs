@@ -2,9 +2,12 @@ using System.Runtime.InteropServices;
 
 namespace QKeyhold.Core.Util.Os;
 
-/// <summary>The calls of <c>user32.dll</c>.</summary>
+/// <summary>The calls of <c>user32.dll</c>. Open, empty and close on one thread.</summary>
 internal sealed class WindowsClipboardCalls : IWindowsClipboardCalls
 {
+    /// <summary>The window that has the clipboard open, or null.</summary>
+    private WindowsMessageWindow? _window;
+
     /// <inheritdoc/>
     public int Error => Marshal.GetLastPInvokeError();
 
@@ -22,13 +25,34 @@ internal sealed class WindowsClipboardCalls : IWindowsClipboardCalls
     public bool Has(uint format) => IsClipboardFormatAvailable(format);
 
     /// <inheritdoc/>
-    public bool Open() => OpenClipboard(0);
+    /// <remarks>
+    /// Without a window, a program that opens it without one too would get in meanwhile. The window is new each
+    /// time, as only its own thread can destroy it.
+    /// </remarks>
+    public bool Open()
+    {
+        var window = WindowsMessageWindow.Create();
+        if (!window.IsInvalid && OpenClipboard(window))
+        {
+            _window = window;
+            return true;
+        }
+        // The dispose keeps the error.
+        window.Dispose();
+        return false;
+    }
 
     /// <inheritdoc/>
     public bool Empty() => EmptyClipboard();
 
     /// <inheritdoc/>
-    public void Close() => CloseClipboard();
+    public void Close()
+    {
+        CloseClipboard();
+        // An emptied clipboard belongs to the window, and to none from here on.
+        _window?.Dispose();
+        _window = null;
+    }
 
     [DllImport(
         "user32.dll",
@@ -55,7 +79,7 @@ internal sealed class WindowsClipboardCalls : IWindowsClipboardCalls
     [DllImport("user32.dll", SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool OpenClipboard(nint window);
+    private static extern bool OpenClipboard(WindowsMessageWindow window);
 
     [DllImport("user32.dll", SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

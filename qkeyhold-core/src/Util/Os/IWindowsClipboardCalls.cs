@@ -23,7 +23,10 @@ internal interface IWindowsClipboardCalls
     /// <param name="format">Its number.</param>
     bool Has(uint format);
 
-    /// <summary>Opens the clipboard, or returns false at once, as while another program has it open.</summary>
+    /// <summary>
+    /// Opens the clipboard, or returns false at once, as while another program has it open. No other program can
+    /// open it until <see cref="Close"/>.
+    /// </summary>
     bool Open();
 
     /// <summary>Empties the open clipboard.</summary>

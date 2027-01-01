@@ -11,7 +11,7 @@ public sealed class WindowsClipboardTests
 
     private readonly FakeCalls _calls = new();
 
-    /// <summary>The second answer comes while the clipboard is open, and alone decides.</summary>
+    /// <summary>Another program can come between the first answer and the opening. The second alone decides.</summary>
     [Theory]
     [InlineData(_unknown, _unknown, false, false)]
     [InlineData(_unknown, _ours, true, true)]
@@ -27,7 +27,7 @@ public sealed class WindowsClipboardTests
     )
     {
         _calls.Set(first);
-        _calls.OnOpen = () => _calls.Set(second);
+        _calls.BeforeOpen = () => _calls.Set(second);
 
         var reason = Create().TakeBack();
 
@@ -114,7 +114,10 @@ public sealed class WindowsClipboardTests
 
     private WindowsClipboard Create() => new(_calls, "mock mark");
 
-    /// <summary>Behaves as Windows does: who has it open changes neither the owner nor the formats.</summary>
+    /// <summary>
+    /// Behaves as Windows does: who has it open changes neither the owner nor the formats, and no other program
+    /// changes them while this one has it open.
+    /// </summary>
     private sealed class FakeCalls : IWindowsClipboardCalls
     {
         internal uint Format { get; set; } = 0xC001;
@@ -125,7 +128,7 @@ public sealed class WindowsClipboardTests
         internal int FormatError { get; set; }
         internal bool IsHeld { get; set; }
         internal bool RefusesEmpty { get; set; }
-        internal Action OnOpen { get; set; } = () => { };
+        internal Action BeforeOpen { get; set; } = () => { };
         internal bool IsOpen { get; private set; }
         internal int Opened { get; private set; }
         internal int Emptied { get; private set; }
@@ -175,9 +178,9 @@ public sealed class WindowsClipboardTests
             {
                 return false;
             }
+            BeforeOpen();
             Opened++;
             IsOpen = true;
-            OnOpen();
             return true;
         }
 
