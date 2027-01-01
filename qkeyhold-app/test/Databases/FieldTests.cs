@@ -3,6 +3,7 @@ using QKeyhold.App.Config;
 using QKeyhold.App.Controller;
 using QKeyhold.App.I18n;
 using QKeyhold.App.View;
+using QKeyhold.Core.Concurrency;
 
 namespace QKeyhold.App.Tests.Databases;
 
@@ -416,6 +417,50 @@ public sealed class FieldTests : DatabaseTest
 
         Assert.True(Window.IsClosed);
         Assert.Equal("", Clipboard.Text);
+    }
+
+    /// <summary>The program that holds the clipboard is often gone after a moment.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task The_exit_tries_again_until_its_time_is_over(bool letsGo)
+    {
+        Clipboard.KeepsText = true;
+        await CopyAsync();
+        Clipboard.Fails = true;
+        Window.Choose(CommandId.Lock);
+        Assert.Equal("mock-pass", Clipboard.Text);
+
+        Assert.Equal(Workers.CloseBound, Controller.CloseTimeLeft);
+        Window.RequestClose();
+        var passed = TimeSpan.Zero;
+        await PassAsync(() => Clipboard.Cleared >= 5);
+        Assert.False(Window.IsClosed);
+        Clipboard.Fails = !letsGo;
+        await PassAsync(() => Window.IsClosed);
+
+        Assert.Equal(letsGo ? "" : "mock-pass", Clipboard.Text);
+        Assert.Equal(letsGo, passed < MainController.ClipboardPatience);
+        // The databases are cleared beside it, so both count against the same time.
+        Assert.Equal(Workers.CloseBound - passed, Controller.CloseTimeLeft);
+
+        Task PassAsync(Func<bool> isDone) =>
+            Wait.Until(() =>
+            {
+                // A worker sets the timer of the next try. Until then the next one is that of the exit.
+                if (
+                    !isDone()
+                    && _timers.Waiting > 0
+                    && _timers.UntilNext is var next
+                    && next <= ClipboardController.ExitRetryTime
+                )
+                {
+                    _timers.Advance(next);
+                    passed += next;
+                }
+                while (Services.Ui.TryRunNext()) { }
+                return isDone();
+            });
     }
 
     [Fact]

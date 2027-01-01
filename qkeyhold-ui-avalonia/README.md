@@ -16,6 +16,8 @@ shows, and `Icons` the pictures of entries and groups.
   it too, as does the link in `AboutDialog`; their notice shows in the main window.
 - `Platform.SecretClipboard` puts a value of a database on the clipboard, with the marks of `OsTraits.ClipboardMarks`.
   Use it for every such value, and `Desktop` for other texts only.
+  On Windows `OsTraits.MarkedClipboard` takes the value back: while another program has the clipboard open, the toolkit
+  takes its own data for foreign and forgets it.
 - `Platform.DesktopWatch` chooses the class that follows sleep and session, see [Sleep and session](#sleep-and-session).
 - `Platform.MinimizedPicture` keeps the content of every window out of the previews of the system: a minimized window
   draws nothing, and the system would go on to show its last picture. It follows each window that opens, so a new kind of

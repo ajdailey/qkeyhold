@@ -83,6 +83,35 @@ public sealed class FieldViewTests : IDisposable
         Assert.Equal(expected, await _fixture.Clipboard.PasteAsync());
     }
 
+    /// <summary>The time is over while another program has the clipboard of Windows open.</summary>
+    [AvaloniaFact]
+    public async Task On_Windows_a_held_clipboard_is_told_and_cleared_later()
+    {
+        _fixture.Dispose();
+        var clock = new TimerClock();
+        _fixture = new DatabaseFixture(clock, new WindowsTraits());
+        await Open();
+        _fixture.Press(PhysicalKey.C, _ctrl);
+        await Wait.Until(() => Countdown.IsVisible);
+        _fixture.Clipboard.Render();
+        _fixture.Clipboard.IsHeld = true;
+        var notice = _fixture.Window.FindControl<TextBlock>("NoticeText")!;
+
+        await Until(UiText.NoticeNotCleared);
+        Assert.Equal("mock-password", _fixture.Clipboard.Rendered);
+        _fixture.Clipboard.IsHeld = false;
+        await Until(UiText.NoticeClearedLater);
+
+        Assert.Null(_fixture.Clipboard.Rendered);
+
+        Task Until(UiText text) =>
+            Wait.Until(() =>
+            {
+                clock.Advance(TimeSpan.FromSeconds(1));
+                return notice.Text == Messages.Get(text);
+            });
+    }
+
     [AvaloniaFact]
     public async Task The_buttons_copy_each_field_and_have_names()
     {

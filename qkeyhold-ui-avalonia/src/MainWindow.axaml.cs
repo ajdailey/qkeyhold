@@ -63,7 +63,7 @@ public sealed partial class MainWindow : Window, IMainView, IMinimizedWindow
     {
         InitializeComponent();
         _tasks = new UiTasks(activity, logs.CreateLogger<UiTasks>());
-        Desktop = new Desktop(this, _tasks);
+        Desktop = new Desktop(this, _tasks) { Marked = os.MarkedClipboard };
         _busyCursor = new WindowBusyCursor(this, os.BusyCursor);
         (_os, _logs) = (os, logs);
         _keymap = Keymap.Defaults(os.HasCommandKey);
@@ -75,7 +75,8 @@ public sealed partial class MainWindow : Window, IMainView, IMinimizedWindow
             () => Desktop.Clipboard(),
             os.ClipboardMarks,
             _tasks,
-            () => Desktop.Selection()
+            () => Desktop.Selection(),
+            () => Desktop.Marked
         );
         Overlay = new CopyOverlay(_tasks);
         Root.Children.Add(Overlay);

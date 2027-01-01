@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;
+using QKeyhold.Core.Util.Os;
 
 namespace QKeyhold.Ui.Platform;
 
@@ -15,6 +16,9 @@ internal sealed class Desktop(TopLevel window, UiTasks tasks)
     /// <summary>Returns the clipboard of X11 for a text selected with the mouse, or null.</summary>
     internal Func<IClipboard?> Selection { get; set; } =
         () => window.TryGetClipboard(ClipboardType.PrimarySelection);
+
+    /// <summary>What takes a marked text back, or null where <see cref="Clipboard"/> does.</summary>
+    internal IMarkedClipboard? Marked { get; set; }
 
     /// <summary>Puts text on the clipboard.</summary>
     internal void CopyText(string text, Action failed) =>

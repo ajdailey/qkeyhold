@@ -37,6 +37,12 @@ internal sealed class WindowFixture : IDisposable
         Settings = new SettingsStore(_folder, OsTraits.Current, Logs.CreateLogger<SettingsStore>());
         Window = new MainWindow(os ?? new LinuxTraits(), Activity, Logs);
         Window.Desktop.Clipboard = () => Clipboard;
+        if (Window.Desktop.Marked is not null)
+        {
+            // With the name of the mark that the platform has.
+            var calls = new FakeWindowsClipboard(Clipboard);
+            Window.Desktop.Marked = new WindowsClipboard(calls, os!.ClipboardMarks[0].Format);
+        }
         var store = new LocalStore(
             new DatabaseBackups(
                 new BackupSettings(Path.Combine(_folder, "backups"), 5, false),

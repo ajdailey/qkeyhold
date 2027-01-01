@@ -22,6 +22,9 @@ internal sealed class ClipboardController
     /// <summary>The longest time between two tries.</summary>
     internal static readonly TimeSpan LongestRetryTime = TimeSpan.FromMinutes(1);
 
+    /// <summary>The time between two tries while the program ends, which waits for a short time only.</summary>
+    internal static readonly TimeSpan ExitRetryTime = TimeSpan.FromMilliseconds(200);
+
     private static readonly TimeSpan _second = TimeSpan.FromSeconds(1);
 
     private readonly IMainView _window;
@@ -37,6 +40,9 @@ internal sealed class ClipboardController
 
     /// <summary>The time until the next try, or null while no clearing has failed.</summary>
     private TimeSpan? _retryTime;
+
+    /// <summary>Ends the wait of the exit, or null while the program runs.</summary>
+    private Action? _exit;
 
     /// <summary>Grows with each copy and each clearing: an answer to an earlier one counts no more.</summary>
     private int _number;
@@ -86,7 +92,7 @@ internal sealed class ClipboardController
             {
                 TellFailure(Messages.Get(UiText.OverlayNotCopied));
                 // The value copied before can still be there, and its countdown has ended.
-                TakeBack(null);
+                TakeBack();
                 return;
             }
             _retryTime = null;
@@ -110,17 +116,16 @@ internal sealed class ClipboardController
     internal void TellFailure(string text) => ShowOverlay(text, isFailure: true);
 
     /// <summary>Takes the value back, and every message about it away.</summary>
-    /// <param name="done">Called when the clipboard has answered.</param>
-    internal void Clear(Action? done = null)
+    internal void Clear()
     {
         EndCountdown();
         _overlay.Stop();
         _view.HideOverlay(atOnce: true);
-        TakeBack(done);
+        TakeBack();
     }
 
     /// <summary>Clears the clipboard, and tries again later when the system does not let it.</summary>
-    private void TakeBack(Action? done)
+    private void TakeBack()
     {
         _retry.Stop();
         var number = ++_number;
@@ -131,7 +136,6 @@ internal sealed class ClipboardController
             {
                 Follow(isCleared);
             }
-            done?.Invoke();
         });
     }
 
@@ -142,22 +146,28 @@ internal sealed class ClipboardController
             var time = _retryTime ?? RetryTime;
             _retryTime = time * 2 < LongestRetryTime ? time * 2 : LongestRetryTime;
             _window.ShowNotice(Messages.Get(UiText.NoticeNotCleared));
-            _retry.Start(time, () => TakeBack(null));
+            _retry.Start(_exit is null ? time : ExitRetryTime, TakeBack);
+            return;
         }
-        else if (_retryTime is not null)
+        if (_retryTime is not null)
         {
             _retryTime = null;
             _window.ShowNotice(Messages.Get(UiText.NoticeClearedLater));
         }
+        _exit?.Invoke();
     }
 
-    /// <summary>Takes the value back before the program ends, which a clipboard in use must not hold up.</summary>
+    /// <summary>
+    /// Takes the value back before the program ends, and tries again while the clipboard is in use, which must
+    /// not hold the exit up for long. For one call.
+    /// </summary>
     /// <param name="bound">The longest wait.</param>
-    /// <param name="done">Called once, when the clipboard has answered or the time is over.</param>
+    /// <param name="done">Called once, when the value is gone or the time is over.</param>
     internal void Clear(TimeSpan bound, Action done)
     {
         var isDone = false;
-        Clear(Finish);
+        _exit = Finish;
+        Clear();
         if (!isDone)
         {
             _patience.Start(bound, Finish);
@@ -169,6 +179,7 @@ internal sealed class ClipboardController
             {
                 isDone = true;
                 _patience.Stop();
+                _retry.Stop();
                 done();
             }
         }

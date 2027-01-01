@@ -15,15 +15,30 @@ namespace QKeyhold.Ui.Platform;
 /// <param name="selection">
 /// Returns the clipboard of X11 that takes each text selected with the mouse, or null where there is none.
 /// </param>
+/// <param name="marked">
+/// Returns what takes a value back on a system where the toolkit can lose track of it, or null.
+/// </param>
+/// <param name="clock">Times the tries of <paramref name="marked"/>; the system by default.</param>
 internal sealed class SecretClipboard(
     Func<IClipboard?> clipboard,
     IReadOnlyList<ClipboardMark> marks,
     UiTasks tasks,
-    Func<IClipboard?>? selection = null
+    Func<IClipboard?>? selection = null,
+    Func<IMarkedClipboard?>? marked = null,
+    TimeProvider? clock = null
 ) : ISecretClipboard
 {
-    /// <summary>How often a clearing is tried. Each try of the toolkit waits up to a second on Windows.</summary>
+    /// <summary>
+    /// How often the system is asked to take a value back. Together with the pauses it takes less than the time the exit
+    /// waits for the clipboard.
+    /// </summary>
+    internal const int MarkedTries = 8;
+
+    /// <summary>How often a clearing through the toolkit is tried.</summary>
     private const int _tries = 3;
+
+    /// <summary>The time between two tries. Most programs have the clipboard open for less.</summary>
+    private static readonly TimeSpan _pause = TimeSpan.FromMilliseconds(100);
 
     /// <summary>The value that is there or on its way, or null.</summary>
     private SecretTransfer? _current;
@@ -83,7 +98,11 @@ internal sealed class SecretClipboard(
         }
         _current?.Dispose();
         _current = null;
-        Run("clear-clipboard", ClearAsync, done);
+        Run(
+            "clear-clipboard",
+            marked?.Invoke() is { } system ? () => TakeBackAsync(system) : ClearAsync,
+            done
+        );
     }
 
     /// <summary>
@@ -103,7 +122,7 @@ internal sealed class SecretClipboard(
 
     /// <summary>
     /// Clears the clipboard while it has a value of this class: every one is taken back by now. Between the
-    /// question and the clearing another program can put something there; no system has one call for both.
+    /// question and the clearing another program can put something there; macOS and X11 have no call for both.
     /// </summary>
     private async Task<bool> ClearAsync()
     {
@@ -128,6 +147,23 @@ internal sealed class SecretClipboard(
                 // Another program holds the clipboard. The last failure is logged.
             }
         }
+    }
+
+    /// <summary>
+    /// The same through the system itself, which asks and clears in one step. The window is not needed.
+    /// </summary>
+    private async Task<bool> TakeBackAsync(IMarkedClipboard system)
+    {
+        for (var i = 1; system.TakeBack() is { } reason; i++)
+        {
+            if (i == MarkedTries)
+            {
+                throw new InvalidOperationException($"The clipboard was not cleared: {reason}.");
+            }
+            await Task.Delay(_pause, clock ?? TimeProvider.System);
+        }
+        _mayHold = false;
+        return true;
     }
 
     private void Run(string name, Func<Task<bool>> work, Action<bool> done)

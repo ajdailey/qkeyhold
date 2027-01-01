@@ -11,6 +11,8 @@ public sealed class WindowsTraits : OsTraits
     /// <summary>The error 231, which only a pipe gives, when another program is connected to it.</summary>
     private const int _allPipesBusy = unchecked((int)0x800700E7);
 
+    private const string _unmonitored = "ExcludeClipboardContentFromMonitorProcessing";
+
     private static readonly SearchValues<char> _notInNames = SearchValues.Create("<>:\"/\\|?*");
 
     /// <summary>
@@ -38,10 +40,17 @@ public sealed class WindowsTraits : OsTraits
     /// </summary>
     public override IReadOnlyList<ClipboardMark> ClipboardMarks { get; } =
     [
-        new("ExcludeClipboardContentFromMonitorProcessing", new byte[4]),
+        new(_unmonitored, new byte[4]),
         new("CanIncludeInClipboardHistory", new byte[4]),
         new("CanUploadToCloudClipboard", new byte[4]),
     ];
+
+    /// <summary>
+    /// The toolkit takes a clipboard that another program has open for one with foreign data, and does not ask
+    /// again.
+    /// </summary>
+    public override IMarkedClipboard MarkedClipboard { get; } =
+        new WindowsClipboard(new WindowsClipboardCalls(), _unmonitored);
 
     /// <inheritdoc/>
     public override string UserSettings(Func<string, string?> environment, string home)

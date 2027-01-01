@@ -75,8 +75,8 @@ address or note that was not on the screen, also after a search, a copy and a sh
 
 - `EntryFields.Read` gives a value as `SecretText` for one action. The clipboard or the view disposes it.
 - Only the value of this program is cleared from the clipboard. `ISecretClipboard` checks that.
-- A clearing that fails is tried again after 2 seconds, then after growing times up to a minute, and by each lock and the
-  exit. A copy that fails clears the value before it.
+- A clearing that fails is tried again after 2 seconds, then after growing times up to a minute, and by each lock. The
+  exit tries again for up to 2 seconds. A copy that fails clears the value before it.
 - A value shows for at most 30 seconds. Another entry, another tab and a lock hide it.
 - At most 4,096 characters show, and at most 1,000,000 are copied.
 

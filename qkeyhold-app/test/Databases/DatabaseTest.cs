@@ -65,6 +65,8 @@ public abstract class DatabaseTest : IDisposable
 
     private protected DatabaseDesk Desk { get; private set; }
 
+    private protected MainController Controller { get; private set; } = null!;
+
     private protected FakeMainView Window { get; private set; } = new();
 
     private protected FakeDatabasesView View { get; private set; } = new();
@@ -98,7 +100,7 @@ public abstract class DatabaseTest : IDisposable
     {
         (Window, View) = (new FakeMainView(), new FakeDatabasesView());
         Desk = Desk with { View = View };
-        _ = new MainController(Window, Services.App, Desk);
+        Controller = new MainController(Window, Services.App, Desk);
     }
 
     private protected string PathOf(string name) => _folder.File(name);

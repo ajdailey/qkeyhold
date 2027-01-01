@@ -4,6 +4,7 @@ using QKeyhold.App.Command;
 using QKeyhold.App.Config;
 using QKeyhold.App.I18n;
 using QKeyhold.App.View;
+using QKeyhold.Core.Concurrency;
 
 namespace QKeyhold.App.Controller;
 
@@ -11,10 +12,10 @@ namespace QKeyhold.App.Controller;
 public sealed class MainController
 {
     /// <summary>
-    /// The longest time a clipboard in use holds up the exit. It is a part of
-    /// <see cref="Core.Concurrency.Workers.CloseBound"/>.
+    /// The longest time a clipboard in use holds up the exit. It is a part of <see cref="Workers.CloseBound"/>, and less
+    /// than a request of the system to end the program allows for the window.
     /// </summary>
-    public static readonly TimeSpan ClipboardPatience = TimeSpan.FromSeconds(1);
+    public static readonly TimeSpan ClipboardPatience = TimeSpan.FromSeconds(2);
 
     private readonly IMainView _view;
     private readonly HelpController _help;
@@ -22,6 +23,8 @@ public sealed class MainController
     private readonly PreferencesController _preferences;
     private readonly DatabasesController? _databases;
     private readonly AutoLock? _autoLock;
+    private readonly TimeProvider _clock;
+    private long? _closing;
     private bool _closed;
 
     /// <summary>Connects the controller to its view and applies the saved settings.</summary>
@@ -31,6 +34,7 @@ public sealed class MainController
     public MainController(IMainView view, AppServices services, DatabaseDesk? desk = null)
     {
         _view = view;
+        _clock = desk?.Clock ?? TimeProvider.System;
         var work = new BusyWork(
             services.Workers,
             services.Ui,
@@ -81,6 +85,21 @@ public sealed class MainController
     /// <summary>Closes the window as the user does, for a request of the system to end the program.</summary>
     public void Quit() => Close();
 
+    /// <summary>
+    /// What is left of <see cref="Workers.CloseBound"/> for the background tasks. It counts from the moment the
+    /// window was asked to close: the clearing of the databases starts then, beside the wait for the clipboard.
+    /// </summary>
+    public TimeSpan CloseTimeLeft
+    {
+        get
+        {
+            var left = _closing is { } start
+                ? Workers.CloseBound - _clock.GetElapsedTime(start)
+                : Workers.CloseBound;
+            return left > TimeSpan.Zero ? left : TimeSpan.Zero;
+        }
+    }
+
     private void Execute(CommandId command)
     {
         switch (command)
@@ -111,6 +130,7 @@ public sealed class MainController
 
     private void Close()
     {
+        _closing ??= _clock.GetTimestamp();
         if (_databases is null)
         {
             _view.CloseNow();

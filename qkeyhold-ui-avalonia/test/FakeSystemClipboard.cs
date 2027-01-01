@@ -7,6 +7,7 @@ namespace QKeyhold.Ui.Tests;
 internal sealed class FakeSystemClipboard : IClipboard
 {
     private IAsyncDataTransfer? _data;
+    private bool _isForgotten;
 
     /// <summary>What is there, or null.</summary>
     internal IAsyncDataTransfer? Data => _data;
@@ -20,6 +21,12 @@ internal sealed class FakeSystemClipboard : IClipboard
     /// <summary>How many of the next calls fail, as while another program holds the clipboard.</summary>
     internal int Failures { get; set; }
 
+    /// <summary>
+    /// Another program has the clipboard open, as on Windows. The toolkit then takes its own data for foreign,
+    /// and does not ask again.
+    /// </summary>
+    internal bool IsHeld { get; set; }
+
     /// <summary>Holds up the next calls until it ends, or null.</summary>
     internal TaskCompletionSource? Gate { get; set; }
 
@@ -31,6 +38,12 @@ internal sealed class FakeSystemClipboard : IClipboard
     public async Task ClearAsync()
     {
         await Enter();
+        Empty();
+    }
+
+    /// <summary>What the system does for a clearing.</summary>
+    internal void Empty()
+    {
         Cleared++;
         (_data, IsOurs, Rendered) = (null, false, null);
     }
@@ -40,14 +53,18 @@ internal sealed class FakeSystemClipboard : IClipboard
         await Enter();
         Puts++;
         (_data, IsOurs, Rendered) = (dataTransfer, true, null);
+        _isForgotten = false;
     }
 
     public Task FlushAsync() => throw new NotSupportedException("It would leave a value behind.");
 
     public Task<IAsyncDataTransfer?> TryGetDataAsync() => Task.FromResult(_data);
 
-    public Task<IAsyncDataTransfer?> TryGetInProcessDataAsync() =>
-        Task.FromResult(IsOurs ? _data : null);
+    public Task<IAsyncDataTransfer?> TryGetInProcessDataAsync()
+    {
+        _isForgotten |= IsHeld;
+        return Task.FromResult(IsOurs && !_isForgotten ? _data : null);
+    }
 
     /// <summary>Copies a text in another program.</summary>
     internal void CopyElsewhere(string text)
@@ -71,9 +88,9 @@ internal sealed class FakeSystemClipboard : IClipboard
         {
             await gate.Task;
         }
-        if (Failures > 0)
+        if (IsHeld || Failures > 0)
         {
-            Failures--;
+            Failures = Math.Max(0, Failures - 1);
             throw new TimeoutException("mock clipboard in use");
         }
     }

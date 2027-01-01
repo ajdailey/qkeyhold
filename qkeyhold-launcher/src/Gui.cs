@@ -88,6 +88,7 @@ internal static class Gui
             os
         );
         ShutdownHook? hook = null;
+        MainController? controller = null;
         int status;
         using (
             var keyboard = os.SecureKeyboard.Start(reason =>
@@ -103,7 +104,7 @@ internal static class Gui
                 status = AppBuilder
                     .Configure(() =>
                         new QKeyholdApplication(
-                            () => ComposeMainWindow(services, out hook),
+                            () => ComposeMainWindow(services, out controller, out hook),
                             keyboard,
                             logs.CreateLogger<QKeyholdApplication>()
                         )
@@ -124,7 +125,7 @@ internal static class Gui
         }
         // The UI loop has ended, so blocking this thread holds nothing up; CloseAsync never
         // resumes on it.
-        var bound = Workers.CloseBound - MainController.ClipboardPatience;
+        var bound = controller?.CloseTimeLeft ?? Workers.CloseBound;
         var left = workers.CloseAsync(bound).GetAwaiter().GetResult();
         if (left.Count > 0)
         {
@@ -162,7 +163,11 @@ internal static class Gui
         }
     }
 
-    private static MainWindow ComposeMainWindow(AppServices services, out ShutdownHook hook)
+    private static MainWindow ComposeMainWindow(
+        AppServices services,
+        out MainController controller,
+        out ShutdownHook hook
+    )
     {
         var failures = new UiFailures(
             services.Logs.CreateLogger<UiFailures>(),
@@ -170,7 +175,7 @@ internal static class Gui
         );
         AvaloniaUiDispatcher.OnFailure(failures.Continue);
         var window = new MainWindow(services.Os, services.Activity, services.Logs);
-        var controller = new MainController(
+        var created = new MainController(
             window,
             services,
             Databases.Compose(
@@ -180,11 +185,12 @@ internal static class Gui
                 services
             )
         );
+        controller = created;
         // Creating and first showing the window is slow and not a stall to report.
         window.Opened += (_, _) => StartWatchdog(services);
         hook = new ShutdownHook(
             services.Workers,
-            () => services.Ui.Post("shutdown", controller.Quit),
+            () => services.Ui.Post("shutdown", created.Quit),
             Environment.Exit,
             services.Logs.CreateLogger<ShutdownHook>(),
             ShutdownHook.Bound

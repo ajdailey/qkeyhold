@@ -56,6 +56,11 @@ public abstract class OsTraits
     /// </summary>
     public virtual IReadOnlyList<ClipboardMark> ClipboardMarks => [];
 
+    /// <summary>
+    /// Takes marked data back, or null where the toolkit knows for sure whether its own data is still there.
+    /// </summary>
+    public virtual IMarkedClipboard? MarkedClipboard => null;
+
     /// <summary>The .NET runtime, for example <c>.NET 10.0.5</c>.</summary>
     public static string Runtime => RuntimeInformation.FrameworkDescription;
 

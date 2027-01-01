@@ -279,5 +279,6 @@ public sealed class OsTraitsTests : IDisposable
             all.Select(os => os.DesktopSource)
         );
         Assert.Equal([3, 1, 1], all.Select(os => os.ClipboardMarks.Count));
+        Assert.Equal([true, false, false], all.Select(os => os.MarkedClipboard is not null));
     }
 }

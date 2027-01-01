@@ -4,7 +4,7 @@ Types with no user interface and no Avalonia reference.
 
 | Namespace | Contents |
 |---|---|
-| `Util.Os` | `OsTraits`: what differs by operating system, one class per system: settings folder, cursor, modifier key, input method, secure keyboard entry, clipboard marks, a clock that goes on in a sleep, file sharing, owner-only files and folders. `LocalBus`: which addresses of a message bus are on this computer. `IDesktopWatch`: tells of the sleep and the locked session. `OsTraits.Current` is the only reader of the running system's identity |
+| `Util.Os` | `OsTraits`: what differs by operating system, one class per system: settings folder, cursor, modifier key, input method, secure keyboard entry, clipboard marks, taking marked data back from the clipboard of Windows, a clock that goes on in a sleep, file sharing, owner-only files and folders. `LocalBus`: which addresses of a message bus are on this computer. `IDesktopWatch`: tells of the sleep and the locked session. `OsTraits.Current` is the only reader of the running system's identity |
 | `Util` | `HostText`: makes untrusted text safe to show and log |
 | `Config` | `SettingsLocation`: which folder holds the settings |
 | `Concurrency` | `Workers`: starts, cancels and awaits every background task |
