@@ -16,8 +16,8 @@ public sealed class WindowsTraits : OsTraits
     private static readonly SearchValues<char> _notInNames = SearchValues.Create("<>:\"/\\|?*");
 
     /// <summary>
-    /// Keeps the heap out of the reports of Windows Error Reporting for this process. Nothing is stored in
-    /// the account.
+    /// Keeps the heap out of the reports of Windows Error Reporting for this process, which it makes after an error in
+    /// native code. Nothing is stored in the account.
     /// </summary>
     /// <returns>Why the system refused, or null.</returns>
     public override string? KeepOutOfDumps()
@@ -26,6 +26,9 @@ public sealed class WindowsTraits : OsTraits
         var result = WerSetFlags(noHeap);
         return result == 0 ? null : $"error 0x{result:X8}";
     }
+
+    /// <inheritdoc/>
+    public override void EndAfterError(string text) => WindowsEnd.Now(text);
 
     [DllImport("kernel32.dll")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

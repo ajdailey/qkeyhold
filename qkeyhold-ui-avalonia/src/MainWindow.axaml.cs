@@ -266,7 +266,7 @@ public sealed partial class MainWindow : Window, IMainView, IMinimizedWindow
     private void ShowOver(Window dialog)
     {
         _busyCursor.Apply(dialog);
-        _tasks.Start("dialog", () => dialog.ShowDialog(this));
+        _tasks.Start("dialog", () => Modal.Open(dialog, this));
     }
 
     /// <summary>Keeps Option from showing access keys on macOS, which has none.</summary>

@@ -17,6 +17,8 @@ loosen a rule to pass a build.
 | `Task.Run`, `StartNew`, a task made with `new`, `Parallel`, `AsParallel`, threads, the thread pool and timers, `PeriodicTimer` included, only in `Workers`, and in `LaneCrew` for the lanes of Argon2 | A task outside `Workers` is not canceled at exit and its failure is lost |
 | No `Wait`, `Result` or `GetResult` on a task or value task, `Process.WaitForExit`, `Thread.Sleep` or `Join`, and no blocking wait for a semaphore, wait handle, event, countdown, barrier, monitor or reader-writer lock, and no `SpinWait`, except in `Gui` after the UI loop has ended and in the held-file retry of `WindowsTraits` | A blocked UI thread freezes every window |
 | `async void` only in event handlers | Its failure reaches no caller |
+| The `Main` of each program registers `UnhandledErrors` | .NET prints the message of an error that nothing catches, and Windows writes a report with parts of the memory |
+| `Window.ShowDialog` is called only in `Modal.Open`, which takes away the Minimize button | A minimized dialog leaves its owner blocked with nothing that says why |
 | Files are moved, replaced and deleted only through `OsTraits` | On Windows a file another program holds open fails all three, and `OsTraits` tries again |
 | No `Array.Clear`: `CryptographicOperations.ZeroMemory` clears | The compiler may leave out a clearing nobody reads after. It does not see `Span.Clear`, `Array.Fill` or a loop: do not use them for a secret either |
 | Nothing reads `FileStream.Name` | A stream made from a handle, as `OsTraits.OpenOwnerOnly` returns on Windows, has no path there |

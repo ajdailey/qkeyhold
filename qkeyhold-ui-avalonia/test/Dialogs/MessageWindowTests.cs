@@ -20,6 +20,8 @@ public sealed class MessageWindowTests
         try
         {
             Assert.Equal("title", window.Title);
+            // It blocks no other window.
+            Assert.True(window.CanMinimize);
             Assert.Equal("mock reason", window.FindControl<SelectableTextBlock>("Body")!.Text);
 
             window.KeyPressQwerty(key, RawInputModifiers.None);

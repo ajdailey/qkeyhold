@@ -61,8 +61,10 @@ These parts can still be read:
 - **Copies made by the system.** A swap file or a hibernation file contains what was in
   memory at that moment, an open database included.
 - **Crash dumps.** QKeyhold asks the system to leave its memory out when it writes a file
-  after a crash. On Linux, no such file is written. On Windows, a report can still contain
-  a part of the memory, and a system that is set to save full dumps saves everything.
+  after a crash. On Linux, no such file is written. On Windows, the system can still write
+  a report if an error in a system or graphics library ends QKeyhold, or if you close it
+  while it does not respond. The report can contain a part of the memory, and a system that
+  is set to save full dumps saves everything. Do not give these files to others.
 - **The clipboard.** Every program of your account can read the clipboard while a password
   is on it. Programs that keep a clipboard history or send it to other computers can ignore
   the request to leave it out. On Windows and macOS, a password can stay on the clipboard

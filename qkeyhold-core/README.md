@@ -8,7 +8,7 @@ Types with no user interface and no Avalonia reference.
 | `Util` | `HostText`: makes untrusted text safe to show and log |
 | `Config` | `SettingsLocation`: which folder holds the settings |
 | `Concurrency` | `Workers`: starts, cancels and awaits every background task |
-| `Logging` | `LogHub` (the logger factory), `RecentLog`, `LogFile`, `CrashLog`. `FailureText`: an exception without its message, for code that handles private texts |
+| `Logging` | `LogHub` (the logger factory), `RecentLog`, `LogFile`, `CrashLog`, `UnhandledErrors`. `FailureText`: an exception without its message, for code that handles private texts |
 | `IO` | `AtomicFile`: replaces a file as a whole; `Write` for the program's files, `WriteWithFolderAccess` for what the user saves. `SteadyFile`, `FileStamp`: see [Files that others write](#files-that-others-write). `SafePath`, `ConfiguredPath`: see [Paths](#paths) |
 | `Security` | `SecretText`, `SecretBytes`, `SecretCharacters`: a password, a key or another secret that is cleared |
 | `Cryptography` | `IArgon2`, `IStreamCiphers` and `IStreamCipher`: the algorithms .NET does not have. `qkeyhold-crypto` implements them |
@@ -21,7 +21,8 @@ A program that handles passwords calls these before the first one, and before it
 
 | Call | Effect | Left |
 |---|---|---|
-| `OsTraits.KeepOutOfDumps` | Linux: a limit of 1 byte for core files. At 0 the kernel still hands the memory to a crash service. macOS: a limit of 0. Windows: reports of this process leave out the heap | Programs started from here inherit the limit on Linux and macOS. On Windows: stacks in a report, and full dumps that the computer is set to keep |
+| `UnhandledErrors.Register` | Ends the program after an error that nothing catches, without the message of the exception. Windows: before the system reports it, with the exit code `0x80131623` and no entry in the event log. Linux and macOS: `Environment.FailFast` | An error in native code does not come here |
+| `OsTraits.KeepOutOfDumps` | Linux: a limit of 1 byte for core files. At 0 the kernel still hands the memory to a crash service. macOS: a limit of 0. Windows: reports of this process leave out the heap | Programs started from here inherit the limit on Linux and macOS. On Windows, after an error in native code or when a program that does not respond is closed: stacks in a report, and full dumps that the computer is set to keep |
 | `OsTraits.RefuseRemoteBuses` | Linux: changes the variables with an address of D-Bus that is no socket of this computer, which the toolkit would connect to | |
 
 The port of the .NET runtime for diagnostics stays open: only `DOTNET_EnableDiagnostics=0` in the environment at the
@@ -440,7 +441,7 @@ its unsafe characters with `_`, and each line of an exception is indented.
   to `<name>.1`. A failed write closes the file.
 - `CrashLog` writes the error that ends the program to
   `crash-<UTC time>-<pid>.log` and keeps the newest 10. `UnhandledErrors` calls it, and then ends the
-  program itself: .NET would print the error with its message.
+  program through `OsTraits.EndAfterError`: .NET would print the error with its message.
 - Never log a password, key or token.
 
 ## Untrusted text

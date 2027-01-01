@@ -1,3 +1,4 @@
+using QKeyhold.Core.Logging;
 using QKeyhold.Core.Util.Os;
 using QKeyhold.Crypto;
 using QKeyhold.Kdbx;
@@ -9,6 +10,7 @@ internal static class Program
 {
     private static int Main(string[] arguments)
     {
+        new UnhandledErrors("qkeyhold-tool", OsTraits.Current).Register();
         var argon2 = new Argon2();
         var ciphers = new StreamCiphers();
         var tool = new Tool(

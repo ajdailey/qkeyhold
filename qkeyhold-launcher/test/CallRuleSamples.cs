@@ -55,6 +55,16 @@ internal static class CallRuleSamples
 
     internal static object StartsTimerOfTimers() => new System.Timers.Timer();
 
+    internal static Task DialogShown(Window dialog, Window owner) => dialog.ShowDialog(owner);
+
+    internal static async Task<bool> DialogWithAResultInAsync(Window dialog, Window owner)
+    {
+        await Task.Yield();
+        return await dialog.ShowDialog<bool>(owner);
+    }
+
+    internal static Func<Window, Task> DialogLater(Window dialog) => dialog.ShowDialog;
+
     internal static int BlocksOnResult(Task<int> task) => task.Result;
 
     internal static async Task<int> BlocksOnResultInAsync(Task<int> task)

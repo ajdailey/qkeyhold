@@ -30,6 +30,7 @@ public sealed class HiddenValueTests : IDisposable
 
         var dialog = await Opened();
         Assert.IsType(kind, dialog);
+        Assert.False(dialog.CanMinimize);
         Assert.False(IsShown);
         dialog.Close();
         // The command shows it again, so the controller knows that it was hidden.

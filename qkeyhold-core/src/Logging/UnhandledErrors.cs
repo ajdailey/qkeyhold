@@ -5,17 +5,17 @@ namespace QKeyhold.Core.Logging;
 /// <summary>
 /// Writes the error that ends the program to a crash file, and ends the program. .NET would print the error to
 /// standard error, and on Windows into the event log, with its message, which can quote a private text. So the
-/// program ends before that, with the text of <see cref="FailureText"/>.
+/// program ends before that, with the text of <see cref="FailureText"/>, by <see cref="OsTraits.EndAfterError"/>.
 /// </summary>
 /// <param name="heading">The first line of a crash file, such as the program's version.</param>
-/// <param name="os">Creates the file for the user's account only.</param>
+/// <param name="os">Creates the file for the user's account only, and ends the program.</param>
 public sealed class UnhandledErrors(string heading, OsTraits os)
 {
     /// <summary>The log folder; null, the default, writes no file.</summary>
     public string? Folder { get; set; }
 
-    /// <summary>Ends the program with a text on standard error. A test gives its own.</summary>
-    internal Action<string> End { private get; init; } = Environment.FailFast;
+    /// <summary>What a test does with the text in place of the end; null, the default, ends the program.</summary>
+    internal Action<string>? End { private get; init; }
 
     /// <summary>Handles each error that nobody catches, until the process ends.</summary>
     public void Register() =>
@@ -28,9 +28,27 @@ public sealed class UnhandledErrors(string heading, OsTraits os)
         var text = Describe(error);
         if (Folder is { } folder)
         {
+            Write(folder, text);
+        }
+        if (End is { } end)
+        {
+            end(text);
+            return;
+        }
+        os.EndAfterError(text);
+    }
+
+    /// <summary>An error that leaves the handler would be reported by the system, with the memory.</summary>
+    private void Write(string folder, string text)
+    {
+        try
+        {
             CrashLog.Write(folder, os, heading, text);
         }
-        End(text);
+        catch (Exception)
+        {
+            // For example without memory. The program ends with the text alone.
+        }
     }
 
     private static string Describe(object error)

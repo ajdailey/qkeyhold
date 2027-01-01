@@ -32,6 +32,8 @@ public sealed class CallRules
     private const string _clipboard =
         @"^Avalonia\.(Input\.Platform\.(IClipboard|ClipboardExtensions)::|Controls\.(TopLevel::(get_Clipboard|TryGetClipboard)|(TextBox|SelectableTextBlock)::(Copy|Cut)$)|Input\.DragDrop::DoDragDrop)";
 
+    private const string _dialogs = @"^Avalonia\.Controls\.Window::ShowDialog$";
+
     private const string _bus = @"^Tmds\.DBus\.";
 
     /// <summary>The launcher, and a button that calls it by itself when it has an address.</summary>
@@ -200,6 +202,25 @@ public sealed class CallRules
             Find(Shipped.All, _choosers).Select(call => call.Site.Split('#')[0]).Distinct()
         );
 
+    /// <summary>It takes the Minimize button from each window that blocks its owner.</summary>
+    [Fact]
+    public void Dialogs_open_in_one_place() =>
+        Assert.Equal(
+            ["Ui.Dialogs.Modal#Open"],
+            Find(Shipped.All, _dialogs).Select(call => call.Site)
+        );
+
+    /// <summary>Without it .NET prints the message of the error, and Windows writes a report with memory.</summary>
+    [Fact]
+    public void Each_program_handles_what_nothing_catches() =>
+        Assert.Equal(
+            Shipped
+                .All.Where(each => each.EntryPoint is not null)
+                .Select(each => $"{each.EntryPoint!.DeclaringType!.FullName}#Main"),
+            Find(Shipped.All, @"^QKeyhold\.Core\.Logging\.UnhandledErrors::Register$")
+                .Select(call => $"{call.Type}#{call.Method}")
+        );
+
     [Fact]
     public void Only_an_event_handler_is_async_void() => Assert.Empty(AsyncVoid(Shipped.All));
 
@@ -216,6 +237,7 @@ public sealed class CallRules
     [InlineData(_pages, "Opens")]
     [InlineData(_remote, "Reaches")]
     [InlineData(_choosers, "Picks")]
+    [InlineData(_dialogs, "Dialog")]
     public void Each_call_rule_finds_every_sample_that_breaks_it(string rule, string prefix) =>
         Assert.Equal(
             Samples(prefix),

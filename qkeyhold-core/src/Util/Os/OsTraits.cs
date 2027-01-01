@@ -235,6 +235,13 @@ public abstract class OsTraits
     public virtual string? KeepOutOfDumps() => null;
 
     /// <summary>
+    /// Writes a text to standard error and ends the process, with an exit code that says failure. On Windows it ends
+    /// before the system makes a report of its memory, so there is no entry in the event log either.
+    /// </summary>
+    /// <param name="text">What went wrong, without a private text.</param>
+    public virtual void EndAfterError(string text) => Environment.FailFast(text);
+
+    /// <summary>
     /// Loads a library that comes with the program before the system can load its own version of it, where the
     /// two would get mixed up. Call it before the toolkit starts.
     /// </summary>
