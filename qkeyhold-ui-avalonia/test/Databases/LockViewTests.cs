@@ -84,7 +84,9 @@ public sealed class LockViewTests : IDisposable
             .OfType<TextCell>()
             .First(each => each.Spoken.Contains("hidden"));
         ToolTip.SetShowDelay(cell, 0);
-        _fixture.Window.MouseMove(cell.TranslatePoint(new Point(5, 5), _fixture.Window)!.Value);
+        _fixture.Layout();
+        // At the edge of the cell, above the text.
+        _fixture.Window.MouseMove(cell.TranslatePoint(new Point(5, 1), _fixture.Window)!.Value);
         _fixture.Layout();
         Assert.True(ToolTip.GetIsOpen(cell));
         var tip = Assert.IsType<TextBlock>(ToolTip.GetTip(cell));
@@ -125,6 +127,7 @@ public sealed class LockViewTests : IDisposable
         var divider = isColumn
             ? _fixture.Tab.Panes.Entries.Header.Children.OfType<Divider>().First()
             : _fixture.Tab.Panes.Children.OfType<Divider>().First();
+        _fixture.Layout();
         var start = divider.TranslatePoint(new Point(4, 8), _fixture.Window)!.Value;
         _fixture.Window.MouseMove(start);
         _fixture.Window.MouseDown(start, MouseButton.Left);

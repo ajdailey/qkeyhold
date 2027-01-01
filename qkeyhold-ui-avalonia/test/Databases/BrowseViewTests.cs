@@ -264,6 +264,7 @@ public sealed class BrowseViewTests : IDisposable
         var saves = 0;
         _fixture.View.LayoutChanged += _ => saves++;
         var divider = Dividers()[0];
+        _fixture.Layout();
         var start = divider.TranslatePoint(new Point(4, 100), _fixture.Window)!.Value;
 
         _fixture.Window.MouseMove(start);
@@ -290,6 +291,7 @@ public sealed class BrowseViewTests : IDisposable
     {
         await Open(1280, 800);
         var border = Header.Children.OfType<Divider>().ElementAt(1);
+        _fixture.Layout();
         var start = border.TranslatePoint(new Point(4, 10), _fixture.Window)!.Value;
 
         _fixture.Window.MouseMove(start);
@@ -392,14 +394,15 @@ public sealed class BrowseViewTests : IDisposable
         await Open();
         var before = Line(_fixture.Entries, 0).Bounds.Height;
 
-        _fixture.Window.SetValue(TextElement.FontSizeProperty, 40);
+        const double size = 40;
+        _fixture.Window.SetValue(TextElement.FontSizeProperty, size);
         _fixture.Layout();
 
         var line = Line(_fixture.Entries, 0);
         Assert.Equal(28, before);
-        Assert.True(line.Bounds.Height > 50);
+        // How high a line of text is differs with the font of the system.
         var text = line.GetVisualDescendants().OfType<TextBlock>().First();
-        Assert.True(text.Bounds.Height <= line.Bounds.Height);
+        Assert.InRange(text.DesiredSize.Height, size, line.Bounds.Height);
     }
 
     private async Task Open(int width = 1280, int height = 800)

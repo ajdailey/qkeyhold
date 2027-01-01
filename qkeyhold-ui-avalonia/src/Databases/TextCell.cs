@@ -28,6 +28,8 @@ internal sealed class TextCell : Panel
     /// <summary>Creates an empty cell.</summary>
     internal TextCell()
     {
+        // So the pointer finds the whole cell, not only the line of text in it.
+        Background = Brushes.Transparent;
         Children.Add(_text);
         ToolTip.SetTip(this, _tip);
         ToolTip.AddToolTipOpeningHandler(this, (_, e) =>
