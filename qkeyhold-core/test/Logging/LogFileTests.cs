@@ -171,7 +171,11 @@ public sealed class LogFileTests : IDisposable
             new InvalidOperationException("cause")
         );
 
-        Assert.Contains("cause", File.ReadAllText(path!), StringComparison.Ordinal);
+        Assert.Contains(
+            nameof(InvalidOperationException),
+            File.ReadAllText(path!),
+            StringComparison.Ordinal
+        );
         Assert.Equal(CrashLog.Kept, Directory.GetFiles(_folder.Path, "crash-*").Length);
         Assert.False(File.Exists(_folder.File("crash-20200101T000000000Z-1.log")));
     }

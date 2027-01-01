@@ -14,12 +14,16 @@ namespace QKeyhold.App.Controller;
 /// <param name="Os">Opens key files.</param>
 /// <param name="Work">Runs work the user waits for.</param>
 /// <param name="Upkeep">Ends sessions.</param>
+/// <param name="Clipboard">Takes copied values.</param>
+/// <param name="Timer">Makes a timer with a name.</param>
 /// <param name="Log">Receives failures.</param>
 internal sealed record DatabaseTools(
     DatabaseDesk Desk,
     OsTraits Os,
     BusyWork Work,
     Upkeep Upkeep,
+    ClipboardController Clipboard,
+    Func<string, UiTimer> Timer,
     ILogger Log
 )
 {
@@ -41,6 +45,7 @@ internal sealed class DatabaseController
     private readonly DatabaseTools _tools;
     private readonly DatabaseReference _database;
     private readonly BrowseController _browse;
+    private readonly FieldController _fields;
     private readonly Lane _unlocking;
     private readonly Action _changed;
     private DatabaseSession? _session;
@@ -68,7 +73,8 @@ internal sealed class DatabaseController
         (View, _database, _tools, _changed) = (view, database, tools, changed);
         Name = Clean(database.Name);
         _unlocking = tools.Lane();
-        _browse = new BrowseController(view, tools.Desk.Clock, tools.Lane);
+        _browse = new BrowseController(view, tools.Desk.Clock, tools.Lane, FollowEntry);
+        _fields = new FieldController(view, tools, _browse);
         view.UnlockRequested += Unlock;
         view.UnlockCanceled += Cancel;
         view.KeyFileRequested += ChooseKeyFile;
@@ -88,6 +94,18 @@ internal sealed class DatabaseController
     /// <summary>Whether the database was open once.</summary>
     internal bool WasOpen { get; private set; }
 
+    /// <summary>Whether an entry is selected.</summary>
+    internal bool HasEntry => _browse.Entry is not null;
+
+    /// <summary>Copies a field of the selected entry.</summary>
+    internal void Copy(FieldKind kind) => _fields.Copy(new FieldPlace(kind));
+
+    /// <summary>Shows the password of the selected entry, or hides it.</summary>
+    internal void TogglePassword() => _fields.Toggle(new FieldPlace(FieldKind.Password));
+
+    /// <summary>Hides a value that shows, because the user leaves the tab.</summary>
+    internal void HideValue() => _fields.Hide();
+
     /// <summary>
     /// Locks the database, or ends an unlock that runs. When it returns, the view holds nothing of the
     /// database, and the session clears its memory on a worker.
@@ -99,6 +117,7 @@ internal sealed class DatabaseController
         {
             // What was typed is as private as what is open.
             Try("Clearing the password", View.ClearPassword);
+            Try("Closing a question", View.CloseQuestion);
             return false;
         }
         End();
@@ -126,10 +145,12 @@ internal sealed class DatabaseController
     private void End()
     {
         _unlocking.End();
+        Try("Hiding a value", _fields.End);
         Try("Ending the view of a database", _browse.End);
         Try("Clearing the details", View.ClearDetails);
         Try("Clearing the entries", View.ClearEntries);
         Try("Clearing the groups", View.ClearGroups);
+        Try("Clearing the search", View.ClearSearch);
         Try("Clearing the password", View.ClearPassword);
         Try("Closing a question", View.CloseQuestion);
         if (_session is { } session)
@@ -138,6 +159,13 @@ internal sealed class DatabaseController
             _tools.Upkeep.End(session, _tools.Desk.Places.AddressText(_database));
         }
         (_failure, _limits) = (null, KeyDerivationLimits.Default);
+    }
+
+    /// <summary>A value belongs to the entry before.</summary>
+    private void FollowEntry()
+    {
+        _fields.Hide();
+        _changed();
     }
 
     private void Try(string what, Action step)
@@ -256,7 +284,7 @@ internal sealed class DatabaseController
                 _session = session;
                 (State, WasOpen) = (TabState.Open, true);
                 View.ShowDatabase(UnlockTexts.ReadOnly(session.Database.ReadOnlyReasons));
-                _browse.Show(outcome);
+                _browse.Show(outcome, Name);
                 ShowHeader();
                 _changed();
                 break;

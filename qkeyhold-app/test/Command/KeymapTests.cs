@@ -29,6 +29,44 @@ public sealed class KeymapTests
     public void On_macOS_Exit_has_no_stroke_of_ours() =>
         Assert.Equal("", Keymap.Defaults(mac: true).MenuText(CommandId.Exit));
 
+    /// <summary>The keys of KeePass, and on macOS those of MacPass beside them, behind in the table.</summary>
+    [Fact]
+    public void Copies_have_the_keys_of_KeePass_and_on_macOS_those_of_MacPass_too()
+    {
+        var (mac, other) = (Keymap.Defaults(mac: true), Keymap.Defaults(mac: false));
+        foreach (var keymap in new[] { mac, other })
+        {
+            Assert.Equal(CommandId.CopyPassword, keymap.Find(new KeyStroke(StrokeKey.C)));
+            Assert.Equal(CommandId.CopyUserName, keymap.Find(new KeyStroke(StrokeKey.B)));
+            Assert.Equal(
+                CommandId.CopyAddress,
+                keymap.Find(new KeyStroke(StrokeKey.U, Shift: true))
+            );
+            Assert.Equal(CommandId.Search, keymap.Find(new KeyStroke(StrokeKey.F)));
+        }
+        var (shift, option) = (
+            new KeyStroke(StrokeKey.C, Shift: true),
+            new KeyStroke(StrokeKey.C, Option: true)
+        );
+        Assert.Equal(CommandId.CopyUserName, mac.Find(shift));
+        Assert.Equal(CommandId.CopyPassword, mac.Find(option));
+        Assert.Null(other.Find(shift));
+        Assert.Null(other.Find(option));
+        Assert.Equal("Cmd+C", mac.MenuText(CommandId.CopyPassword));
+        Assert.Equal("Cmd+B", mac.MenuText(CommandId.CopyUserName));
+        Assert.Equal("Cmd+,", mac.MenuText(CommandId.Preferences));
+    }
+
+    [Fact]
+    public void Ctrl_goes_with_Tab_on_macOS_too()
+    {
+        Assert.Equal("Ctrl+Tab", new KeyStroke(StrokeKey.Tab).Text(mac: true));
+        Assert.Equal(
+            CommandId.PreviousTab,
+            Keymap.Defaults(mac: true).Find(new KeyStroke(StrokeKey.Tab, Shift: true))
+        );
+    }
+
     [Fact]
     public void Shift_makes_it_another_stroke()
     {

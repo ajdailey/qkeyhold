@@ -1,8 +1,10 @@
+using System.ComponentModel;
 using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Rendering.Composition;
 using Avalonia.Styling;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -12,18 +14,25 @@ using QKeyhold.App.Config;
 using QKeyhold.App.I18n;
 using QKeyhold.App.Log;
 using QKeyhold.App.View;
+using QKeyhold.Core.Concurrency;
 using QKeyhold.Core.Util.Os;
 using QKeyhold.Ui.Databases;
+using QKeyhold.Ui.Dialogs;
 using QKeyhold.Ui.Platform;
+using QKeyhold.Ui.Secrets;
 
 namespace QKeyhold.Ui;
 
 /// <summary>The main window.</summary>
 public sealed partial class MainWindow : Window, IMainView
 {
+    /// <summary>The key of the system to copy the selected text, and here the one for a password.</summary>
+    private static readonly KeyStroke _copy = new(StrokeKey.C);
+
     private readonly WindowBusyCursor _busyCursor;
     private readonly OsTraits _os;
     private readonly UiTasks _tasks;
+    private readonly ILoggerFactory _logs;
     private readonly Keymap _keymap;
     private readonly KeyMapper _keys;
     private readonly DatabasesView _databases;
@@ -31,6 +40,7 @@ public sealed partial class MainWindow : Window, IMainView
 
     static MainWindow()
     {
+        InputWatch.Register();
         MenuKeys.Register();
         // Class handlers come before the toolkit's own access key handler, which listens on the
         // window too.
@@ -55,13 +65,21 @@ public sealed partial class MainWindow : Window, IMainView
         _tasks = new UiTasks(activity, logs.CreateLogger<UiTasks>());
         Desktop = new Desktop(this, _tasks);
         _busyCursor = new WindowBusyCursor(this, os.BusyCursor);
-        _os = os;
+        (_os, _logs) = (os, logs);
         _keymap = Keymap.Defaults(os.HasCommandKey);
         _keys = new KeyMapper(os.HasCommandKey);
         MenuBar = MenuBar.Create(os);
         MenuBar.Attach(this, MenuHost, _keymap, Choose);
         FileChooser = new FileChooser(this, _tasks);
-        _databases = new DatabasesView(MenuBar, FileChooser, Choose, text =>
+        SecretClipboard = new SecretClipboard(
+            () => Desktop.Clipboard(),
+            os.ClipboardMarks,
+            _tasks,
+            () => Desktop.Selection()
+        );
+        Overlay = new CopyOverlay(_tasks);
+        Root.Children.Add(Overlay);
+        _databases = new DatabasesView(MenuBar, FileChooser, Overlay, Choose, text =>
             ShowNotice(Messages.Get(text))
         );
         _databases.StatusChanged += ShowStatus;
@@ -79,6 +97,9 @@ public sealed partial class MainWindow : Window, IMainView
     public event Action? CloseRequested;
 
     /// <inheritdoc/>
+    public event Action<CancelEventArgs>? InputComes;
+
+    /// <inheritdoc/>
     public string Toolkit { get; } =
         "Avalonia "
         + typeof(Window)
@@ -88,11 +109,28 @@ public sealed partial class MainWindow : Window, IMainView
     /// <summary>Shows the databases.</summary>
     public IDatabasesView Databases => _databases;
 
+    /// <summary>Takes copied values.</summary>
+    public ISecretClipboard SecretClipboard { get; }
+
+    internal CopyOverlay Overlay { get; }
+
     internal FileChooser FileChooser { get; }
 
     internal MenuBar MenuBar { get; }
 
     internal Desktop Desktop { get; }
+
+    /// <summary>Creates what follows the sleep of the computer and the lock of the session.</summary>
+    /// <param name="workers">Runs what waits for the system.</param>
+    public IDesktopWatch CreateWatch(Workers workers) =>
+        DesktopWatch.Create(_os, this, workers, _logs.CreateLogger<IDesktopWatch>());
+
+    /// <summary>Where the pointer was on the screen when it was last over a window of the program.</summary>
+    internal PixelPoint? PointerPlace { get; set; }
+
+    /// <summary>Tells the controller that a key or the mouse is used, before anything else.</summary>
+    /// <param name="input">Canceled when the input must have no effect.</param>
+    internal void NoteInput(CancelEventArgs input) => InputComes?.Invoke(input);
 
     /// <inheritdoc/>
     public void SetTitle(string title) => Title = title;
@@ -125,6 +163,19 @@ public sealed partial class MainWindow : Window, IMainView
     }
 
     /// <inheritdoc/>
+    public void ShowCountdown(string? text) =>
+        (CountdownText.Text, CountdownText.IsVisible) = (text, text is not null);
+
+    /// <inheritdoc/>
+    public void ShowPreferences(PrivacySettings current, Action<PrivacySettings> accepted)
+    {
+        if (!OwnedWindows.OfType<PreferencesDialog>().Any())
+        {
+            ShowOver(new PreferencesDialog(current, accepted));
+        }
+    }
+
+    /// <inheritdoc/>
     public void ShowWarningMarker(bool shown) => WarningLink.IsVisible = shown;
 
     /// <inheritdoc/>
@@ -141,6 +192,17 @@ public sealed partial class MainWindow : Window, IMainView
 
     /// <inheritdoc/>
     public void CopyText(string text, Action failed) => Desktop.CopyText(text, failed);
+
+    /// <inheritdoc/>
+    public Task DrawAsync()
+    {
+        UpdateLayout();
+        return ElementComposition
+            .GetElementVisual(this)
+            ?.Compositor.RequestCompositionBatchCommitAsync()
+            .Rendered
+            ?? Task.CompletedTask;
+    }
 
     /// <inheritdoc/>
     public void CloseNow()
@@ -203,15 +265,32 @@ public sealed partial class MainWindow : Window, IMainView
     {
         if (!e.Handled && _keys.Stroke(e) is { } stroke && _keymap.Find(stroke) is { } command)
         {
+            if (
+                stroke == _copy
+                && FocusManager.GetFocusedElement() is TextBox or SelectableTextBlock
+            )
+            {
+                // The control copies the selected text.
+                return;
+            }
             e.Handled = true;
+            if (stroke == _copy && FocusManager.GetFocusedElement() is SecretField)
+            {
+                return;
+            }
             Choose(command);
         }
     }
 
-    /// <summary>A shortcut of an item that is not available does nothing, like the item.</summary>
+    /// <summary>
+    /// A shortcut of an item that is not available does nothing, like the item. The menu bar of macOS gives no
+    /// event for a click, so the choice counts as input here.
+    /// </summary>
     private void Choose(CommandId command)
     {
-        if (MenuBar.IsEnabled(command))
+        var input = new CancelEventArgs();
+        NoteInput(input);
+        if (!input.Cancel && MenuBar.IsEnabled(command))
         {
             CommandChosen?.Invoke(command);
         }

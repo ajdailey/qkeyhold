@@ -12,14 +12,23 @@ public sealed class CrashLogTests : IDisposable
     [Fact]
     public void Unsafe_characters_in_the_error_are_cleaned()
     {
-        var error = new IOException("one\u001b[2J\u202e", new IOException("two"));
-
-        var lines = Write(error);
+        var lines = Write("one\u001b[2J\u202e\ntwo");
 
         Assert.Equal("QKeyhold 1", lines[0]);
         Assert.Contains("one_[2J_", lines[1], StringComparison.Ordinal);
-        Assert.True(lines.Length > 2);
+        Assert.Equal("two", lines[2]);
         Assert.DoesNotContain(string.Concat(lines), char.IsControl);
+    }
+
+    /// <summary>A view that fails can have quoted a text of a database.</summary>
+    [Fact]
+    public void The_message_of_an_exception_is_left_out()
+    {
+        var lines = Write(new IOException("mock-title", new FormatException("mock-user")));
+
+        Assert.StartsWith("System.IO.IOException", lines[1], StringComparison.Ordinal);
+        Assert.StartsWith("Caused by System.FormatException", lines[2], StringComparison.Ordinal);
+        Assert.DoesNotContain("mock-", string.Concat(lines), StringComparison.Ordinal);
     }
 
     [Fact]

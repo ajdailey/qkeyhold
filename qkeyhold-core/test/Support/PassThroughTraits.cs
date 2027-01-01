@@ -9,6 +9,10 @@ internal abstract class PassThroughTraits : OsTraits
     internal static IOException Held() =>
         new("mock held file", OperatingSystem.IsWindows() ? unchecked((int)0x80070020) : 11);
 
+    public override DesktopSource DesktopSource => Current.DesktopSource;
+
+    public override IReadOnlyList<ClipboardMark> ClipboardMarks => Current.ClipboardMarks;
+
     public override FileShare SingleWriter => Current.SingleWriter;
 
     public override FileShare Reader => Current.Reader;

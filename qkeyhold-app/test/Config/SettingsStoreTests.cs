@@ -134,6 +134,34 @@ public sealed class SettingsStoreTests : IDisposable
     }
 
     [Fact]
+    public void The_times_of_lock_and_clipboard_are_saved()
+    {
+        var chosen = new PrivacySettings(0, false, false, 0);
+
+        Assert.True(Create().Update(settings => settings with { Privacy = chosen }));
+
+        Assert.Equal(chosen, Create().Load().Privacy);
+    }
+
+    /// <summary>A lock that never comes must be the choice of the user, not a mistake in the file.</summary>
+    [Theory]
+    [InlineData("lock.idle-minutes=-1")]
+    [InlineData("lock.idle-minutes=1441")]
+    [InlineData("lock.idle-minutes=never")]
+    [InlineData("lock.on-sleep=no")]
+    [InlineData("lock.with-session=0")]
+    [InlineData("clipboard.clear-seconds=3601")]
+    [InlineData("clipboard.clear-seconds=99999999999")]
+    [InlineData("clipboard.clear-seconds=")]
+    public void A_time_that_makes_no_sense_gives_the_default(string line)
+    {
+        Write($"version=1\n{line}\n");
+
+        Assert.Equal(new PrivacySettings(), Create().Load().Privacy);
+        Assert.Equal(new PrivacySettings(10, true, true, 15), new PrivacySettings());
+    }
+
+    [Fact]
     public void A_file_over_the_limit_gives_the_defaults()
     {
         Write("version=1\nui.theme=dark\n#" + new string('x', 1024 * 1024));

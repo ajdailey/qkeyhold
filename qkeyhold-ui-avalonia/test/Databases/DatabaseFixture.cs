@@ -8,6 +8,7 @@ using Avalonia.VisualTree;
 using QKeyhold.App.Command;
 using QKeyhold.App.View;
 using QKeyhold.Core.Security;
+using QKeyhold.Core.Util.Os;
 using QKeyhold.Kdbx.Tests.Support;
 using QKeyhold.Ui.Databases;
 
@@ -23,17 +24,21 @@ internal sealed class DatabaseFixture : IDisposable
     private readonly ConcurrentBag<char[]> _texts = [];
     private readonly WindowFixture _window;
 
-    internal DatabaseFixture()
+    /// <param name="clock">Tells the time; the system by default.</param>
+    /// <param name="os">The platform it behaves as; Linux by default.</param>
+    internal DatabaseFixture(TimeProvider? clock = null, OsTraits? os = null)
     {
         SecretText.Made.Value = _texts.Add;
         SecretCharacters.Made.Value = _texts.Add;
-        _window = new WindowFixture();
+        _window = new WindowFixture(os, clock);
         Window.FileChooser.Storage = () => Storage;
     }
 
     internal WindowFixture Main => _window;
 
     internal MainWindow Window => _window.Window;
+
+    internal FakeSystemClipboard Clipboard => _window.Clipboard;
 
     internal FakeStorage Storage { get; } = new();
 
@@ -64,11 +69,13 @@ internal sealed class DatabaseFixture : IDisposable
     }
 
     /// <summary>Chooses a file with the shortcut and waits for the form.</summary>
-    internal async Task Choose(string path)
+    /// <param name="path">The file.</param>
+    /// <param name="held">The modifier of the platform.</param>
+    internal async Task Choose(string path, RawInputModifiers held = RawInputModifiers.Control)
     {
         Storage.Answer = new Uri(path);
         var before = View.Selected;
-        Press(PhysicalKey.O, RawInputModifiers.Control);
+        Press(PhysicalKey.O, held);
         await Wait.Until(
             () => Task.FromResult(View.Selected is not null && View.Selected != before),
             () =>
@@ -142,8 +149,19 @@ internal sealed class DatabaseFixture : IDisposable
     /// <summary>Draws, as a screen would. Each tick also runs what waits for the next layout.</summary>
     internal void Layout()
     {
-        Window.UpdateLayout();
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+        Draw();
+        // A text that found no time is laid out in a later turn.
+        for (var i = 0; TextTurn.IsAwaited && i < 1000; i++)
+        {
+            Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            Draw();
+        }
+
+        void Draw()
+        {
+            Window.UpdateLayout();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick(2);
+        }
     }
 
     /// <summary>The lines of the table as a screen reader reads them.</summary>

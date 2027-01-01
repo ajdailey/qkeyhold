@@ -32,6 +32,8 @@ public sealed class DatabasesTests : IDisposable
         var desk = Databases.Compose(
             // Nothing asks it before a controller gets the desk.
             null!,
+            null!,
+            null!,
             new AppServices(
                 workers,
                 new NoUi(),

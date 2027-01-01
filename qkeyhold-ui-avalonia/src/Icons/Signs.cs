@@ -31,4 +31,9 @@ internal static class Signs
     internal static readonly Geometry Hidden = Geometry.Parse(
         "M12 4l9 16h-18z M12 10v4 M12 17v.01"
     );
+
+    /// <summary>A search.</summary>
+    internal static readonly Geometry Search = Geometry.Parse(
+        "M10 4a6 6 0 1 0 0 12a6 6 0 1 0 0 -12 M14.5 14.5l5.5 5.5"
+    );
 }

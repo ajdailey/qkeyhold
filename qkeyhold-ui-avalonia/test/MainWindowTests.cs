@@ -31,7 +31,7 @@ public sealed class MainWindowTests : IDisposable
 
         Assert.Equal("QKeyhold", Window.Title);
         Assert.Equal(
-            ["_File", "_View", "_Help"],
+            ["_File", "_Entry", "_View", "_Help"],
             menu.Items.Cast<MenuItem>().Select(item => item.Header)
         );
         Assert.Contains(
@@ -137,8 +137,11 @@ public sealed class MainWindowTests : IDisposable
         var window = new MainWindow(new MacTraits(), new UiActivity(), NullLoggerFactory.Instance);
 
         Assert.Null(window.FindControl<Decorator>("MenuHost")!.Child);
-        Assert.Equal(["File", "View", "Help"], Labels(NativeMenu.GetMenu(window)!));
-        Assert.Equal(["About QKeyhold"], Labels(NativeMenu.GetMenu(Application.Current!)!));
+        Assert.Equal(["File", "Entry", "View", "Help"], Labels(NativeMenu.GetMenu(window)!));
+        Assert.Equal(
+            ["About QKeyhold", "-", "Preferences..."],
+            Labels(NativeMenu.GetMenu(Application.Current!)!)
+        );
     }
 
     [AvaloniaFact]
@@ -151,6 +154,14 @@ public sealed class MainWindowTests : IDisposable
         Assert.Null(MacMenuBar.Gesture(null));
         Assert.All(Enum.GetValues<StrokeKey>(), key =>
             Assert.NotNull(MacMenuBar.Gesture(new KeyStroke(key)))
+        );
+        Assert.Equal(
+            new KeyGesture(Key.C, KeyModifiers.Meta | KeyModifiers.Alt),
+            MacMenuBar.Gesture(new KeyStroke(StrokeKey.C, Option: true))
+        );
+        Assert.Equal(
+            new KeyGesture(Key.Tab, KeyModifiers.Control),
+            MacMenuBar.Gesture(new KeyStroke(StrokeKey.Tab))
         );
     }
 

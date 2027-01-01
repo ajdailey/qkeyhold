@@ -104,6 +104,15 @@ public sealed class SecretLayoutTests
         }
     }
 
+    [Theory]
+    [InlineData("LastResort", true)]
+    [InlineData(".LastResort", true)]
+    [InlineData("Last Resort High-Efficiency", true)]
+    [InlineData("DejaVu Sans", false)]
+    [InlineData("", false)]
+    public void The_last_resort_of_macOS_is_known_by_its_name(string family, bool isIt) =>
+        Assert.Equal(isIt, SecretFonts.IsLastResort(family));
+
     /// <summary>
     /// A search takes about a millisecond. The test has its own, as some systems have a font with
     /// characters for private use.
@@ -118,10 +127,10 @@ public sealed class SecretLayoutTests
             return null;
         });
         Assert.Equal(1000, Measure());
-        Assert.Equal(100, searches);
+        Assert.Equal(SecretFonts.Most, searches);
 
         Measure();
-        Assert.Equal(200, searches);
+        Assert.Equal(2 * SecretFonts.Most, searches);
 
         int Measure() =>
             new SecretLayout().Measure(new string('\uFFFF', 1000), glyphs, shown: true, default);

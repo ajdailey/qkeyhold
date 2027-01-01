@@ -41,29 +41,21 @@ internal sealed class KdbxList(
     private static EntryDetails Describe(EntryItem item, KdbxEntry entry, CancellationToken cancel)
     {
         KdbxField? notes = null;
-        FieldItem? main = null;
+        var standard = new Dictionary<string, FieldItem>(StringComparer.Ordinal);
         var fields = new List<FieldItem>();
         // Of two standard fields with one name the first counts, and the other is one of the rest.
-        var seen = new HashSet<string>(StringComparer.Ordinal);
         for (var i = 0; i < entry.FieldList.Count; i++)
         {
             cancel.ThrowIfCancellationRequested();
             var field = entry.FieldList[i];
-            switch (field.Key)
+            if (ListBuilder.IsStandard(field.Key) && !standard.ContainsKey(field.Key!))
             {
-                case ListBuilder.TitleField
-                or ListBuilder.UserNameField
-                or ListBuilder.AddressField when seen.Add(field.Key):
-                    break;
-                case ListBuilder.NotesField when notes is null:
-                    notes = field;
-                    break;
-                case ListBuilder.PasswordField when main is null:
-                    main = Item(item, field, i);
-                    break;
-                default:
-                    fields.Add(Item(item, field, i));
-                    break;
+                standard.Add(field.Key!, Item(item, field, i));
+                notes = field.Key == ListBuilder.NotesField ? field : notes;
+            }
+            else
+            {
+                fields.Add(Item(item, field, i));
             }
         }
         return new EntryDetails
@@ -71,7 +63,10 @@ internal sealed class KdbxList(
             Entry = item,
             Notes = ListBuilder.Open(notes?.Value),
             HidesNotes = notes?.Value is { IsProtected: true },
-            PasswordField = main,
+            PasswordField = standard.GetValueOrDefault(ListBuilder.PasswordField),
+            UserNameField = standard.GetValueOrDefault(ListBuilder.UserNameField),
+            AddressField = standard.GetValueOrDefault(ListBuilder.AddressField),
+            NotesField = standard.GetValueOrDefault(ListBuilder.NotesField),
             Fields = fields,
             Attachments =
             [

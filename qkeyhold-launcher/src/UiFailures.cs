@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using QKeyhold.Core.Logging;
 
 namespace QKeyhold.Launcher;
 
@@ -7,7 +8,7 @@ namespace QKeyhold.Launcher;
 /// does, with an error in the log, unless failures repeat faster than <see cref="Limit"/> in
 /// <see cref="Window"/>, as a view that fails on every paint does.
 /// </summary>
-/// <param name="log">Receives each failure.</param>
+/// <param name="log">Receives each failure, without its message: a view has texts of a database at hand.</param>
 /// <param name="clock">Supplies the time.</param>
 internal sealed class UiFailures(ILogger log, TimeProvider clock)
 {
@@ -24,7 +25,7 @@ internal sealed class UiFailures(ILogger log, TimeProvider clock)
     /// <returns>False when the program must end.</returns>
     internal bool Continue(Exception failure)
     {
-        log.LogError(failure, "Unhandled exception on the UI thread");
+        log.LogError(FailureText.Quiet(failure), "Unhandled exception on the UI thread");
         var now = clock.GetTimestamp();
         while (_times.Count > 0 && clock.GetElapsedTime(_times.Peek(), now) > Window)
         {

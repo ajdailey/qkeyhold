@@ -494,4 +494,196 @@ public enum UiText
 
     /// <summary>For a screen reader: the divider beside the details.</summary>
     DividerDetails,
+
+    /// <summary>The Entry menu.</summary>
+    MenuEntry,
+
+    /// <summary>Opens the preferences.</summary>
+    CommandPreferences,
+
+    /// <summary>Goes to the field for the search.</summary>
+    CommandSearch,
+
+    /// <summary>Copies the password of the selected entry.</summary>
+    CommandCopyPassword,
+
+    /// <summary>Copies the user name of the selected entry.</summary>
+    CommandCopyUserName,
+
+    /// <summary>Copies the address of the selected entry.</summary>
+    CommandCopyAddress,
+
+    /// <summary>Shows the password of the selected entry, or hides it again.</summary>
+    CommandShowPassword,
+
+    /// <summary>The field for the search, in it while it is empty and for a screen reader.</summary>
+    SearchTitle,
+
+    /// <summary>The search covers the whole database without the recycle bin.</summary>
+    SearchAllGroups,
+
+    /// <summary>The search covers the selected group and its subgroups.</summary>
+    SearchThisGroup,
+
+    /// <summary>For a screen reader: the choice between the two above.</summary>
+    SearchWhere,
+
+    /// <summary>The search takes a regular expression in place of words.</summary>
+    SearchPattern,
+
+    /// <summary>What a search found; 0 is the number.</summary>
+    SearchFound,
+
+    /// <summary>What a search found.</summary>
+    SearchOneFound,
+
+    /// <summary>A regular expression ran into the time limit; 0 is SearchFound or SearchOneFound.</summary>
+    SearchTooSlow,
+
+    /// <summary>A regular expression has a mistake; 0 is one of the texts that start with Pattern, 1 the place.</summary>
+    SearchBadPattern,
+
+    /// <summary>An unexpected failure.</summary>
+    SearchFailed,
+
+    /// <summary>A mistake in a regular expression.</summary>
+    PatternNotClosed,
+
+    /// <summary>A mistake in a regular expression.</summary>
+    PatternNotOpened,
+
+    /// <summary>A mistake in a regular expression.</summary>
+    PatternBracket,
+
+    /// <summary>A mistake in a regular expression.</summary>
+    PatternRepeat,
+
+    /// <summary>A mistake in a regular expression.</summary>
+    PatternRange,
+
+    /// <summary>A mistake in a regular expression.</summary>
+    PatternEscape,
+
+    /// <summary>A mistake in a regular expression.</summary>
+    PatternOther,
+
+    /// <summary>Shows the value beside it.</summary>
+    ButtonShow,
+
+    /// <summary>Hides the value beside it again.</summary>
+    ButtonHide,
+
+    /// <summary>For a screen reader: the button of a field; 0 is the name of the field.</summary>
+    CopyNamed,
+
+    /// <summary>For a screen reader: the button of a field; 0 is the name of the field.</summary>
+    ShowNamed,
+
+    /// <summary>For a screen reader: the button of a field; 0 is the name of the field.</summary>
+    HideNamed,
+
+    /// <summary>For a screen reader, in place of a hidden value that shows.</summary>
+    ShownValue,
+
+    /// <summary>After a copy, in the middle of the window.</summary>
+    CopiedPassword,
+
+    /// <summary>After a copy, in the middle of the window.</summary>
+    CopiedUserName,
+
+    /// <summary>After a copy, in the middle of the window.</summary>
+    CopiedAddress,
+
+    /// <summary>After a copy, in the middle of the window.</summary>
+    CopiedNotes,
+
+    /// <summary>After a copy, in the middle of the window.</summary>
+    CopiedField,
+
+    /// <summary>After a copy, in the middle of the window.</summary>
+    CopiedDate,
+
+    /// <summary>The status bar after a copy; 0 is one of the texts that start with Copied, 1 the seconds.</summary>
+    StatusCopied,
+
+    /// <summary>The status bar after a copy without a time limit; 0 is one of the texts that start with Copied.</summary>
+    StatusCopiedUntilLock,
+
+    /// <summary>The clipboard did not take the value.</summary>
+    OverlayNotCopied,
+
+    /// <summary>A value could not be shown.</summary>
+    OverlayNotRead,
+
+    /// <summary>Nothing to copy or show.</summary>
+    OverlayNoPassword,
+
+    /// <summary>Nothing to copy or show.</summary>
+    OverlayNoUserName,
+
+    /// <summary>Nothing to copy or show.</summary>
+    OverlayNoAddress,
+
+    /// <summary>Nothing to copy or show.</summary>
+    OverlayEmptyField,
+
+    /// <summary>A value over the limit.</summary>
+    OverlayTooLongToShow,
+
+    /// <summary>A value over the limit.</summary>
+    OverlayTooLongToCopy,
+
+    /// <summary>The system did not let the program clear the clipboard.</summary>
+    NoticeNotCleared,
+
+    /// <summary>A later try has cleared it.</summary>
+    NoticeClearedLater,
+
+    /// <summary>After the automatic lock.</summary>
+    NoticeLockedIdle,
+
+    /// <summary>After the automatic lock.</summary>
+    NoticeLockedSleep,
+
+    /// <summary>After the automatic lock.</summary>
+    NoticeLockedSession,
+
+    /// <summary>The user chose a file after an automatic lock.</summary>
+    NoticeChoiceDropped,
+
+    /// <summary>The title of the dialog.</summary>
+    PreferencesTitle,
+
+    /// <summary>The label of the time until the lock.</summary>
+    PreferencesIdle,
+
+    /// <summary>A switch.</summary>
+    PreferencesSleep,
+
+    /// <summary>A switch.</summary>
+    PreferencesSession,
+
+    /// <summary>The label of the time until the clipboard is cleared.</summary>
+    PreferencesClear,
+
+    /// <summary>Under the time until the clipboard is cleared.</summary>
+    PreferencesClearHint,
+
+    /// <summary>A choice of time.</summary>
+    TimeNever,
+
+    /// <summary>A choice of time.</summary>
+    TimeOneMinute,
+
+    /// <summary>A choice of time; 0 is the number.</summary>
+    TimeMinutes,
+
+    /// <summary>A choice of time; 0 is the number.</summary>
+    TimeSeconds,
+
+    /// <summary>The same as <see cref="SearchPattern"/> where there is little room.</summary>
+    SearchPatternShort,
+
+    /// <summary>The table after a search without a result.</summary>
+    EntriesNotFound,
 }

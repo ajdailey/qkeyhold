@@ -16,7 +16,21 @@ public static class MenuTable
                 new MenuCommand(CommandId.Lock, UiText.CommandLock),
                 new MenuCommand(CommandId.LockAll, UiText.CommandLockAll),
                 new MenuSeparator(),
+                new MenuCommand(CommandId.Preferences, UiText.CommandPreferences),
+                new MenuSeparator(),
                 new MenuCommand(CommandId.Exit, UiText.CommandExit),
+            ]
+        ),
+        new(
+            UiText.MenuEntry,
+            [
+                new MenuCommand(CommandId.Search, UiText.CommandSearch),
+                new MenuSeparator(),
+                new MenuCommand(CommandId.CopyPassword, UiText.CommandCopyPassword),
+                new MenuCommand(CommandId.CopyUserName, UiText.CommandCopyUserName),
+                new MenuCommand(CommandId.CopyAddress, UiText.CommandCopyAddress),
+                new MenuSeparator(),
+                new MenuCommand(CommandId.ShowPassword, UiText.CommandShowPassword),
             ]
         ),
         new(
@@ -78,6 +92,18 @@ public static class MenuTable
         CommandId.PreviousTab,
         CommandId.DetailsRight,
         CommandId.DetailsBelow,
+        CommandId.Search,
+        CommandId.CopyPassword,
+        CommandId.CopyUserName,
+        CommandId.CopyAddress,
+        CommandId.ShowPassword,
+    ];
+
+    private static readonly CommandId[] _application =
+    [
+        CommandId.About,
+        CommandId.Preferences,
+        CommandId.Exit,
     ];
 
     /// <summary>Whether a command is for the tabs of the databases.</summary>
@@ -86,16 +112,14 @@ public static class MenuTable
 
     /// <summary>Returns the menus of the menu bar.</summary>
     /// <param name="applicationMenu">
-    /// True where the system has an application menu, which then holds About and Exit; the menu bar
-    /// leaves them out, and a menu left empty with them.
+    /// True where the system has an application menu, which then holds About, Preferences and Exit; the
+    /// menu bar leaves them out, and a menu left empty with them.
     /// </param>
     public static IReadOnlyList<MenuGroup> Menus(bool applicationMenu) =>
         [
             .. _menus
                 .Select(menu =>
-                    Trim(menu, command =>
-                        !applicationMenu || command is not (CommandId.About or CommandId.Exit)
-                    )
+                    Trim(menu, command => !applicationMenu || !_application.Contains(command))
                 )
                 .Where(menu => menu.Entries.Count > 0),
         ];

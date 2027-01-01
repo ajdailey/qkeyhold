@@ -25,8 +25,14 @@ internal sealed class HookedEngine : IDatabaseReader
     /// <summary>Runs before an entry is read.</summary>
     internal Action? BeforeDescribe { get; set; }
 
+    /// <summary>Runs once a value was read, before its receiver has it.</summary>
+    internal Action? AfterField { get; set; }
+
     /// <summary>Runs when a lock starts to end the session.</summary>
     internal Action? BeforeEnd { get; set; }
+
+    /// <summary>Runs before a database is cleared.</summary>
+    internal Action? BeforeDispose { get; set; }
 
     /// <summary>Every database it has opened.</summary>
     internal List<KdbxDatabase> Opened { get; } = [];
@@ -140,7 +146,11 @@ internal sealed class HookedEngine : IDatabaseReader
         public bool HasSameContent(IOpenDatabase other, CancellationToken cancel) =>
             database.HasSameContent(other, cancel);
 
-        public void Dispose() => database.Dispose();
+        public void Dispose()
+        {
+            engine.BeforeDispose?.Invoke();
+            database.Dispose();
+        }
     }
 
     private sealed class HookedList(HookedEngine engine, DatabaseList list) : DatabaseList
@@ -166,6 +176,11 @@ internal sealed class HookedEngine : IDatabaseReader
             return list.Describe(entry, cancel);
         }
 
-        public override SecretText? ReadField(FieldItem field) => list.ReadField(field);
+        public override SecretText? ReadField(FieldItem field)
+        {
+            var value = list.ReadField(field);
+            engine.AfterField?.Invoke();
+            return value;
+        }
     }
 }

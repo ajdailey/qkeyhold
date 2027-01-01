@@ -37,6 +37,7 @@ public sealed class LockTests : DatabaseTest
                 "ClearDetails",
                 "ClearEntries",
                 "ClearGroups",
+                "ClearSearch",
                 "ClearPassword",
                 "CloseQuestion",
                 "SetHeader",
@@ -80,6 +81,7 @@ public sealed class LockTests : DatabaseTest
     [InlineData(nameof(IDatabaseView.ClearDetails))]
     [InlineData(nameof(IDatabaseView.ClearEntries))]
     [InlineData(nameof(IDatabaseView.ClearGroups))]
+    [InlineData(nameof(IDatabaseView.ClearSearch))]
     [InlineData(nameof(IDatabaseView.ClearPassword))]
     [InlineData(nameof(IDatabaseView.CloseQuestion))]
     [InlineData(nameof(IDatabaseView.SetHeader))]
@@ -94,7 +96,14 @@ public sealed class LockTests : DatabaseTest
 
         Window.Choose(CommandId.LockAll);
 
-        string[] steps = ["ClearDetails", "ClearEntries", "ClearGroups", "ClearPassword"];
+        string[] steps =
+        [
+            "ClearDetails",
+            "ClearEntries",
+            "ClearGroups",
+            "ClearSearch",
+            "ClearPassword",
+        ];
         Assert.Equal(steps, first.Calls.Intersect(steps));
         Assert.Equal(TabState.Locked, second.Header!.State);
         await ClearedAsync();

@@ -6,6 +6,18 @@ namespace QKeyhold.App.Command;
 /// </summary>
 public enum StrokeKey
 {
+    /// <summary>The letter B.</summary>
+    B,
+
+    /// <summary>The letter C.</summary>
+    C,
+
+    /// <summary>The comma.</summary>
+    Comma,
+
+    /// <summary>The letter F.</summary>
+    F,
+
     /// <summary>The letter L.</summary>
     L,
 
@@ -15,6 +27,9 @@ public enum StrokeKey
     /// <summary>The letter Q.</summary>
     Q,
 
+    /// <summary>The letter U.</summary>
+    U,
+
     /// <summary>The letter W.</summary>
     W,
 
@@ -23,12 +38,16 @@ public enum StrokeKey
 
     /// <summary>Page Up.</summary>
     PageUp,
+
+    /// <summary>The Tab key, which goes with Ctrl on macOS too: Cmd with it changes the program.</summary>
+    Tab,
 }
 
-/// <summary>A key pressed with Cmd on macOS and with Ctrl elsewhere.</summary>
+/// <summary>A key pressed with Cmd on macOS and with Ctrl elsewhere, or with Ctrl for <see cref="StrokeKey.Tab"/>.</summary>
 /// <param name="Key">The key.</param>
 /// <param name="Shift">True with Shift.</param>
-public readonly record struct KeyStroke(StrokeKey Key, bool Shift = false)
+/// <param name="Option">True with Option, on macOS only.</param>
+public readonly record struct KeyStroke(StrokeKey Key, bool Shift = false, bool Option = false)
 {
     /// <summary>Names the keys, for example <c>Ctrl+Q</c>.</summary>
     /// <param name="mac">True for macOS names.</param>
@@ -38,9 +57,13 @@ public readonly record struct KeyStroke(StrokeKey Key, bool Shift = false)
         {
             StrokeKey.PageDown => "PgDn",
             StrokeKey.PageUp => "PgUp",
+            StrokeKey.Comma => ",",
             _ => Key.ToString(),
         };
-        return (mac ? "Cmd+" : "Ctrl+") + (Shift ? "Shift+" : "") + key;
+        return (mac && Key != StrokeKey.Tab ? "Cmd+" : "Ctrl+")
+            + (Option ? "Option+" : "")
+            + (Shift ? "Shift+" : "")
+            + key;
     }
 }
 

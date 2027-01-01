@@ -1,9 +1,9 @@
 # QKeyhold User Guide
 
 QKeyhold is a password manager for KeePass database files (`.kdbx`) on Windows, macOS and
-Linux. It is in development: this version opens, shows and locks databases. It does not
-show, copy or change passwords, and it does not search. Do not rely on it for real
-passwords until a release says that you can.
+Linux. It is in development: this version opens, searches and locks databases, and shows
+and copies what is in them. It does not change them. Do not rely on it for real passwords
+until a release says that you can.
 
 ## Start QKeyhold
 
@@ -35,14 +35,61 @@ why. This version changes no database.
 
 - Select a group to list its entries and those of its subgroups. The number beside a group
   counts both.
-- Select an entry to show its details. A password shows as eight dots, whatever its length.
+- Select an entry to show its details. A password shows as eight dots, whatever its length,
+  and so does every field that the database marks as protected.
 - Select the header of a column to sort by it. Select it again to turn the order around.
 - To move the details, select **View > Details Below** or **View > Details on the Right**.
 - To change the size of a part or column, drag the line beside it. In a narrow window with the
   details on the right, the table shows only the title and the user name.
 
-A warning sign beside a text means that the text contains characters you cannot see.
-Point at it, or look at the details, to see which ones.
+The address column shows the computer that a web address leads to, and any other text as it
+is. If the column is too narrow for the name of a computer, `...` takes the place of its start.
+
+A warning sign beside a text means that the text contains characters that you cannot see.
+Beside an address, it can also mean that the name of the computer has letters outside the
+English alphabet. Such a letter can look like an English one, so that a false address looks
+right. An address that is written in an unusual way has the sign too, because a browser can
+open another page than you expect. Point at the sign, or look at the details, to see the
+characters.
+
+## Find an entry
+
+1. Press `Ctrl+F` (macOS: `Cmd+F`), or select **Entry > Find Entries**.
+2. Type one or more words. Their order and capital letters do not matter.
+3. Press `Enter` or `Down` to go to the first entry that was found.
+
+To show all entries of the group again, press `Esc`.
+
+- QKeyhold searches titles, user names, addresses, notes, tags, and the names of fields and
+  attachments. It does not search passwords or other protected fields.
+- To search only the selected group and its subgroups, choose **This group**. **All groups**
+  leaves out the recycle bin. To search the recycle bin, select it and choose **This group**.
+- To search with a regular expression, select **Regular expression** (**Regex** in a narrow
+  window). QKeyhold stops an expression that takes too long and says that the list is not
+  complete.
+
+## Copy or show a password
+
+Select the entry, then:
+
+| To | Do this |
+|---|---|
+| Copy the password | Press `Ctrl+C` (macOS: `Cmd+C`), or select **Copy** beside it |
+| Copy the user name, address or another field | Select **Copy** beside it. For the user name and address there are shortcuts too |
+| Copy a field from the table | Double-click its cell. This does not work for the title |
+| Show the password or another protected field | Select **Show** beside it. It hides again after 30 seconds, and when you select another entry or tab |
+
+A message shows for a moment after each copy, and the status bar counts the seconds until
+QKeyhold clears the clipboard. It clears the clipboard after 15 seconds, when you lock or
+close a database and when you exit. Text that you copied elsewhere in the meantime stays.
+If another program holds the clipboard, a message appears in the status bar and QKeyhold
+tries again.
+
+QKeyhold asks the system and clipboard programs to keep a copied field out of their history.
+Some programs do not follow this. If you use a clipboard program, check its history once.
+
+QKeyhold copies and shows a field as it is stored. It does not replace references to other
+entries, which look like `{REF:...}`.
 
 ## Lock a database
 
@@ -50,13 +97,32 @@ Select **File > Lock** to lock the database of the current tab, or **File > Lock
 every open database. The tab stays and asks for the password again. To remove it, select
 **File > Close Tab**.
 
-**Caution:** QKeyhold does not lock a database by itself. Lock it before you leave the
-computer.
+QKeyhold also locks all databases by itself:
+
+- After 10 minutes in which you press no key and do not use the mouse in its windows.
+- When the computer goes to sleep.
+- When you lock your session or another user signs in.
+
+**Caution:** On Linux, the last two need a desktop that reports them. If yours does not, or
+stops doing so, **Warnings** appears in the status bar. Select it to read the reason in the
+log. Lock your databases yourself before you leave the computer, until the log says that the
+system tells again.
+
+## Change the preferences
+
+Select **File > Preferences...** (macOS: **QKeyhold > Preferences...**).
+
+| Preference | Choices |
+|---|---|
+| **Lock when QKeyhold is not used for** | 1 minute to 60 minutes, or **Never** |
+| **Lock when the computer goes to sleep** | On or off |
+| **Lock when the session is locked or switched** | On or off |
+| **Clear the clipboard after** | 5 to 120 seconds, or **Never**. A lock and the exit clear it in every case |
 
 ## macOS menus
 
-On macOS the menus are in the system menu bar. **About QKeyhold** and **Quit** are
-in the **QKeyhold** menu.
+On macOS the menus are in the system menu bar. **About QKeyhold**, **Preferences...** and
+**Quit** are in the **QKeyhold** menu.
 
 ## Keyboard shortcuts
 
@@ -66,9 +132,16 @@ in the **QKeyhold** menu.
 | Close Tab | `Ctrl+W` | `Cmd+W` |
 | Lock | `Ctrl+L` | `Cmd+L` |
 | Lock All | `Ctrl+Shift+L` | `Cmd+Shift+L` |
-| Next Tab | `Ctrl+PgDn` | `Cmd+PgDn` |
-| Previous Tab | `Ctrl+PgUp` | `Cmd+PgUp` |
+| Preferences | `Ctrl+,` | `Cmd+,` |
+| Find Entries | `Ctrl+F` | `Cmd+F` |
+| Copy Password | `Ctrl+C` | `Cmd+C` or `Option+Cmd+C` |
+| Copy User Name | `Ctrl+B` | `Cmd+B` or `Shift+Cmd+C` |
+| Copy Address | `Ctrl+Shift+U` | `Cmd+Shift+U` |
+| Next Tab | `Ctrl+PgDn` or `Ctrl+Tab` | `Cmd+PgDn` or `Ctrl+Tab` |
+| Previous Tab | `Ctrl+PgUp` or `Ctrl+Shift+Tab` | `Cmd+PgUp` or `Ctrl+Shift+Tab` |
 | Exit | `Ctrl+Q` | `Cmd+Q` (Quit) |
+
+In the field for the search, `Ctrl+C` (macOS: `Cmd+C`) copies the text you selected there.
 
 On Windows and Linux, hold `Alt` and press the underlined letter to open a menu. While a
 menu is open, a letter selects its command and shortcuts do nothing.

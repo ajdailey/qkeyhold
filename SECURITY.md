@@ -43,7 +43,11 @@ These parts can still be read:
   unencrypted in the file. QKeyhold does not clear this key from memory. In our tests, no
   password field that it could decrypt was left.
 - **What was on the screen.** Titles, user names, addresses and notes that the window has
-  shown can stay after a lock. Stored passwords are never shown.
+  shown can stay after a lock. So can the text of a search. After a password was shown,
+  our search of the memory did not find it.
+- **Pasted passwords.** Each time another program pastes a copied password, or the system
+  takes it, a copy stays in memory that QKeyhold cannot clear. The other program has its own
+  copy.
 - **Names.** Names of groups, fields and attachments, group notes and tags are not
   cleared at all.
 - **Some key files in XML format.** If the file names another encoding than UTF-8 or is
@@ -54,12 +58,29 @@ These parts can still be read:
   with any passwords in it, can stay in memory.
 - **Traces of the calculation.** Parts of keys, and of the numbers used to derive them,
   can stay in memory. No complete key was found in them.
-- **Copies made by the system.** A swap file, a hibernation file or a crash dump
-  contains what was in memory at that moment, an open database included.
+- **Copies made by the system.** A swap file or a hibernation file contains what was in
+  memory at that moment, an open database included.
+- **Crash dumps.** QKeyhold asks the system to leave its memory out when it writes a file
+  after a crash. On Linux, no such file is written. On Windows, a report can still contain
+  a part of the memory, and a system that is set to save full dumps saves everything.
+- **The clipboard.** Every program of your account can read the clipboard while a password
+  is on it. Programs that keep a clipboard history or send it to other computers can ignore
+  the request to leave it out. On Windows and macOS, a password can stay on the clipboard
+  if QKeyhold crashes or is ended by force, or if another program holds the clipboard
+  while you exit QKeyhold.
+- **Selected text on Linux.** Many desktops give the text that you select with the mouse to
+  every program that asks for it. This includes a search in QKeyhold, until you lock the
+  database.
+- **The automatic lock.** When the computer goes to sleep, QKeyhold clears the window at once
+  and the memory shortly after. Only on Linux does the sleep wait for that, for a few
+  seconds. The picture of a minimized window can stay as it was before the lock. While the
+  window does not respond, QKeyhold cannot lock.
 - **Other programs of your account.** On most systems, a program that runs under
   your account can read the memory of your other programs. A build of QKeyhold
   that runs on the .NET runtime also accepts requests of such a program to write
-  all its memory to a file.
+  all its memory to a file. On Linux, such a program can also take the place of the
+  service for screen readers. Titles, user names and other text in the window can then
+  go to another computer.
 
 ## Audits
 

@@ -17,6 +17,7 @@
     <Compile Include="../../qkeyhold-kdbx/test/Support/MockFile.cs" LinkBase="Engine" />
     <Compile Include="../../qkeyhold-kdbx/test/Support/SearchedChild.cs" LinkBase="Engine" />
     <Compile Include="../../qkeyhold-app/test/Databases/HookedEngine.cs" LinkBase="Engine" />
+    <Compile Include="../../qkeyhold-app/test/Databases/FakeWatch.cs" LinkBase="Engine" />
     <ProjectReference Include="../src/QKeyhold.Ui.Avalonia.csproj" />
   </ItemGroup>
 </Project>

@@ -31,7 +31,7 @@ internal sealed class Lane(BusyWork work, Upkeep upkeep, ILogger log)
         End();
         var request = new Request();
         _current = request;
-        return work.StartTask(
+        var isStarted = work.StartTask(
             name,
             stop => RunAsync(name, run, request, stop),
             result =>
@@ -51,13 +51,23 @@ internal sealed class Lane(BusyWork work, Upkeep upkeep, ILogger log)
                 }
             }
         );
+        if (!isStarted)
+        {
+            request.Leave();
+        }
+        return isStarted;
     }
 
     /// <summary>Ends the work that runs. It waits for nothing.</summary>
     internal void End()
     {
-        var ended = _current?.End();
+        if (_current is not { } request)
+        {
+            return;
+        }
         _current = null;
+        var ended = request.End();
+        upkeep.Follow(request.Left);
         if (ended is not null)
         {
             upkeep.Clear(ended);
@@ -94,6 +104,10 @@ internal sealed class Lane(BusyWork work, Upkeep upkeep, ILogger log)
             Upkeep.Log(log, name, e);
             return null;
         }
+        finally
+        {
+            request.Leave();
+        }
     }
 
     /// <summary>
@@ -110,10 +124,19 @@ internal sealed class Lane(BusyWork work, Upkeep upkeep, ILogger log)
         private readonly Lock _gate = new();
 
         private readonly CancellationTokenSource _cancel = new();
+        private readonly TaskCompletionSource _left = new(
+            TaskCreationOptions.RunContinuationsAsynchronously
+        );
         private IDisposable? _result;
         private bool _isOver;
 
         internal CancellationToken Token => _cancel.Token;
+
+        /// <summary>Ends once the work is over and holds nothing any more.</summary>
+        internal Task Left => _left.Task;
+
+        /// <summary>Called on the worker at its end.</summary>
+        internal void Leave() => _left.TrySetResult();
 
         /// <summary>Called on the worker with the result.</summary>
         internal void Keep(IDisposable? result)

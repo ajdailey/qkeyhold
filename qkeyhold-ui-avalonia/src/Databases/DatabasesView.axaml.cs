@@ -24,6 +24,7 @@ internal sealed partial class DatabasesView : UserControl, IDatabasesView
     private readonly StartPane _start = new();
     private readonly MenuBar? _menus;
     private readonly FileChooser? _files;
+    private readonly CopyOverlay? _overlay;
     private readonly Action<UiText> _tell = _ => { };
     private LayoutSettings _layout = new();
 
@@ -72,16 +73,18 @@ internal sealed partial class DatabasesView : UserControl, IDatabasesView
     /// <param name="menus">Has the menu items to enable.</param>
     /// <param name="files">Lets the user choose a file.</param>
     /// <param name="choose">Runs a command.</param>
+    /// <param name="overlay">Lies over the window.</param>
     /// <param name="tell">Shows a notice in the status bar.</param>
     internal DatabasesView(
         MenuBar menus,
         FileChooser files,
+        CopyOverlay overlay,
         Action<CommandId> choose,
         Action<UiText> tell
     )
         : this()
     {
-        (_menus, _files, _tell) = (menus, files, tell);
+        (_menus, _files, _overlay, _tell) = (menus, files, overlay, tell);
         _start.OpenRequested += () => choose(CommandId.Open);
     }
 
@@ -181,6 +184,25 @@ internal sealed partial class DatabasesView : UserControl, IDatabasesView
     /// <inheritdoc/>
     public void ChooseFile(FileChoice choice, Action<string> chosen) =>
         _files?.Choose(choice, chosen, _tell);
+
+    /// <inheritdoc/>
+    public void DropChoice() => _files?.Drop();
+
+    /// <inheritdoc/>
+    public void ShowOverlay(string text, bool isFailure) => _overlay?.Show(text, isFailure);
+
+    /// <inheritdoc/>
+    public void HideOverlay(bool atOnce)
+    {
+        if (atOnce)
+        {
+            _overlay?.Hide();
+        }
+        else
+        {
+            _overlay?.Fade();
+        }
+    }
 
     /// <inheritdoc/>
     protected override Size MeasureOverride(Size availableSize)

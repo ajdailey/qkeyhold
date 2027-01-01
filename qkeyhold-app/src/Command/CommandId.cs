@@ -27,6 +27,24 @@ public enum CommandId
     /// <summary>Shows the details below the entries.</summary>
     DetailsBelow,
 
+    /// <summary>Opens the dialog with the preferences.</summary>
+    Preferences,
+
+    /// <summary>Goes to the field for the search.</summary>
+    Search,
+
+    /// <summary>Copies the password of the selected entry.</summary>
+    CopyPassword,
+
+    /// <summary>Copies the user name of the selected entry.</summary>
+    CopyUserName,
+
+    /// <summary>Copies the address of the selected entry.</summary>
+    CopyAddress,
+
+    /// <summary>Shows the password of the selected entry, or hides it again.</summary>
+    ShowPassword,
+
     /// <summary>Ends the program.</summary>
     Exit,
 

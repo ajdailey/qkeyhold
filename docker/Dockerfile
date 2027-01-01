@@ -7,14 +7,14 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0.405-noble@sha256:20ea3ff66cb468380b277c33
 
 # xvfb, xauth: xvfb-run. x11-utils: xwininfo in check-bundle.sh. The lib
 # packages: Avalonia's X11 backend and Skia's font lookup. python3-venv: Semgrep.
-# acl: setfacl, with which tests make access lists.
+# acl: setfacl, with which tests make access lists. dbus-daemon: a bus of the tests alone.
 # fontconfig, fc-cache: without a font cache in the image, the program builds one
 # in its home folder, and writes an error to stderr where that is read-only.
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       git xvfb xauth x11-utils libx11-6 libice6 libsm6 libxi6 libxcursor1 libxext6 \
       libxrandr2 libfontconfig1 fontconfig fonts-dejavu-core \
-      python3 python3-venv acl \
+      python3 python3-venv acl dbus-daemon \
  && fc-cache -f \
  && rm -rf /var/lib/apt/lists/*
 

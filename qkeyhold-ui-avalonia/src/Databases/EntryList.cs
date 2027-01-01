@@ -1,4 +1,5 @@
 using Avalonia;
+using Avalonia.Input;
 using QKeyhold.App.I18n;
 using QKeyhold.App.View;
 using QKeyhold.Ui.Icons;
@@ -25,7 +26,34 @@ internal sealed class EntryList : RowPanel<EntryRow>
         }
     }
 
+    /// <summary>Raised with row and column when the user wants a copy of a cell.</summary>
+    internal event Action<int, EntryColumn>? CellCopyRequested;
+
     private protected override RowView Create() => new EntryLine(this);
+
+    /// <inheritdoc/>
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        // The press before has selected the row.
+        if (
+            e.ClickCount == 2
+            && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
+            && IndexAt(e.GetPosition(this)) is { } index
+            && ColumnAt(e.GetPosition(this).X) is { } column and not EntryColumn.Title
+        )
+        {
+            e.Handled = true;
+            CellCopyRequested?.Invoke(index, column);
+        }
+        base.OnPointerPressed(e);
+    }
+
+    private EntryColumn? ColumnAt(double x) =>
+        Enum.GetValues<EntryColumn>()
+            .Select(column => (EntryColumn?)column)
+            .FirstOrDefault(column =>
+                x >= Widths.Start((int)column!) && x < Widths.Start((int)column + 1)
+            );
 }
 
 /// <summary>The line of an entry.</summary>

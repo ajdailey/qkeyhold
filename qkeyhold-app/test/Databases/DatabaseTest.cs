@@ -21,8 +21,10 @@ public abstract class DatabaseTest : IDisposable
     private readonly TemporaryFolder _folder = new();
     private readonly ConcurrentBag<char[]> _texts = [];
 
-    private protected DatabaseTest()
+    /// <param name="timers">Rings the timers; those of the system by default.</param>
+    private protected DatabaseTest(TimerClock? timers = null)
     {
+        Clock = new NoonClock(timers);
         SecretText.Made.Value = _texts.Add;
         SecretCharacters.Made.Value = _texts.Add;
         var os = OsTraits.Current;
@@ -39,7 +41,9 @@ public abstract class DatabaseTest : IDisposable
             View,
             new DatabaseServices(Reader, Engine.Writer(), Store),
             Store,
-            Clock
+            Clock,
+            Clipboard,
+            Watch
         );
         Services = new Services();
         Start();
@@ -51,7 +55,11 @@ public abstract class DatabaseTest : IDisposable
 
     private protected HookedEngine Reader { get; } = new();
 
-    private protected NoonClock Clock { get; } = new();
+    private protected NoonClock Clock { get; }
+
+    private protected FakeClipboard Clipboard { get; } = new();
+
+    private protected FakeWatch Watch { get; } = new();
 
     private protected Services Services { get; }
 
@@ -164,13 +172,31 @@ public abstract class DatabaseTest : IDisposable
         $"<Group>{Id()}{more}<Name>{name}</Name>{content}</Group>";
 }
 
-/// <summary>Noon of a day, in a time zone east of UTC. Its timers are those of the system.</summary>
-internal sealed class NoonClock : TimeProvider
+/// <summary>Noon of a day, in a time zone east of UTC.</summary>
+/// <param name="timers">Measures the time and rings the timers; null for the system.</param>
+internal sealed class NoonClock(TimerClock? timers) : TimeProvider
 {
+    private readonly TimeProvider _measured = timers ?? System;
+
     internal DateTimeOffset Now { get; set; } = new(2026, 12, 31, 12, 0, 0, TimeSpan.Zero);
+
+    /// <summary>What passed while the computer slept: the clock that measures stood still.</summary>
+    internal TimeSpan Slept { get; set; }
 
     public override TimeZoneInfo LocalTimeZone { get; } =
         TimeZoneInfo.CreateCustomTimeZone("mock", TimeSpan.FromHours(9), "mock", "mock");
 
-    public override DateTimeOffset GetUtcNow() => Now;
+    public override long TimestampFrequency => _measured.TimestampFrequency;
+
+    public override DateTimeOffset GetUtcNow() =>
+        Now + Slept + (timers is null ? TimeSpan.Zero : TimeSpan.FromTicks(timers.GetTimestamp()));
+
+    public override long GetTimestamp() => _measured.GetTimestamp();
+
+    public override ITimer CreateTimer(
+        TimerCallback callback,
+        object? state,
+        TimeSpan dueTime,
+        TimeSpan period
+    ) => _measured.CreateTimer(callback, state, dueTime, period);
 }

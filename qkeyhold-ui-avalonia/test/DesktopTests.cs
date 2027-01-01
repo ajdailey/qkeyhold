@@ -75,7 +75,7 @@ public sealed class DesktopTests : IDisposable
     {
         Window.CopyText("mock text", () => Assert.Fail("reported"));
 
-        await Wait.Until(async () => await Window.Clipboard!.TryGetTextAsync() == "mock text");
+        await Wait.Until(async () => await _fixture.Clipboard.TryGetTextAsync() == "mock text");
         Assert.Empty(_fixture.Log);
     }
 

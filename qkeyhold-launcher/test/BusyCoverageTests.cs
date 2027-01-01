@@ -41,7 +41,7 @@ public sealed class BusyCoverageTests
             "App.Controller.BusyWork#StartTask",
             "QKeyhold.App.View.BusyCounter::Raise"
         ),
-        // Opening a database, sorting its table and reading an entry.
+        // Opening a database, sorting and searching its table, and reading an entry or a field.
         ["App.Controller.Lane#Start"] = new(Shows.Busy, "App.Controller.Lane#Start", _busyTask),
         // The log switch, the folders and the licenses of the Help menu.
         ["App.Controller.HelpController#Show"] = new(
@@ -49,13 +49,19 @@ public sealed class BusyCoverageTests
             "App.Controller.HelpController#Show",
             _busyWork
         ),
+        // The time until the lock, and the answer to a system that waits with its sleep.
+        ["App.Controller.AutoLock#Finish"] = _upkeep,
+        ["App.Controller.AutoLock#Start"] = _upkeep,
         ["App.Controller.DriveCheck#Start"] = _upkeep,
         ["App.Controller.SettingsSaver#Save"] = _upkeep,
         // Memory that is cleared after the view was emptied.
+        // The seconds of the clipboard, and the end of a message or of a value that shows.
+        ["App.Controller.UiTimer#Start"] = _upkeep,
         ["App.Controller.Upkeep#Clear"] = _upkeep,
         ["App.Controller.Upkeep#End"] = _upkeep,
         ["App.Log.EventLoopWatchdog#Start"] = _upkeep,
         ["Launcher.ShutdownHook#Request"] = _upkeep,
+        ["Ui.Platform.LinuxDesktopWatch#Start"] = _upkeep,
     };
 
     private static readonly CompiledCall[] _calls = [.. Shipped.All.SelectMany(CompiledCode.Calls)];

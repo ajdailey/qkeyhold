@@ -19,6 +19,10 @@ internal static class Program
             Console.Error
         );
         OsTraits.Current.SurviveSizeLimit();
+        if (OsTraits.Current.KeepOutOfDumps() is { } reason)
+        {
+            Console.Error.WriteLine($"A crash can write the password to the drive: {reason}");
+        }
         using var cancel = new CancellationTokenSource();
         Console.CancelKeyPress += Stop;
         try

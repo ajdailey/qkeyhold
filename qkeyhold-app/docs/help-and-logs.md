@@ -26,7 +26,7 @@ A result that arrives after the window has closed is dropped.
 ## Background work
 
 - `Workers` (`qkeyhold-core`) starts every background task, logs its failure and
-  cancels all of them at exit, waiting at most 5 s.
+  cancels all of them at exit. Clipboard and workers together get at most 5 s.
 - `BusyWork` is for work the user waits for. It raises the window's
   `BusyCounter`, runs the work, handles the result on the UI thread and lowers the
   counter, also when the work or the handler throws. The busy cursor shows while
@@ -65,6 +65,9 @@ whole delay once it runs.
 | `log.file` | `true`, `false` | `false` |
 | `layout.details` | `right`, `below` | `right` |
 | `layout.groups-width`, `layout.details-width`, `layout.details-height`, `layout.user-name-width`, `layout.address-width`, `layout.changed-width` | 40 to 4000 | 216, 344, 264, 116, 191, 95 |
+| `lock.idle-minutes` | 0 to 1440; 0 is never | 10 |
+| `lock.on-sleep`, `lock.with-session` | `true`, `false` | `true` |
+| `clipboard.clear-seconds` | 0 to 3600; 0 is only at a lock or the exit | 15 |
 | `recent.1` to `recent.10` | The full path of a database, the newest first. `%` and four hexadecimal digits stand for `%`, a control character and a blank at an end | None |
 
 `Load` and `Update` handle a bad file as follows:

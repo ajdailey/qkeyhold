@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using QKeyhold.App.About;
 using QKeyhold.App.Command;
 using QKeyhold.App.Config;
@@ -18,6 +19,12 @@ public interface IMainView
     /// <see cref="CloseNow"/>. Not raised when the system ends the program.
     /// </summary>
     event Action? CloseRequested;
+
+    /// <summary>
+    /// Raised before each key and each use of the mouse in a window of the program takes effect. Canceled, it
+    /// takes none.
+    /// </summary>
+    event Action<CancelEventArgs>? InputComes;
 
     /// <summary>The UI toolkit's name and version, for the About dialog.</summary>
     string Toolkit { get; }
@@ -43,6 +50,13 @@ public interface IMainView
     /// <param name="message">The message.</param>
     void ShowNotice(string message);
 
+    /// <summary>
+    /// Shows a text in the status bar that changes each second, so no screen reader tells it. A notice stands
+    /// beside it.
+    /// </summary>
+    /// <param name="text">The text, or null for none.</param>
+    void ShowCountdown(string? text);
+
     /// <summary>Shows or hides the status bar's link to new warnings in the log.</summary>
     /// <param name="shown">True to show it.</param>
     void ShowWarningMarker(bool shown);
@@ -51,6 +65,11 @@ public interface IMainView
     /// <param name="about">What it shows.</param>
     /// <param name="licenses">The license notices its Licenses button shows.</param>
     void ShowAbout(AboutInfo about, string licenses);
+
+    /// <summary>Opens the dialog with the preferences over the window. A second call does nothing.</summary>
+    /// <param name="current">What it shows first.</param>
+    /// <param name="accepted">Called with the choice, not after Cancel.</param>
+    void ShowPreferences(PrivacySettings current, Action<PrivacySettings> accepted);
 
     /// <summary>Opens a window with read-only text.</summary>
     /// <param name="title">The window's title.</param>
@@ -78,6 +97,12 @@ public interface IMainView
     /// Called on the UI thread when nothing opened it, after the reason was logged.
     /// </param>
     void OpenPage(Uri page, Action failed);
+
+    /// <summary>Lays out what the window shows now and lets it be drawn. It does not wait.</summary>
+    /// <returns>
+    /// Ends once it is on the screen, which can take long or forever for a window that is covered.
+    /// </returns>
+    Task DrawAsync();
 
     /// <summary>Closes the window and the dialogs over it without a question.</summary>
     void CloseNow();

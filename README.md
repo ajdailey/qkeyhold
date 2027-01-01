@@ -12,8 +12,8 @@
 
 QKeyhold is a free, open-source password manager for Windows, macOS and Linux that
 works with KeePass database files (`.kdbx`). It is in development. This version opens
-a database with a password, a key file or both, shows its groups, entries and details,
-and locks it again. It does not show, copy or change passwords, and it does not search.
+a database with a password, a key file or both, finds entries, shows and copies their
+fields, and locks the database by itself when you are away. It does not change databases.
 
 - Your passwords stay in a file you keep. No account and no server is needed.
 - The file is the one that KeePass, KeePassXC and other compatible programs use.
@@ -85,7 +85,7 @@ Each bundle carries the .NET runtime, so it needs no installed .NET.
 
 | Document | Covers |
 |---|---|
-| [`docs/user-guide.md`](docs/user-guide.md) | Opening and locking a database, options, shortcuts, themes, settings folder, logs, reporting an issue |
+| [`docs/user-guide.md`](docs/user-guide.md) | Opening, searching and locking a database, copying passwords, preferences, options, shortcuts, themes, settings folder, logs, reporting an issue |
 | `<module>/README.md` | The module's contents and contracts |
 | [`qkeyhold-launcher/docs/architecture-rules.md`](qkeyhold-launcher/docs/architecture-rules.md) | The architecture rules and their reasons |
 | [`qkeyhold-kdbx/docs/format.md`](qkeyhold-kdbx/docs/format.md) | What the published KDBX format leaves open, and how each gap was settled |

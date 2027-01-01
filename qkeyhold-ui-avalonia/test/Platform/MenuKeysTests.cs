@@ -14,8 +14,8 @@ namespace QKeyhold.Ui.Tests.Platform;
 public sealed class MenuKeysTests : IDisposable
 {
     private const int _file = 0;
-    private const int _view = 1;
-    private const int _help = 2;
+    private const int _view = 2;
+    private const int _help = 3;
 
     private readonly DatabaseFixture _fixture = new();
     private readonly List<CommandId> _chosen = [];

@@ -20,7 +20,7 @@ public static class CrashLog
     /// <param name="folder">The log folder; created when missing.</param>
     /// <param name="os">Creates the folder and file for the user's account only.</param>
     /// <param name="heading">The first line, such as the program's version.</param>
-    /// <param name="error">The error.</param>
+    /// <param name="error">The error. The message of an exception is left out, see <see cref="FailureText"/>.</param>
     /// <returns>The file, or null when it cannot be written.</returns>
     public static string? Write(string folder, OsTraits os, string heading, object error)
     {
@@ -40,7 +40,7 @@ public static class CrashLog
             using (var writer = new StreamWriter(os.OpenOwnerOnly(path, options)))
             {
                 writer.WriteLine(heading);
-                writer.WriteLine(Clean($"{error}"));
+                writer.WriteLine(Clean(error is Exception e ? FailureText.Of(e) : $"{error}"));
             }
             var old = Directory
                 .EnumerateFiles(folder, "crash-*.log")
@@ -74,7 +74,7 @@ public static class CrashLog
         }
     }
 
-    /// <summary>An exception can quote untrusted text.</summary>
+    /// <summary>A thrown object can quote untrusted text.</summary>
     private static string Clean(string error) =>
         HostText
             .Clean(error, new(LongestError, Lines: true, Replacement: '_'))

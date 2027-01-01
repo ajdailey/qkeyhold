@@ -21,6 +21,8 @@ internal sealed class BrowseController
     private readonly TimeProvider _clock;
     private readonly Lane _sorting;
     private readonly Lane _reading;
+    private readonly SearchController _search;
+    private readonly Action _entryChanged;
     private RowSource? _source;
     private GroupRows? _groups;
     private EntryRows? _entries;
@@ -33,30 +35,53 @@ internal sealed class BrowseController
     private EntryOrder _wanted;
     private GroupItem? _group;
     private EntryItem? _entry;
+    private bool _hasDetails;
 
     /// <summary>Connects the controller to its view.</summary>
     /// <param name="view">The tab.</param>
     /// <param name="clock">Tells the time.</param>
     /// <param name="lane">Makes a lane for one kind of work.</param>
-    internal BrowseController(IDatabaseView view, TimeProvider clock, Func<Lane> lane)
+    /// <param name="entryChanged">Called when <see cref="Entry"/> has changed.</param>
+    internal BrowseController(
+        IDatabaseView view,
+        TimeProvider clock,
+        Func<Lane> lane,
+        Action entryChanged
+    )
     {
         (_view, _clock, _sorting, _reading) = (view, clock, lane(), lane());
+        _entryChanged = entryChanged;
+        _search = new SearchController(view, lane(), ShowFound);
         view.GroupSelected += SelectGroup;
         view.GroupToggled += ToggleGroup;
         view.GroupLeft += LeaveGroup;
         view.EntrySelected += SelectEntry;
         view.SortRequested += Sort;
+        view.SearchChanged += Search;
     }
 
     /// <summary>The list that shows, or null.</summary>
     internal DatabaseList? List => _source?.List;
 
+    /// <summary>The selected entry, or null.</summary>
+    internal EntryItem? Entry => _entry;
+
+    /// <summary>Whether the view has the details of <see cref="Entry"/>.</summary>
+    internal bool HasDetails => _hasDetails;
+
+    /// <summary>The entry of a row, or null.</summary>
+    internal EntryItem? EntryAt(int row) => _entries?.EntryAt(row);
+
+    /// <summary>The day of the last change as the table shows it.</summary>
+    internal string? DayOf(EntryItem entry) => _source?.Texts.Day(entry.Changed);
+
     /// <summary>Shows a database that was just opened, with its root group.</summary>
     /// <param name="opened">An open one.</param>
-    internal void Show(UnlockOutcome opened)
+    /// <param name="name">The name for a root group without one.</param>
+    internal void Show(UnlockOutcome opened, string name)
     {
         var list = opened.List!;
-        _source = new RowSource(list, _clock);
+        _source = new RowSource(list, _clock, name);
         _groups = new GroupRows(_source, opened.Visible, opened.Expanded);
         _sorted = opened.Sorted;
         _order = _wanted = FirstOrder;
@@ -72,8 +97,10 @@ internal sealed class BrowseController
     {
         _sorting.End();
         _reading.End();
+        _search.End();
         _source?.Dispose();
         (_source, _groups, _entries, _group, _entry) = (null, null, null, null, null);
+        _hasDetails = false;
         _sorted = [];
     }
 
@@ -84,12 +111,32 @@ internal sealed class BrowseController
             return;
         }
         _group = group;
-        if (_entry is { } entry && !List!.Lists(group, entry.Index))
+        if (!_search.Follow(List!, group))
+        {
+            ShowFound();
+        }
+    }
+
+    private void Search(SearchForm form)
+    {
+        if (List is { } list)
+        {
+            _search.Run(list, _group!, form);
+        }
+    }
+
+    /// <summary>Shows other entries. The selected one stays when it is among them.</summary>
+    private void ShowFound()
+    {
+        if (_entry is { } entry && !IsListed(entry.Index))
         {
             ForgetEntry();
         }
         ShowEntries();
     }
+
+    private bool IsListed(int place) =>
+        _search.Hits is { } hits ? hits[place] : List!.Lists(_group!, place);
 
     private void ToggleGroup(int row)
     {
@@ -128,9 +175,18 @@ internal sealed class BrowseController
         _reading.Start(
             "read-entry",
             cancel => Task.FromResult(DetailsReader.Read(list, entry, _clock, cancel)),
-            _view.ShowDetails,
-            () => _entry = null
+            details =>
+            {
+                _view.ShowDetails(details);
+                _hasDetails = true;
+            },
+            () =>
+            {
+                _entry = null;
+                _entryChanged();
+            }
         );
+        _entryChanged();
     }
 
     private void Sort(EntryColumn column)
@@ -162,19 +218,16 @@ internal sealed class BrowseController
 
     private void ShowEntries()
     {
-        var (list, group) = (List!, _group!);
         // The whole table is sorted already, so another group is quick also for a large database.
-        _entries = new EntryRows(
-            _source!,
-            Array.FindAll(_sorted, place => list.Lists(group, place))
-        );
+        _entries = new EntryRows(_source!, Array.FindAll(_sorted, IsListed));
         _view.ShowEntries(_entries, _entries.RowOf(_entry), _order);
     }
 
     private void ForgetEntry()
     {
         _reading.End();
-        _entry = null;
+        (_entry, _hasDetails) = (null, false);
         _view.ClearDetails();
+        _entryChanged();
     }
 }

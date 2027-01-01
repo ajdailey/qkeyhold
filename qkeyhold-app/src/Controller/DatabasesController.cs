@@ -11,11 +11,20 @@ namespace QKeyhold.App.Controller;
 /// <summary>Handles the tabs, the recent files and the commands for them. Runs on the UI thread.</summary>
 internal sealed class DatabasesController
 {
+    private static readonly CommandId[] _forEntry =
+    [
+        CommandId.CopyPassword,
+        CommandId.CopyUserName,
+        CommandId.CopyAddress,
+        CommandId.ShowPassword,
+    ];
+
     private readonly IMainView _window;
     private readonly IDatabasesView _view;
     private readonly DatabaseTools _tools;
     private readonly RecentFiles _recent;
     private readonly LayoutController _layout;
+    private readonly ClipboardController _clipboard;
     private readonly List<DatabaseController> _tabs = [];
     private DatabaseController? _selected;
     private bool _isClosed;
@@ -29,17 +38,28 @@ internal sealed class DatabasesController
     /// <param name="services">The shared services.</param>
     /// <param name="work">Runs work the user waits for.</param>
     /// <param name="saver">Saves recent files and layout.</param>
+    /// <param name="privacy">Returns when the clipboard is cleared.</param>
     internal DatabasesController(
         IMainView window,
         DatabaseDesk desk,
         AppServices services,
         BusyWork work,
-        SettingsSaver saver
+        SettingsSaver saver,
+        Func<PrivacySettings> privacy
     )
     {
         (_window, _view) = (window, desk.View);
         var log = services.Logs.CreateLogger<DatabasesController>();
-        _tools = new DatabaseTools(desk, services.Os, work, new Upkeep(services.Workers, log), log);
+        _clipboard = new ClipboardController(window, desk, services, privacy);
+        _tools = new DatabaseTools(
+            desk,
+            services.Os,
+            work,
+            new Upkeep(services.Workers, log),
+            _clipboard,
+            name => new UiTimer(name, services.Workers, services.Ui, desk.Clock),
+            log
+        );
         var settings = services.Settings.Current;
         _recent = new RecentFiles(desk.Places, saver, settings.Recent);
         _layout = new LayoutController(window, _view, saver, settings.Layout);
@@ -65,11 +85,27 @@ internal sealed class DatabasesController
             case CommandId.Lock:
                 if (_selected?.Lock() == true)
                 {
+                    _clipboard.Clear();
                     TellLock(UiText.NoticeLocked);
                 }
                 break;
             case CommandId.LockAll:
-                LockAll();
+                LockAll(UiText.NoticeAllLocked);
+                break;
+            case CommandId.Search when _selected is { State: TabState.Open }:
+                _selected.View.FocusSearch();
+                break;
+            case CommandId.CopyPassword:
+                _selected?.Copy(FieldKind.Password);
+                break;
+            case CommandId.CopyUserName:
+                _selected?.Copy(FieldKind.UserName);
+                break;
+            case CommandId.CopyAddress:
+                _selected?.Copy(FieldKind.Address);
+                break;
+            case CommandId.ShowPassword:
+                _selected?.TogglePassword();
                 break;
             case CommandId.NextTab:
                 Step(1);
@@ -87,18 +123,43 @@ internal sealed class DatabasesController
     }
 
     /// <summary>
-    /// Clears every tab before the window closes. Later, a question about unsaved edits belongs here, whose
-    /// answer can keep the window open.
+    /// Clears every tab and the clipboard before the window closes. Later, a question about unsaved edits
+    /// belongs here, whose answer can keep the window open. A second call does nothing.
     /// </summary>
     /// <param name="closed">Called when the window can close.</param>
     internal void RequestClose(Action closed)
     {
-        CloseAll();
-        closed();
+        if (!_isClosed)
+        {
+            CloseTabs();
+            _clipboard.Clear(MainController.ClipboardPatience, closed);
+        }
     }
+
+    /// <summary>
+    /// Locks every tab without the user: ends an unlock, a question and the choice of a file too.
+    /// </summary>
+    /// <param name="notice">Why, for the status bar.</param>
+    internal void LockByItself(UiText notice)
+    {
+        _view.DropChoice();
+        LockAll(notice);
+    }
+
+    /// <summary>Waits until the memory of all locked databases is cleared.</summary>
+    internal Task EndedAsync() => _tools.Upkeep.AllEndedAsync();
 
     /// <summary>Clears every tab, also when the window has closed without a request. Callable twice.</summary>
     internal void CloseAll()
+    {
+        if (!_isClosed)
+        {
+            CloseTabs();
+            _clipboard.Clear();
+        }
+    }
+
+    private void CloseTabs()
     {
         _isClosed = true;
         foreach (var tab in _tabs)
@@ -161,6 +222,7 @@ internal sealed class DatabasesController
         }
         var index = _tabs.IndexOf(tab);
         Remove(tab);
+        _clipboard.Clear();
         if (_selected is null && _tabs.Count > 0)
         {
             Select(_tabs[Math.Min(index, _tabs.Count - 1)]);
@@ -181,16 +243,17 @@ internal sealed class DatabasesController
         _view.RemoveTab(tab.View);
     }
 
-    private void LockAll()
+    private void LockAll(UiText notice)
     {
         var isLocked = false;
         foreach (var tab in _tabs)
         {
             isLocked |= tab.Lock();
         }
+        _clipboard.Clear();
         if (isLocked)
         {
-            TellLock(UiText.NoticeAllLocked);
+            TellLock(notice);
         }
     }
 
@@ -214,6 +277,10 @@ internal sealed class DatabasesController
     {
         if (tab is not null)
         {
+            if (tab != _selected)
+            {
+                _selected?.HideValue();
+            }
             _selected = tab;
             ShowState();
         }
@@ -228,6 +295,11 @@ internal sealed class DatabasesController
         _view.SetEnabled(CommandId.CloseTab, _selected is not null);
         _view.SetEnabled(CommandId.Lock, _selected is { State: not TabState.Locked });
         _view.SetEnabled(CommandId.LockAll, _tabs.Exists(tab => tab.State != TabState.Locked));
+        _view.SetEnabled(CommandId.Search, _selected is { State: TabState.Open });
+        foreach (var command in _forEntry)
+        {
+            _view.SetEnabled(command, _selected is { HasEntry: true });
+        }
         _view.SetEnabled(CommandId.NextTab, _tabs.Count > 1);
         _view.SetEnabled(CommandId.PreviousTab, _tabs.Count > 1);
     }

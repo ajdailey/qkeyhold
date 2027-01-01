@@ -189,9 +189,20 @@ public sealed class BrowseTests : DatabaseTest
         Assert.True(details.HasPassword);
         Assert.Equal(
             [("Pin", true), ("Number", false)],
-            details.Fields.Select(field => (field.Name.Text, field.IsProtected))
+            details.Fields.Select(field => (field.Name.Text, field.Value.IsHidden))
         );
         Assert.Empty(details.More);
+    }
+
+    /// <summary>A group in it without a name stays without one.</summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("<Name> </Name>")]
+    public void A_root_group_without_a_name_has_that_of_the_file(string name)
+    {
+        Open(Write("my file.kdbx", name + Group("", "")));
+
+        Assert.Equal(["my file.kdbx", "-"], Tab.GroupNames);
     }
 
     [Fact]

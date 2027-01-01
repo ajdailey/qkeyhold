@@ -47,6 +47,15 @@ public abstract class OsTraits
     /// <summary>The system's switch for <see cref="SecureKeyboard"/>.</summary>
     protected virtual ISecureInput SecureInput => new NoSecureInput();
 
+    /// <summary>How the system tells that it sleeps or that the session is locked.</summary>
+    public virtual DesktopSource DesktopSource => DesktopSource.MessageBus;
+
+    /// <summary>
+    /// What goes onto the clipboard beside a secret, so that programs which keep a history of it or send it
+    /// to other computers leave it out. Each program decides itself whether it follows a mark.
+    /// </summary>
+    public virtual IReadOnlyList<ClipboardMark> ClipboardMarks => [];
+
     /// <summary>The .NET runtime, for example <c>.NET 10.0.5</c>.</summary>
     public static string Runtime => RuntimeInformation.FrameworkDescription;
 
@@ -213,12 +222,30 @@ public abstract class OsTraits
     public virtual void SurviveSizeLimit() { }
 
     /// <summary>
+    /// Keeps the memory of this process out of the files the system writes when a program crashes, as far as
+    /// a program can ask for that. Call it before the first secret. Programs started from here inherit it on
+    /// Linux and macOS.
+    /// </summary>
+    /// <returns>Why the system refused, or null.</returns>
+    public virtual string? KeepOutOfDumps() => null;
+
+    /// <summary>
     /// Loads a library that comes with the program before the system can load its own version of it, where the
     /// two would get mixed up. Call it before the toolkit starts.
     /// </summary>
     /// <param name="name">Its name without an extension.</param>
     /// <returns>Why it was not loaded, or null.</returns>
     public virtual string? LoadAhead(string name) => null;
+
+    /// <summary>
+    /// Takes every message bus that can be on another computer out of the environment. The toolkit and
+    /// other libraries connect to what it names. Call it before the toolkit starts.
+    /// </summary>
+    /// <returns>The names of the variables that were changed.</returns>
+    public virtual IReadOnlyList<string> RefuseRemoteBuses() => [];
+
+    /// <summary>The time of the system, whose measure goes on while the computer sleeps.</summary>
+    public virtual TimeProvider Clock => TimeProvider.System;
 
     /// <summary>Gives a file the access rights of another one.</summary>
     /// <remarks>

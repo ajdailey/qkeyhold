@@ -22,6 +22,24 @@ internal sealed class TimerClock : TimeProvider
         }
     }
 
+    /// <summary>
+    /// What the timers that wait were set to, in full seconds and in order. A stopped timer goes, and a new one
+    /// comes, on a worker: where both happen, their number alone can be right too early.
+    /// </summary>
+    internal int[] Seconds
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return
+                [
+                    .. _timers.Select(timer => (int)Math.Ceiling(timer.Wait.TotalSeconds)).Order(),
+                ];
+            }
+        }
+    }
+
     /// <summary>How many timers have rung, for a test that waits until some have.</summary>
     internal int Rung
     {

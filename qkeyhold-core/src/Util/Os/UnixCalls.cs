@@ -57,6 +57,37 @@ internal static class UnixCalls
             _ => new IOException("The system refused the file.", error),
         };
 
+    /// <summary>A limit of the process: the one that counts, and the most it can be raised to.</summary>
+    internal struct Limit
+    {
+        internal ulong Current;
+        internal ulong Most;
+    }
+
+    /// <summary>A time in seconds and nanoseconds.</summary>
+    internal struct Time
+    {
+        internal long Seconds;
+        internal long Nanoseconds;
+    }
+
+    [DllImport("libc", EntryPoint = "getrlimit", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
+    internal static extern int GetLimit(int resource, out Limit limit);
+
+    [DllImport("libc", EntryPoint = "setrlimit", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
+    internal static extern int SetLimit(int resource, in Limit limit);
+
+    [DllImport("libc", EntryPoint = "clock_gettime", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
+    internal static extern int GetTime(int clock, out Time time);
+
+    /// <summary>Changes the environment that libraries outside .NET read.</summary>
+    [DllImport("libc", EntryPoint = "setenv", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]
+    internal static extern int SetVariable(byte[] name, byte[] value, int replaces);
+
     /// <summary>For <c>UnixFile.OpenHandle</c> only, which adds the numbers every open needs.</summary>
     [DllImport("libc", EntryPoint = "open", SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.SafeDirectories)]

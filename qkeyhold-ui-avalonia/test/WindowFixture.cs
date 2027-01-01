@@ -28,13 +28,15 @@ internal sealed class WindowFixture : IDisposable
 
     /// <summary>Opens the window.</summary>
     /// <param name="os">The platform it behaves as; Linux by default.</param>
-    internal WindowFixture(OsTraits? os = null)
+    /// <param name="clock">Tells the time; the system by default.</param>
+    internal WindowFixture(OsTraits? os = null, TimeProvider? clock = null)
     {
         var file = new LogFile(Path.Combine(_folder, "logs"), OsTraits.Current);
         Logs = new LogHub(TextWriter.Null, LogLevel.Warning, _recent, file);
         _workers = new Workers(Logs.CreateLogger<Workers>());
         Settings = new SettingsStore(_folder, OsTraits.Current, Logs.CreateLogger<SettingsStore>());
         Window = new MainWindow(os ?? new LinuxTraits(), Activity, Logs);
+        Window.Desktop.Clipboard = () => Clipboard;
         var store = new LocalStore(
             new DatabaseBackups(
                 new BackupSettings(Path.Combine(_folder, "backups"), 5, false),
@@ -61,11 +63,18 @@ internal sealed class WindowFixture : IDisposable
                 Window.Databases,
                 new DatabaseServices(Engine, Kdbx.Tests.Support.Engine.Writer(), store),
                 store,
-                TimeProvider.System
+                clock ?? TimeProvider.System,
+                Window.SecretClipboard,
+                Watch
             )
         );
         Window.Show();
     }
+
+    /// <summary>The clipboard of the window. No test uses that of the system.</summary>
+    internal FakeSystemClipboard Clipboard { get; } = new();
+
+    internal FakeWatch Watch { get; } = new();
 
     internal UiActivity Activity { get; } = new();
 

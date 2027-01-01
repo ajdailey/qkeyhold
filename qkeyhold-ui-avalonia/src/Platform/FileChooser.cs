@@ -12,6 +12,9 @@ internal sealed class FileChooser(TopLevel window, UiTasks tasks)
 {
     private bool _isOpen;
 
+    /// <summary>Whether the answer of the window that is open counts no more.</summary>
+    private bool _isDropped;
+
     /// <summary>Returns the access to files; a test has its own.</summary>
     internal Func<IStorageProvider> Storage { get; set; } = () => window.StorageProvider;
 
@@ -25,7 +28,7 @@ internal sealed class FileChooser(TopLevel window, UiTasks tasks)
         {
             return;
         }
-        _isOpen = true;
+        (_isOpen, _isDropped) = (true, false);
         string? path = null;
         tasks.Start(
             "choose-file",
@@ -48,7 +51,11 @@ internal sealed class FileChooser(TopLevel window, UiTasks tasks)
                 {
                     _isOpen = false;
                 }
-                if (path is null)
+                if (_isDropped)
+                {
+                    failed(UiText.NoticeChoiceDropped);
+                }
+                else if (path is null)
                 {
                     failed(UiText.NoticeNotAPlace);
                 }
@@ -60,6 +67,12 @@ internal sealed class FileChooser(TopLevel window, UiTasks tasks)
             () => failed(path is null ? UiText.NoticeNoFileChooser : UiText.OpenFailed)
         );
     }
+
+    /// <summary>
+    /// Ends the choice that runs. The toolkit cannot close the window of the system, so a file the user
+    /// chooses there is not taken.
+    /// </summary>
+    internal void Drop() => _isDropped = _isOpen;
 
     private static FilePickerOpenOptions Options(FileChoice choice)
     {

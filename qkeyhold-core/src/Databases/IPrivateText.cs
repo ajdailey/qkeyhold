@@ -6,6 +6,9 @@ namespace QKeyhold.Core.Databases;
 /// </summary>
 public interface IPrivateText
 {
+    /// <summary>The most characters the text can have; it can have fewer.</summary>
+    int Length { get; }
+
     /// <summary>
     /// Copies the start of the text, as much as there is room for. A pair of surrogates stays together, so
     /// one character of the room can be left although the text goes on.

@@ -46,6 +46,11 @@ internal sealed class DatabaseTab : Panel, IDatabaseView
         _panes.Groups.Left += row => GroupLeft?.Invoke(row);
         _panes.Entries.List.Selected += row => EntrySelected?.Invoke(row);
         _panes.Entries.SortRequested += column => SortRequested?.Invoke(column);
+        _panes.Entries.List.CellCopyRequested += (row, column) =>
+            CellCopyRequested?.Invoke(row, column);
+        _panes.Entries.Search.Changed += form => SearchChanged?.Invoke(form);
+        _panes.Details.CopyRequested += place => CopyRequested?.Invoke(place);
+        _panes.Details.ShowRequested += place => ShowRequested?.Invoke(place);
         _panes.LayoutChanged += layout => LayoutChanged?.Invoke(layout);
     }
 
@@ -75,6 +80,18 @@ internal sealed class DatabaseTab : Panel, IDatabaseView
 
     /// <inheritdoc/>
     public event Action<EntryColumn>? SortRequested;
+
+    /// <inheritdoc/>
+    public event Action<SearchForm>? SearchChanged;
+
+    /// <inheritdoc/>
+    public event Action<FieldPlace>? CopyRequested;
+
+    /// <inheritdoc/>
+    public event Action<int, EntryColumn>? CellCopyRequested;
+
+    /// <inheritdoc/>
+    public event Action<FieldPlace>? ShowRequested;
 
     /// <summary>Raised once the user has changed a size.</summary>
     internal event Action<LayoutSettings>? LayoutChanged;
@@ -187,6 +204,36 @@ internal sealed class DatabaseTab : Panel, IDatabaseView
 
     /// <inheritdoc/>
     public void ShowDetails(DetailsForm details) => _panes.Details.Show(details);
+
+    /// <inheritdoc/>
+    public void ShowValue(FieldPlace place, SecretText value)
+    {
+        HideValue();
+        if (_panes.Details.Parts?.Row(place) is { } row)
+        {
+            row.ShowValue(value);
+        }
+        else
+        {
+            value.Dispose();
+        }
+    }
+
+    /// <inheritdoc/>
+    public void HideValue() => _panes.Details.Parts?.HideValue();
+
+    /// <inheritdoc/>
+    public void ShowSearchResult(string? text) => _panes.Entries.Search.ShowResult(text);
+
+    /// <inheritdoc/>
+    public void FocusSearch()
+    {
+        _panes.Entries.Search.Box.Focus();
+        _panes.Entries.Search.Box.SelectAll();
+    }
+
+    /// <inheritdoc/>
+    public void ClearSearch() => _panes.Entries.Search.Clear();
 
     /// <inheritdoc/>
     public void ClearGroups() => _panes.Groups.Clear();

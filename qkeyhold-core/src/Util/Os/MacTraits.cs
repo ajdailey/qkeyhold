@@ -4,6 +4,13 @@ namespace QKeyhold.Core.Util.Os;
 public sealed class MacTraits : UnixTraits
 {
     /// <inheritdoc/>
+    public override DesktopSource DesktopSource => DesktopSource.Workspace;
+
+    /// <inheritdoc/>
+    public override IReadOnlyList<ClipboardMark> ClipboardMarks { get; } =
+    [new("org.nspasteboard.ConcealedType", "1"u8.ToArray())];
+
+    /// <inheritdoc/>
     public override BusyCursor BusyCursor => BusyCursor.Wait;
 
     /// <inheritdoc/>
@@ -14,6 +21,12 @@ public sealed class MacTraits : UnixTraits
 
     /// <inheritdoc/>
     public override bool DeadKeysNeedInputMethod => true;
+
+    /// <summary>CLOCK_MONOTONIC, which on macOS goes on in a sleep.</summary>
+    public override TimeProvider Clock => field ??= SleepClock.Create(6);
+
+    /// <inheritdoc/>
+    public override string? KeepOutOfDumps() => CoreFile.Limit(0);
 
     /// <inheritdoc/>
     protected override ISecureInput SecureInput => new MacSecureInput();

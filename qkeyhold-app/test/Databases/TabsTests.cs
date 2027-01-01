@@ -119,7 +119,7 @@ public sealed class TabsTests : DatabaseTest
             Open(Write(name, Entry("One")));
         }
         Open(PathOf(names[0]));
-        await SavedAsync(names[0]);
+        await SavedAsync(names[0], names[2], names[1]);
 
         Restart();
 
@@ -201,8 +201,7 @@ public sealed class TabsTests : DatabaseTest
         Start();
     }
 
-    private Task SavedAsync(string newest) =>
-        Wait.Until(() =>
-            Services.App.Settings.Current.Recent is [var first, ..] && first == PathOf(newest)
-        );
+    /// <summary>Waits until the settings have exactly these files: the newest alone can be right too early.</summary>
+    private Task SavedAsync(params string[] names) =>
+        Wait.Until(() => Services.App.Settings.Current.Recent.SequenceEqual(names.Select(PathOf)));
 }

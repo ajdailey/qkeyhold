@@ -27,6 +27,14 @@ internal sealed class FakeDatabaseView : IDatabaseView
 
     public event Action<EntryColumn>? SortRequested;
 
+    public event Action<SearchForm>? SearchChanged;
+
+    public event Action<FieldPlace>? CopyRequested;
+
+    public event Action<int, EntryColumn>? CellCopyRequested;
+
+    public event Action<FieldPlace>? ShowRequested;
+
     /// <summary>The calls that fail, by name.</summary>
     internal HashSet<string> Fails { get; } = [];
 
@@ -126,6 +134,43 @@ internal sealed class FakeDatabaseView : IDatabaseView
         Details = details;
     }
 
+    /// <summary>The field that shows, or null.</summary>
+    internal FieldPlace? ShownPlace { get; private set; }
+
+    /// <summary>The value that shows, or null.</summary>
+    internal SecretText? Shown { get; private set; }
+
+    internal string? SearchResult { get; private set; }
+
+    internal int SearchFocused { get; private set; }
+
+    public void ShowValue(FieldPlace place, SecretText value)
+    {
+        Call(nameof(ShowValue));
+        (ShownPlace, Shown) = (place, value);
+    }
+
+    public void HideValue()
+    {
+        Call(nameof(HideValue));
+        Shown?.Dispose();
+        (ShownPlace, Shown) = (null, null);
+    }
+
+    public void ShowSearchResult(string? text)
+    {
+        Call(nameof(ShowSearchResult));
+        SearchResult = text;
+    }
+
+    public void FocusSearch() => SearchFocused++;
+
+    public void ClearSearch()
+    {
+        Call(nameof(ClearSearch));
+        SearchResult = null;
+    }
+
     public void ClearGroups()
     {
         Call(nameof(ClearGroups));
@@ -142,6 +187,8 @@ internal sealed class FakeDatabaseView : IDatabaseView
     {
         Call(nameof(ClearDetails));
         Details = null;
+        Shown?.Dispose();
+        (ShownPlace, Shown) = (null, null);
     }
 
     internal void Type(string text) => _typed = text;
@@ -163,6 +210,17 @@ internal sealed class FakeDatabaseView : IDatabaseView
     internal void SelectEntry(int row) => EntrySelected?.Invoke(row);
 
     internal void Sort(EntryColumn column) => SortRequested?.Invoke(column);
+
+    internal void Search(string text, bool isPattern = false, bool inGroup = false) =>
+        SearchChanged?.Invoke(new SearchForm(text, isPattern, inGroup));
+
+    internal void Copy(FieldKind kind, int index = 0) =>
+        CopyRequested?.Invoke(new FieldPlace(kind, index));
+
+    internal void CopyCell(int row, EntryColumn column) => CellCopyRequested?.Invoke(row, column);
+
+    internal void Show(FieldKind kind, int index = 0) =>
+        ShowRequested?.Invoke(new FieldPlace(kind, index));
 
     internal void Answer(bool accepted)
     {

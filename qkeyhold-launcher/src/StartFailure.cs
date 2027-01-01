@@ -46,6 +46,7 @@ internal static class StartFailure
     /// <summary>Shows a message in a window of its own.</summary>
     internal static void ShowWindow(string message)
     {
+        _ = OsTraits.Current.RefuseRemoteBuses();
         _ = OsTraits.Current.LoadAhead(QKeyholdApplication.TextLibrary);
         // The window has no field for a password, so a failure needs no word.
         using var keyboard = OsTraits.Current.SecureKeyboard.Start(_ => { });

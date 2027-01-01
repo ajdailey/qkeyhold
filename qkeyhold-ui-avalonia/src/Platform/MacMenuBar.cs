@@ -7,8 +7,8 @@ using QKeyhold.App.I18n;
 namespace QKeyhold.Ui.Platform;
 
 /// <summary>
-/// macOS: the system menu bar. About is in the application menu, where Avalonia adds Services, Hide
-/// and Quit.
+/// macOS: the system menu bar. About and Preferences are in the application menu, where Avalonia adds
+/// Services, Hide and Quit.
 /// </summary>
 internal sealed class MacMenuBar : MenuBar
 {
@@ -31,6 +31,10 @@ internal sealed class MacMenuBar : MenuBar
         var application = new NativeMenu();
         application.Items.Add(
             Build(new MenuCommand(CommandId.About, UiText.CommandAbout), keymap, choose)
+        );
+        application.Items.Add(new NativeMenuItemSeparator());
+        application.Items.Add(
+            Build(new MenuCommand(CommandId.Preferences, UiText.CommandPreferences), keymap, choose)
         );
         NativeMenu.SetMenu(Application.Current!, application);
     }
@@ -58,9 +62,15 @@ internal sealed class MacMenuBar : MenuBar
         }
         var key = keys.Key switch
         {
+            StrokeKey.B => Key.B,
+            StrokeKey.C => Key.C,
+            StrokeKey.Comma => Key.OemComma,
+            StrokeKey.F => Key.F,
             StrokeKey.L => Key.L,
             StrokeKey.O => Key.O,
             StrokeKey.Q => Key.Q,
+            StrokeKey.Tab => Key.Tab,
+            StrokeKey.U => Key.U,
             StrokeKey.W => Key.W,
             StrokeKey.PageDown => Key.PageDown,
             StrokeKey.PageUp => Key.PageUp,
@@ -68,7 +78,9 @@ internal sealed class MacMenuBar : MenuBar
         };
         return new KeyGesture(
             key,
-            KeyModifiers.Meta | (keys.Shift ? KeyModifiers.Shift : KeyModifiers.None)
+            (keys.Key == StrokeKey.Tab ? KeyModifiers.Control : KeyModifiers.Meta)
+                | (keys.Shift ? KeyModifiers.Shift : KeyModifiers.None)
+                | (keys.Option ? KeyModifiers.Alt : KeyModifiers.None)
         );
     }
 

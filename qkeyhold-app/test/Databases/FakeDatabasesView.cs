@@ -28,6 +28,28 @@ internal sealed class FakeDatabasesView : IDatabasesView
     /// <summary>The file the user chooses next, or null for Cancel.</summary>
     internal string? Choice { get; set; }
 
+    internal string? Overlay { get; private set; }
+
+    internal bool IsFailure { get; private set; }
+
+    /// <summary>Whether the message was taken away without fading.</summary>
+    internal bool? IsGoneAtOnce { get; private set; }
+
+    internal int Dropped { get; private set; }
+
+    public void DropChoice() => Dropped++;
+
+    public void ShowOverlay(string text, bool isFailure) =>
+        (Overlay, IsFailure, IsGoneAtOnce) = (text, isFailure, null);
+
+    public void HideOverlay(bool atOnce)
+    {
+        if (Overlay is not null)
+        {
+            (Overlay, IsGoneAtOnce) = (null, atOnce);
+        }
+    }
+
     internal FileChoice? Asked { get; private set; }
 
     public IDatabaseView AddTab()

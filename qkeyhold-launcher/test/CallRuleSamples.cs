@@ -1,7 +1,15 @@
 using System.Diagnostics;
+using System.IO.Pipes;
+using System.Xml;
+using System.Xml.Linq;
+using System.Xml.Xsl;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Input.Platform;
+using Avalonia.Platform.Storage;
 using Avalonia.Styling;
 using QKeyhold.Core.Databases;
+using Tmds.DBus.Protocol;
 
 namespace QKeyhold.Launcher.Tests;
 
@@ -27,6 +35,12 @@ internal static class CallRuleSamples
     {
         await Task.Yield();
         new Thread(() => { }).Start();
+    }
+
+    internal static async Task StartsThreadWithoutContext()
+    {
+        await Task.Yield();
+        new Thread(() => { }).UnsafeStart();
     }
 
     internal static void StartsPoolWork() => ThreadPool.QueueUserWorkItem(_ => { });
@@ -107,6 +121,37 @@ internal static class CallRuleSamples
     internal static void BlocksOnBarrier(Barrier barrier) => barrier.SignalAndWait();
 
     internal static void BlocksOnMonitor(object gate) => Monitor.Wait(gate);
+
+    internal static void BlocksOnObject(object gate)
+    {
+        lock (gate)
+        {
+            GC.KeepAlive(gate);
+        }
+    }
+
+    internal static async Task BlocksOnMonitorInAsync(object gate)
+    {
+        await Task.Yield();
+        Monitor.Enter(gate);
+        Monitor.Exit(gate);
+    }
+
+    internal static bool BlocksOnMonitorForATime(object gate) => Monitor.TryEnter(gate, 1);
+
+    internal static void BlocksOnWriters(ReaderWriterLockSlim gate) => gate.EnterWriteLock();
+
+    internal static bool BlocksOnReaders(ReaderWriterLockSlim gate) => gate.TryEnterReadLock(1);
+
+    internal static void BlocksOnOldWriters(ReaderWriterLock gate) => gate.AcquireWriterLock(1);
+
+    internal static int AllowedLock(Lock gate, int[] numbers)
+    {
+        lock (gate)
+        {
+            return numbers.Length;
+        }
+    }
 
     internal static Func<Task> BlocksInLambda(Process process) =>
         async () =>
@@ -194,4 +239,95 @@ internal static class CallRuleSamples
         await Task.Yield();
         using var value = list.ReadField(field);
     }
+
+    internal static Task SharesText(IClipboard clipboard) => clipboard.SetTextAsync("mock");
+
+    internal static async Task SharesInAsync(TopLevel window)
+    {
+        await Task.Yield();
+        await window.Clipboard!.ClearAsync();
+    }
+
+    internal static Func<IClipboard?> SharesInLambda(TopLevel window) => () => window.Clipboard;
+
+    internal static void SharesByControl(TextBox box) => box.Copy();
+
+    internal static async Task StartsColdTask()
+    {
+        await Task.Yield();
+#pragma warning disable CA2008 // The defect the rule must find.
+        new Task(() => { }).Start();
+#pragma warning restore CA2008
+    }
+
+    internal static void StartsParallel() => Parallel.Invoke(() => { });
+
+    internal static async Task StartsParallelInAsync() =>
+        await Parallel.ForAsync(0, 1, (_, _) => default);
+
+    internal static int StartsQuery(int[] numbers) => numbers.AsParallel().Sum();
+
+    internal static async Task BlocksOnSpinInAsync(Task task)
+    {
+        await Task.Yield();
+        SpinWait.SpinUntil(() => task.IsCompleted);
+    }
+
+    internal static async Task SharesByDrag(PointerPressedEventArgs start)
+    {
+        using var data = new DataTransfer();
+        await DragDrop.DoDragDropAsync(start, data, DragDropEffects.Copy);
+    }
+
+    internal static object ConnectsToBus(string address) => new DBusConnection(address);
+
+    internal static async Task ConnectsInAsync(DBusConnectionOptions options)
+    {
+        await Task.Yield();
+        using var bus = new DBusConnection(options);
+        await bus.ConnectAsync();
+    }
+
+    internal static string TellsRemoteBus() => "tcp:host=mock.invalid,port=1";
+
+    internal static async Task<string> TellsRemoteBusInAsync()
+    {
+        await Task.Yield();
+        return "nonce-tcp:host=mock.invalid";
+    }
+
+    internal static Task OpensPage(ILauncher launcher, Uri page) => launcher.LaunchUriAsync(page);
+
+    internal static async Task OpensInAsync(ILauncher launcher, IStorageItem item)
+    {
+        await Task.Yield();
+        await launcher.LaunchFileAsync(item);
+    }
+
+    internal static object OpensByButton(Uri page) => new HyperlinkButton { NavigateUri = page };
+
+    internal static async Task OpensByPropertyInAsync(Control button, Uri page)
+    {
+        await Task.Yield();
+        button.SetValue(HyperlinkButton.NavigateUriProperty, page);
+    }
+
+    internal static async Task ReachesByStyleSheetInAsync(string address)
+    {
+        await Task.Yield();
+        new XslCompiledTransform().Load(address);
+    }
+
+    internal static object ReachesByDocument(string address) => XDocument.Load(address);
+
+#pragma warning disable CA3075 // The defect the rule must find.
+    internal static async Task ReachesInAsync(string address)
+    {
+        await Task.Yield();
+        new XmlDocument { XmlResolver = new XmlUrlResolver() }.Load(address);
+    }
+#pragma warning restore CA3075
+
+    internal static object ReachesByPipe(string server) =>
+        new NamedPipeClientStream(server, "mock");
 }

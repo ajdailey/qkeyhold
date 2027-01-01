@@ -181,6 +181,15 @@ public sealed class EntryDetails
     /// <summary>The field with the password, or null when the entry has none.</summary>
     public FieldItem? PasswordField { get; init; }
 
+    /// <summary>The field with the user name, or null when the entry has none.</summary>
+    public FieldItem? UserNameField { get; init; }
+
+    /// <summary>The field with the address, or null when the entry has none.</summary>
+    public FieldItem? AddressField { get; init; }
+
+    /// <summary>The field with the notes, or null when the entry has none.</summary>
+    public FieldItem? NotesField { get; init; }
+
     /// <summary>The fields besides the standard ones, in the order of the file.</summary>
     public required IReadOnlyList<FieldItem> Fields { get; init; }
 

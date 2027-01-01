@@ -12,6 +12,10 @@ internal sealed class Desktop(TopLevel window, UiTasks tasks)
     /// <summary>Returns the clipboard, or null where the system lacks one.</summary>
     internal Func<IClipboard?> Clipboard { get; set; } = () => window.Clipboard;
 
+    /// <summary>Returns the clipboard of X11 for a text selected with the mouse, or null.</summary>
+    internal Func<IClipboard?> Selection { get; set; } =
+        () => window.TryGetClipboard(ClipboardType.PrimarySelection);
+
     /// <summary>Puts text on the clipboard.</summary>
     internal void CopyText(string text, Action failed) =>
         tasks.Start(

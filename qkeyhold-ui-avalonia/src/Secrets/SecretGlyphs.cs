@@ -16,12 +16,6 @@ internal sealed class SecretGlyphs
     internal const string Mark = "\u2022";
 
     /// <summary>
-    /// The most characters without a font to look for in one measurement. A search takes up to a
-    /// millisecond, and a long text of them would hold up the UI.
-    /// </summary>
-    private const int _mostMisses = 100;
-
-    /// <summary>
     /// The most parts of one character to show; a sign stands for the rest. An emoji has up to 10,
     /// and Unicode's stream-safe format allows 30 marks. A hostile text can have thousands.
     /// </summary>
@@ -30,16 +24,13 @@ internal sealed class SecretGlyphs
     /// <summary>An ellipsis: the character has more parts.</summary>
     private const int _more = 0x2026;
 
-    /// <summary>Fonts that had a character this one lacks. They are tried before a search.</summary>
-    private readonly List<GlyphTypeface> _others = [];
-
     private readonly SecretBuffer _shaping = new();
     private readonly GlyphInfo[] _single = new GlyphInfo[1];
     private readonly Typeface _typeface;
     private readonly GlyphTypeface _face;
     private readonly double _size;
     private readonly Func<int, GlyphTypeface?> _search;
-    private int _misses;
+    private readonly SecretFonts _fonts;
 
     /// <summary>Loads a font.</summary>
     /// <param name="typeface">The font.</param>
@@ -47,8 +38,15 @@ internal sealed class SecretGlyphs
     /// <param name="search">
     /// Finds another font that has a character, or null; without it, among the system's fonts.
     /// </param>
-    internal SecretGlyphs(Typeface typeface, double size, Func<int, GlyphTypeface?>? search = null)
+    /// <param name="fonts">Shared by the lines of one text; without it, of this object alone.</param>
+    internal SecretGlyphs(
+        Typeface typeface,
+        double size,
+        Func<int, GlyphTypeface?>? search = null,
+        SecretFonts? fonts = null
+    )
     {
+        _fonts = fonts ?? new SecretFonts(isRenewed: true);
         _search = search ?? Search;
         _typeface = typeface;
         _size = size;
@@ -69,10 +67,10 @@ internal sealed class SecretGlyphs
     internal double Baseline { get; }
 
     /// <summary>
-    /// Starts the measurement of a text. After <see cref="_mostMisses"/> characters without a font
-    /// the rest gets the width of the sign for a missing one; drawing looks for each it shows.
+    /// Starts the measurement of a text. After <see cref="SecretFonts.Most"/> searches every other character
+    /// without a font gets the sign for a missing one.
     /// </summary>
-    internal void StartMeasuring() => _misses = 0;
+    internal void StartMeasuring() => _fonts.Renew();
 
     /// <summary>Returns the width of a character.</summary>
     /// <param name="text">The whole text, as its neighbors decide whether the user can see it.</param>
@@ -136,7 +134,7 @@ internal sealed class SecretGlyphs
 
     private double Single(int character, DrawingContext? context, IBrush? brush, Point at)
     {
-        var (face, glyph) = Find(character, search: context is not null || _misses < _mostMisses);
+        var (face, glyph) = Find(character, draws: context is not null);
         var width = face.TryGetHorizontalGlyphAdvance(glyph, out var advance)
             ? advance * _size / face.Metrics.DesignEmHeight
             : _size / 2;
@@ -149,25 +147,24 @@ internal sealed class SecretGlyphs
         return width;
     }
 
-    private (GlyphTypeface Face, ushort Glyph) Find(int character, bool search)
+    private (GlyphTypeface Face, ushort Glyph) Find(int character, bool draws)
     {
         if (_face.CharacterToGlyphMap.TryGetGlyph(character, out var glyph))
         {
             return (_face, glyph);
         }
-        foreach (var face in _others)
+        foreach (var face in _fonts.Found)
         {
             if (face.CharacterToGlyphMap.TryGetGlyph(character, out glyph))
             {
                 return (face, glyph);
             }
         }
-        if (search && _search(character) is { } other)
+        if (_fonts.TryTake(draws) && _search(character) is { } other)
         {
-            _others.Add(other);
+            _fonts.Found.Add(other);
             return (other, other.CharacterToGlyphMap.GetGlyph(character));
         }
-        _misses++;
         // Glyph 0 is the font's box for a missing character.
         return (_face, 0);
     }
@@ -183,6 +180,7 @@ internal sealed class SecretGlyphs
             out var match
         )
         && FontManager.Current.TryGetGlyphTypeface(match, out var face)
+        && !SecretFonts.IsLastResort(face.FamilyName)
         && face.CharacterToGlyphMap.ContainsGlyph(character)
             ? face
             : null;
@@ -216,7 +214,7 @@ internal sealed class SecretGlyphs
             {
                 return Single(first.Value, context, brush, at);
             }
-            var face = Find(first.Value, search: context is not null || _misses < _mostMisses).Face;
+            var face = Find(first.Value, draws: context is not null).Face;
             using var glyphs = TextShaper.Current.ShapeText(
                 _shaping.Memory,
                 new TextShaperOptions(face, _size)

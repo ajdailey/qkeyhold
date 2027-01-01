@@ -9,8 +9,12 @@ namespace QKeyhold.App.Browse;
 /// </summary>
 /// <param name="list">The list.</param>
 /// <param name="clock">Tells the time.</param>
-internal sealed class RowSource(DatabaseList list, TimeProvider clock) : IDisposable
+/// <param name="name">The name of the file, clean, for a root group without a name.</param>
+internal sealed class RowSource(DatabaseList list, TimeProvider clock, string name) : IDisposable
 {
+    /// <summary>The name of the file.</summary>
+    internal string Name => name;
+
     /// <summary>The list, or null after the dispose.</summary>
     internal DatabaseList? List { get; private set; } = list;
 
@@ -79,8 +83,14 @@ internal sealed class GroupRows(RowSource source, int[] visible, bool[] expanded
             {
                 return GroupRow.Empty;
             }
+            var name = EntryTexts.Name(group.Name.AsSpan());
             return new GroupRow(
-                EntryTexts.Name(group.Name.AsSpan()),
+                group.Index == 0 && string.IsNullOrWhiteSpace(name.Text)
+                    ? name with
+                    {
+                        Text = source.Name,
+                    }
+                    : name,
                 group.Level,
                 group.Count,
                 StandardIcon.Choose(group.Icon, StandardIcon.Folder),

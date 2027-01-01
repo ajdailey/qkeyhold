@@ -62,6 +62,26 @@ public interface IDatabasesView
 
     /// <summary>Lets the user choose a file that exists.</summary>
     /// <param name="choice">What for.</param>
-    /// <param name="chosen">Called with the full path; not called when the user cancels.</param>
+    /// <param name="chosen">
+    /// Called with the full path; not when the user cancels or after <see cref="DropChoice"/>.
+    /// </param>
     void ChooseFile(FileChoice choice, Action<string> chosen);
+
+    /// <summary>
+    /// Ends the choice of a file. The window of the system can stay open; what the user chooses there is
+    /// answered with a notice.
+    /// </summary>
+    void DropChoice();
+
+    /// <summary>
+    /// Shows a short text in the middle of the window and tells it to a screen reader once. It takes no
+    /// clicks, no keys and no focus.
+    /// </summary>
+    /// <param name="text">The text, which has nothing of a database.</param>
+    /// <param name="isFailure">Whether it tells of a failure.</param>
+    void ShowOverlay(string text, bool isFailure);
+
+    /// <summary>Takes the text away.</summary>
+    /// <param name="atOnce">False to let it fade.</param>
+    void HideOverlay(bool atOnce);
 }

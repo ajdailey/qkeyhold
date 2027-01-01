@@ -14,6 +14,8 @@ public sealed class LockMemoryTests : DatabaseTest
     /// <summary>The rows on the screen, which become strings.</summary>
     private const int _shown = 40;
 
+    private static readonly string[] _searches = ["no such text", "7"];
+
     [Fact]
     public async Task Of_what_was_not_on_the_screen_nothing_stays_after_a_lock()
     {
@@ -92,6 +94,20 @@ public sealed class LockMemoryTests : DatabaseTest
             }
             Tab.SelectEntry(0);
             Services.Ui.RunUntil(() => Tab.Details is not null);
+            // A search reads every text, a copy and a show read the password.
+            foreach (var text in _searches)
+            {
+                Tab.Calls.Clear();
+                Tab.Search(text, isPattern: text.Length > 1);
+                Services.Ui.RunUntil(() => Tab.Calls.Contains(nameof(Tab.ShowEntries)));
+            }
+            Tab.Search("");
+            Tab.SelectEntry(0);
+            Services.Ui.RunUntil(() => Tab.Details is not null);
+            Window.Choose(CommandId.ShowPassword);
+            Services.Ui.RunUntil(() => Tab.Shown is not null);
+            Window.Choose(CommandId.CopyPassword);
+            Services.Ui.RunUntil(() => Window.Countdown is not null);
             foreach (var column in Enum.GetValues<EntryColumn>())
             {
                 Tab.Calls.Clear();

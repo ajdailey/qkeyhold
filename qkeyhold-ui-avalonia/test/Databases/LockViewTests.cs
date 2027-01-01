@@ -205,6 +205,25 @@ public sealed class LockViewTests : IDisposable
         await _fixture.Cleared();
     }
 
+    /// <summary>The answer to a sleep waits for it: the system would show the last picture at the wake.</summary>
+    [AvaloniaFact]
+    public async Task The_picture_of_the_locked_window_is_awaited()
+    {
+        await Open();
+        _fixture.Layout();
+        _fixture.Run(CommandId.LockAll);
+
+        var drawn = _fixture.Window.DrawAsync();
+
+        Assert.False(drawn.IsCompleted);
+        Assert.Empty(Of(_fixture.Window));
+        await Wait.Until(
+            () => Task.FromResult(drawn.IsCompletedSuccessfully),
+            () => "the picture",
+            () => AvaloniaHeadlessPlatform.ForceRenderTimerTick(1)
+        );
+    }
+
     private async Task Open(string name = "mock.kdbx") => await _fixture.Open(Content(), name);
 
     private static byte[] Content() =>

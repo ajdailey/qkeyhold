@@ -186,6 +186,7 @@ public sealed class MainControllerTests : IDisposable
                     || fresh.Text is not null
                     || fresh.Page is not null
                     || fresh.Notice is not null
+                    || fresh.Preferences is not null
                     || fresh.Marks.GetValueOrDefault(command)
                     || command.ToString().StartsWith("Theme", StringComparison.Ordinal),
                 $"{command} did nothing"

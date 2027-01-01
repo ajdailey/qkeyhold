@@ -12,9 +12,11 @@ exit status.
 
 `Gui` creates the services, runs the window and closes the services. The UI loop runs between
 the start and the end of `OsTraits.SecureKeyboard`; a failure of it is a warning in the log.
+Before the toolkit starts, `Gui` keeps the memory out of dumps and refuses message buses on another computer.
 `UiFailures` logs an exception that escapes an event on the UI thread and lets
 the program go on, unless more than 10 come within 1 s. An error that ends the
-program is written to a crash file in the log folder. A missing display writes no
+program is written to a crash file in the log folder. Both have type, number and place of the exception, but not its
+message, which can quote a text of a database. A missing display writes no
 crash file; the debug log has the toolkit's error.
 
 `Databases.Compose` connects `qkeyhold-crypto`, `qkeyhold-kdbx` and `LocalStore` to a view of

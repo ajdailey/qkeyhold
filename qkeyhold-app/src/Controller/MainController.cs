@@ -10,10 +10,18 @@ namespace QKeyhold.App.Controller;
 /// <summary>Handles the main window's commands. Runs on the UI thread.</summary>
 public sealed class MainController
 {
+    /// <summary>
+    /// The longest time a clipboard in use holds up the exit. It is a part of
+    /// <see cref="Core.Concurrency.Workers.CloseBound"/>.
+    /// </summary>
+    public static readonly TimeSpan ClipboardPatience = TimeSpan.FromSeconds(1);
+
     private readonly IMainView _view;
     private readonly HelpController _help;
     private readonly SettingsSaver _saver;
+    private readonly PreferencesController _preferences;
     private readonly DatabasesController? _databases;
+    private readonly AutoLock? _autoLock;
     private bool _closed;
 
     /// <summary>Connects the controller to its view and applies the saved settings.</summary>
@@ -38,9 +46,25 @@ public sealed class MainController
         );
         view.SetTitle(AppInfo.Name);
         view.SetTheme(services.Settings.Current.Theme);
-        _databases = desk is null
-            ? null
-            : new DatabasesController(view, desk, services, work, _saver);
+        _preferences = new PreferencesController(view, _saver, services.Settings.Current.Privacy);
+        if (desk is not null)
+        {
+            var databases = new DatabasesController(view, desk, services, work, _saver, () =>
+                _preferences.Current
+            );
+            _databases = databases;
+            _autoLock = new AutoLock(
+                services,
+                desk,
+                () => _preferences.Current,
+                databases.LockByItself,
+                databases.EndedAsync,
+                view.DrawAsync
+            );
+            _preferences.Changed += _autoLock.Renew;
+            view.InputComes += e => e.Cancel |= _autoLock.NoteInput();
+            _autoLock.Start();
+        }
         new DriveCheck(services, text => IfOpen(() => view.ShowNotice(text))).Start();
         view.CommandChosen += command =>
             services.Activity.Run(command.ToString(), () => Execute(command));
@@ -48,10 +72,14 @@ public sealed class MainController
         view.Closed += (_, _) =>
         {
             _closed = true;
+            _autoLock?.Stop();
             _databases?.CloseAll();
             _help.Detach();
         };
     }
+
+    /// <summary>Closes the window as the user does, for a request of the system to end the program.</summary>
+    public void Quit() => Close();
 
     private void Execute(CommandId command)
     {
@@ -59,6 +87,9 @@ public sealed class MainController
         {
             case CommandId.Exit:
                 Close();
+                break;
+            case CommandId.Preferences:
+                _preferences.Show();
                 break;
             case CommandId.ThemeSystem:
                 ChangeTheme(ThemeMode.System);

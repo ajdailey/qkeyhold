@@ -4,16 +4,28 @@ Types with no user interface and no Avalonia reference.
 
 | Namespace | Contents |
 |---|---|
-| `Util.Os` | `OsTraits`: what differs by operating system, one class per system: settings folder, cursor, modifier key, input method, secure keyboard entry, file sharing, owner-only files and folders. `OsTraits.Current` is the only reader of the running system's identity |
+| `Util.Os` | `OsTraits`: what differs by operating system, one class per system: settings folder, cursor, modifier key, input method, secure keyboard entry, clipboard marks, a clock that goes on in a sleep, file sharing, owner-only files and folders. `LocalBus`: which addresses of a message bus are on this computer. `IDesktopWatch`: tells of the sleep and the locked session. `OsTraits.Current` is the only reader of the running system's identity |
 | `Util` | `HostText`: makes untrusted text safe to show and log |
 | `Config` | `SettingsLocation`: which folder holds the settings |
 | `Concurrency` | `Workers`: starts, cancels and awaits every background task |
-| `Logging` | `LogHub` (the logger factory), `RecentLog`, `LogFile`, `CrashLog` |
+| `Logging` | `LogHub` (the logger factory), `RecentLog`, `LogFile`, `CrashLog`. `FailureText`: an exception without its message, for code that handles private texts |
 | `IO` | `AtomicFile`: replaces a file as a whole; `Write` for the program's files, `WriteWithFolderAccess` for what the user saves. `SteadyFile`, `FileStamp`: see [Files that others write](#files-that-others-write). `SafePath`, `ConfiguredPath`: see [Paths](#paths) |
 | `Security` | `SecretText`, `SecretBytes`, `SecretCharacters`: a password, a key or another secret that is cleared |
 | `Cryptography` | `IArgon2`, `IStreamCiphers` and `IStreamCipher`: the algorithms .NET does not have. `qkeyhold-crypto` implements them |
 | `Databases` | `IDatabaseReader`, `IDatabaseWriter` and `IOpenDatabase`: reading and writing a database, whatever its format. `qkeyhold-kdbx` implements them. `DatabaseSession`: see [Sessions](#sessions). `DatabaseList`: see [Browsing](#browsing) |
 | `Storage` | `IDatabaseStore`: where databases are kept. `IDatabasePlaces`: their places as text, for the recent files; it asks no drive. `LocalStore` implements both, and `DatabaseBackups` keeps the backups, see [Saving](#saving). `RecoveryFolder`: see [Recovery files](#recovery-files) |
+
+## Start of a program
+
+A program that handles passwords calls these before the first one, and before its toolkit starts:
+
+| Call | Effect | Left |
+|---|---|---|
+| `OsTraits.KeepOutOfDumps` | Linux: a limit of 1 byte for core files. At 0 the kernel still hands the memory to a crash service. macOS: a limit of 0. Windows: reports of this process leave out the heap | Programs started from here inherit the limit on Linux and macOS. On Windows: stacks in a report, and full dumps that the computer is set to keep |
+| `OsTraits.RefuseRemoteBuses` | Linux: changes the variables with an address of D-Bus that is no socket of this computer, which the toolkit would connect to | |
+
+The port of the .NET runtime for diagnostics stays open: only `DOTNET_EnableDiagnostics=0` in the environment at the
+start closes it.
 
 ## Settings folder
 
@@ -391,11 +403,11 @@ any thread may read it.
 |---|---|
 | `Groups`, `Entries` | Flat lists, each group before those in it. The entries of a group and of its subgroups are neighbors |
 | `Lists(group, entry)` | Whether a group lists an entry: its own and those of its subgroups. Only the recycle bin and its groups list what is in the bin. `GroupItem.Count` is the number |
-| `Describe(entry)` | Notes, the names of other fields, names and sizes of attachments |
+| `Describe(entry)` | Notes, the fields by name without their values, names and sizes of attachments |
 | `ReadField(field)` | The value of a password or another field for one action, as a `SecretText` the receiver disposes |
 
 - Titles, user names, addresses and notes are `IPrivateText`: no copy, but a view of the memory of the open database. Its end
-  clears them, and a later `CopyTo` throws `ObjectDisposedException`. Copy into a buffer that you clear, and make a string only
+  clears them, and a later `CopyTo` throws `ObjectDisposedException`. `Length` is the most characters one can have. Copy into a buffer that you clear, and make a string only
   for what is on the screen.
 - A user name, address or notes that the file marks as protected are null, and `Hidden` or `HidesNotes` says so. A title is
   always there.

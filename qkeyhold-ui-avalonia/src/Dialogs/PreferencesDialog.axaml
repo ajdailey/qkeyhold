@@ -1,0 +1,29 @@
+<Window
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  x:Class="QKeyhold.Ui.Dialogs.PreferencesDialog"
+  Icon="avares://QKeyhold.Ui.Avalonia/icons/qkeyhold-256.png"
+  Width="460"
+  SizeToContent="Height"
+  CanResize="False"
+  ShowInTaskbar="False"
+  WindowStartupLocation="CenterOwner"
+>
+  <StackPanel Margin="20" Spacing="12">
+    <DockPanel>
+      <ComboBox x:Name="IdleBox" DockPanel.Dock="Right" MinWidth="130" />
+      <Label x:Name="IdleLabel" VerticalAlignment="Center" Padding="0" />
+    </DockPanel>
+    <CheckBox x:Name="SleepBox" />
+    <CheckBox x:Name="SessionBox" />
+    <DockPanel Margin="0,8,0,0">
+      <ComboBox x:Name="ClearBox" DockPanel.Dock="Right" MinWidth="130" />
+      <Label x:Name="ClearLabel" VerticalAlignment="Center" Padding="0" />
+    </DockPanel>
+    <TextBlock x:Name="ClearHint" TextWrapping="Wrap" Classes="secondary" />
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,8,0,0">
+      <Button x:Name="OkButton" IsDefault="True" Classes="accent" />
+      <Button x:Name="CancelButton" IsCancel="True" />
+    </StackPanel>
+  </StackPanel>
+</Window>

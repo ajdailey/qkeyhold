@@ -7,12 +7,12 @@ reference.
 |---|---|
 | `QKeyhold.App` | `AppServices`: the shared services |
 | `Cli` | `CommandLine.Parse` and the actions it returns |
-| `Browse` | What a view shows of an open database: `EntryTexts`, the rows of tree and table, `EntrySorter`, `DetailsReader` |
+| `Browse` | What a view shows of an open database: `EntryTexts`, the rows of tree and table, `EntrySorter`, `DetailsReader`; `EntrySearch`; `EntryFields`, which reads one value for a copy or a show |
 | `Command` | `CommandId`, `MenuTable`: the menus, and `Keymap`: the shortcuts, both for every platform |
 | `Config` | `Settings` and `SettingsStore`: `qkeyhold.conf` |
-| `Controller` | `MainController` and `HelpController`: the main window's commands; `SettingsSaver`; `DriveCheck`; `BusyWork`. For databases: `DatabasesController`, `DatabaseController`, `BrowseController`, see [docs/databases.md](docs/databases.md) |
+| `Controller` | `MainController` and `HelpController`: the main window's commands; `SettingsSaver`; `DriveCheck`; `BusyWork`. For databases: `DatabasesController`, `DatabaseController`, `BrowseController`, `SearchController`, `FieldController`, `ClipboardController`, `AutoLock`, see [docs/databases.md](docs/databases.md) |
 | `Log` | `EventLoopWatchdog`, and `UiActivity`, the trail of UI operations it logs |
-| `View` | `IMainView`, `IUiDispatcher`, `IDatabasesView`: the tabs, and `IDatabaseView`: one tab, all implemented by `qkeyhold-ui-avalonia`; `QuestionForm`: what a question shows |
+| `View` | `IMainView`, `IUiDispatcher`, `IDatabasesView`: the tabs, and `IDatabaseView`: one tab, and `ISecretClipboard`, all implemented by `qkeyhold-ui-avalonia`; `QuestionForm`: what a question shows |
 | `I18n` | `Messages.resx`, with one `UiText` constant per entry |
 | `About` | Program name and version; the About dialog's content |
 

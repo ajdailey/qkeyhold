@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Layout;
 using QKeyhold.App.Config;
 using QKeyhold.App.I18n;
@@ -35,7 +36,9 @@ internal sealed class EntryTable : Panel
         };
         _empty.Classes.Add("secondary");
         AutomationProperties.SetName(List, Messages.Get(UiText.EntriesTitle));
-        Children.AddRange([_headerLine, _scroll, _empty]);
+        // In the order of the Tab key.
+        Children.AddRange([Search, _headerLine, _scroll, _empty]);
+        Search.Left += GoToRows;
         _header.SortRequested += column => SortRequested?.Invoke(column);
         _header.Resized += Resize;
         _header.ResizeEnded += () => LayoutChanged?.Invoke(Settings);
@@ -46,6 +49,9 @@ internal sealed class EntryTable : Panel
 
     /// <summary>Raised once the user has changed the width of a column.</summary>
     internal event Action<LayoutSettings>? LayoutChanged;
+
+    /// <summary>The field for the search, above the headers.</summary>
+    internal SearchBar Search { get; } = new();
 
     /// <summary>The rows.</summary>
     internal EntryList List { get; } = new();
@@ -89,6 +95,7 @@ internal sealed class EntryTable : Panel
             List.ScrollTo(row);
         }
         _header.Show(order);
+        _empty.Text = Messages.Get(Search.HasText ? UiText.EntriesNotFound : UiText.EntriesEmpty);
         _empty.IsVisible = rows.Count == 0;
     }
 
@@ -105,8 +112,12 @@ internal sealed class EntryTable : Panel
     {
         var widths = ColumnWidths.Fit(availableSize.Width, Settings, IsNarrow);
         (_header.Widths, List.Widths) = (widths, widths);
+        Search.Measure(new Size(availableSize.Width, double.PositiveInfinity));
         _headerLine.Measure(availableSize);
-        var rest = Math.Max(0, availableSize.Height - _headerLine.DesiredSize.Height);
+        var rest = Math.Max(
+            0,
+            availableSize.Height - Search.DesiredSize.Height - _headerLine.DesiredSize.Height
+        );
         _scroll.Measure(new Size(availableSize.Width, rest));
         _empty.Measure(new Size(availableSize.Width, rest));
         return availableSize;
@@ -115,12 +126,37 @@ internal sealed class EntryTable : Panel
     /// <inheritdoc/>
     protected override Size ArrangeOverride(Size finalSize)
     {
-        var top = Math.Min(_headerLine.DesiredSize.Height, finalSize.Height);
-        _headerLine.Arrange(new Rect(0, 0, finalSize.Width, top));
+        var search = Math.Min(Search.DesiredSize.Height, finalSize.Height);
+        Search.Arrange(new Rect(0, 0, finalSize.Width, search));
+        var top = Math.Min(search + _headerLine.DesiredSize.Height, finalSize.Height);
+        _headerLine.Arrange(new Rect(0, search, finalSize.Width, top - search));
         var body = new Rect(0, top, finalSize.Width, finalSize.Height - top);
         _scroll.Arrange(body);
         _empty.Arrange(body.WithHeight(Math.Min(body.Height, _empty.DesiredSize.Height)));
         return finalSize;
+    }
+
+    /// <summary>Escape in the table ends the search too.</summary>
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (
+            e is { Handled: false, Key: Key.Escape, KeyModifiers: KeyModifiers.None }
+            && Search.HasText
+        )
+        {
+            e.Handled = true;
+            Search.Cancel();
+        }
+    }
+
+    private void GoToRows()
+    {
+        List.TakeFocus();
+        if (List.SelectedIndex < 0)
+        {
+            List.Choose(0);
+        }
     }
 
     private void Resize(LayoutSettings settings) => Settings = settings.Bounded();

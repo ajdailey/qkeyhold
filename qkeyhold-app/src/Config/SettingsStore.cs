@@ -66,6 +66,7 @@ public sealed class SettingsStore(string folder, OsTraits os, ILogger log)
             )
             {
                 Layout = ReadLayout(),
+                Privacy = ReadPrivacy(),
                 Recent = ReadRecent() is { Count: > 0 } recent ? (IReadOnlyList<string>)recent : [],
             };
             return Current;
@@ -84,6 +85,7 @@ public sealed class SettingsStore(string folder, OsTraits os, ILogger log)
             _values["ui.theme"] = Text(Current.Theme);
             _values["log.file"] = Text(Current.DebugLogFile);
             WriteLayout(Current.Layout.Bounded());
+            WritePrivacy(Current.Privacy);
             WriteRecent(Current.Recent);
             try
             {
@@ -128,18 +130,41 @@ public sealed class SettingsStore(string folder, OsTraits os, ILogger log)
         _values["layout.changed-width"] = Text(layout.ChangedWidth);
     }
 
-    private int Size(string key, int fallback)
+    private PrivacySettings ReadPrivacy()
+    {
+        var normal = new PrivacySettings();
+        return new PrivacySettings(
+            Number("lock.idle-minutes", normal.IdleMinutes, 0, PrivacySettings.MostMinutes),
+            Choose("lock.on-sleep", normal.LocksOnSleep, true, false),
+            Choose("lock.with-session", normal.LocksWithSession, true, false),
+            Number("clipboard.clear-seconds", normal.ClearSeconds, 0, PrivacySettings.MostSeconds)
+        );
+    }
+
+    private void WritePrivacy(PrivacySettings privacy)
+    {
+        _values["lock.idle-minutes"] = Text(privacy.IdleMinutes);
+        _values["lock.on-sleep"] = Text(privacy.LocksOnSleep);
+        _values["lock.with-session"] = Text(privacy.LocksWithSession);
+        _values["clipboard.clear-seconds"] = Text(privacy.ClearSeconds);
+    }
+
+    private int Size(string key, int fallback) =>
+        Number(key, fallback, LayoutSettings.Smallest, LayoutSettings.Largest);
+
+    private int Number(string key, int fallback, int smallest, int largest)
     {
         if (!_values.TryGetValue(key, out var text))
         {
             return fallback;
         }
         if (
-            int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var size)
-            && size is >= LayoutSettings.Smallest and <= LayoutSettings.Largest
+            int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var number)
+            && number >= smallest
+            && number <= largest
         )
         {
-            return size;
+            return number;
         }
         Ignore(key, text);
         return fallback;

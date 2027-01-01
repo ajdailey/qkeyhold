@@ -11,8 +11,8 @@ using QKeyhold.App.View;
 namespace QKeyhold.Ui.Databases;
 
 /// <summary>
-/// The details of the selected entry. The values cannot be selected: a copy has to go through a command that
-/// clears the clipboard.
+/// The details of the selected entry. The values cannot be selected: a copy has to go through a button or
+/// command that clears the clipboard later.
 /// </summary>
 internal sealed class DetailsPane : Panel
 {
@@ -44,6 +44,15 @@ internal sealed class DetailsPane : Panel
         Children.AddRange([_start, _scroll]);
     }
 
+    /// <summary>Raised when the user wants a copy of a field.</summary>
+    internal event Action<FieldPlace>? CopyRequested;
+
+    /// <summary>Raised when the user wants to see a hidden field or to hide it again.</summary>
+    internal event Action<FieldPlace>? ShowRequested;
+
+    /// <summary>The parts of the entry, or null.</summary>
+    internal DetailsParts? Parts => _parts;
+
     /// <summary>Whether the pane is low and wide, which has room for two columns.</summary>
     internal bool IsWide
     {
@@ -67,7 +76,14 @@ internal sealed class DetailsPane : Panel
     internal void Show(DetailsForm details)
     {
         Clear();
-        _parts = new DetailsParts(details) { IsWide = IsWide };
+        _parts = new DetailsParts(
+            details,
+            place => CopyRequested?.Invoke(place),
+            place => ShowRequested?.Invoke(place)
+        )
+        {
+            IsWide = IsWide,
+        };
         _scroll.Content = _parts;
         (_start.IsVisible, _scroll.IsVisible) = (false, true);
     }
@@ -81,12 +97,17 @@ internal sealed class DetailsPane : Panel
         }
         var parts = _parts;
         _parts = null;
+        parts.HideValue();
         foreach (var each in parts.GetVisualDescendants().ToList())
         {
             // The toolkit can hold a control for a while after it was removed, but then without its text.
             if (each is TextCell cell)
             {
                 cell.Clear();
+            }
+            else if (each is NotesView notes)
+            {
+                notes.Clear();
             }
             else if (each is TextBlock text)
             {

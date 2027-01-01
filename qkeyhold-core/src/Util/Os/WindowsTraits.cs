@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using QKeyhold.Core.IO;
 
 namespace QKeyhold.Core.Util.Os;
@@ -11,6 +12,36 @@ public sealed class WindowsTraits : OsTraits
     private const int _allPipesBusy = unchecked((int)0x800700E7);
 
     private static readonly SearchValues<char> _notInNames = SearchValues.Create("<>:\"/\\|?*");
+
+    /// <summary>
+    /// Keeps the heap out of the reports of Windows Error Reporting for this process. Nothing is stored in
+    /// the account.
+    /// </summary>
+    /// <returns>Why the system refused, or null.</returns>
+    public override string? KeepOutOfDumps()
+    {
+        const int noHeap = 1;
+        var result = WerSetFlags(noHeap);
+        return result == 0 ? null : $"error 0x{result:X8}";
+    }
+
+    [DllImport("kernel32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern int WerSetFlags(int flags);
+
+    /// <inheritdoc/>
+    public override DesktopSource DesktopSource => DesktopSource.WindowMessages;
+
+    /// <summary>
+    /// The first keeps the text from every program that follows it, the history and the cloud of Windows
+    /// included. The others tell those two alone, with the number 0 for no.
+    /// </summary>
+    public override IReadOnlyList<ClipboardMark> ClipboardMarks { get; } =
+    [
+        new("ExcludeClipboardContentFromMonitorProcessing", new byte[4]),
+        new("CanIncludeInClipboardHistory", new byte[4]),
+        new("CanUploadToCloudClipboard", new byte[4]),
+    ];
 
     /// <inheritdoc/>
     public override string UserSettings(Func<string, string?> environment, string home)

@@ -26,6 +26,12 @@ public sealed class SecretRules
     private const string _names =
         "(?i:password|passphrase|passcode|secret|masterkey|privatekey)|(^|[a-z_<])(?i:pass|pwd)([A-Z_>]|$)";
 
+    private const string _readOfSecret =
+        @"^QKeyhold\.(Core\.Security\.Secret(Text|Characters)|Ui\.Secrets\.SecretBuffer)::get_(Span|Memory|Array)$";
+
+    private const string _stringOfCharacters =
+        @"^System\.(String::(\.ctor|Concat|Create)|(ReadOnly)?(Span|Memory)`1<System\.Char>::ToString|Text\.StringBuilder::|Runtime\.CompilerServices\.DefaultInterpolatedStringHandler::)";
+
     [Fact]
     public void No_member_named_after_a_secret_is_a_string() =>
         Assert.Empty(Shipped.All.SelectMany(assembly => assembly.GetTypes()).SelectMany(Strings));
@@ -90,7 +96,9 @@ public sealed class SecretRules
         Assert.Equal(
             [
                 "AllowedLoop: ",
+                "AllowedLoopBeforeRemoteBus: ",
                 "AllowedLoopWithCatch: ",
+                "AllowedLoopWithoutRemoteBus: ",
                 "AllowedOtherEnd: ",
                 "EndsAsDisposable: it ends before the loop",
                 "EndsBeforeTheLoop: it ends before the loop",
@@ -106,6 +114,20 @@ public sealed class SecretRules
                 .Order(StringComparer.Ordinal)
         );
 
+    /// <summary>The toolkit connects to what the environment names, also for the window of a failed start.</summary>
+    [Fact]
+    public void Every_ui_loop_runs_after_the_remote_buses_are_refused() =>
+        Assert.Empty(LoopsWithRemoteBuses(typeof(Program).Assembly));
+
+    [Fact]
+    public void The_rule_on_remote_buses_finds_every_sample_that_breaks_it() =>
+        Assert.Equal(
+            Loops(typeof(SecretRuleSamples).Assembly)
+                .Select(loop => loop.Method)
+                .Where(site => !site.EndsWith("WithoutRemoteBus", StringComparison.Ordinal)),
+            LoopsWithRemoteBuses(typeof(SecretRuleSamples).Assembly)
+        );
+
     [Fact]
     public void No_control_s_string_becomes_a_secret() =>
         Assert.Empty(Shipped.All.SelectMany(SecretsFromControls).Distinct());
@@ -119,6 +141,31 @@ public sealed class SecretRules
                 .Where(name => name.Contains("#Copies", StringComparison.Ordinal))
                 .Order(StringComparer.Ordinal),
             SecretsFromControls(typeof(SecretRuleSamples).Assembly)
+                .Distinct()
+                .Order(StringComparer.Ordinal)
+        );
+
+    /// <summary>
+    /// The toolkit takes a text for the clipboard as a string only. A new name here needs a review and a row in
+    /// the table of copies that stay.
+    /// </summary>
+    [Fact]
+    public void Only_the_clipboard_makes_a_string_of_a_secret() =>
+        Assert.Equal(
+            ["Ui.Platform.SecretTransfer#MakeText"],
+            Shipped.All.SelectMany(StringsFromSecrets).Distinct()
+        );
+
+    [Fact]
+    public void The_rule_on_strings_of_secrets_finds_every_sample_that_breaks_it() =>
+        Assert.Equal(
+            typeof(SecretRuleSamples)
+                .GetMethods(Shipped.Declared)
+                .Select(method => $"Launcher.Tests.{nameof(SecretRuleSamples)}#{method.Name}")
+                .Where(name => name.Contains("#Makes", StringComparison.Ordinal))
+                .Order(StringComparer.Ordinal),
+            StringsFromSecrets(typeof(SecretRuleSamples).Assembly)
+                .Where(name => name.Contains(nameof(SecretRuleSamples), StringComparison.Ordinal))
                 .Distinct()
                 .Order(StringComparer.Ordinal)
         );
@@ -208,6 +255,20 @@ public sealed class SecretRules
                 .Select(source => source.Key)
         );
 
+    /// <summary>
+    /// Finds methods, with their lambdas and <c>async</c> bodies, that read the characters of a secret and make
+    /// a string of characters. Characters handed on to another method first are not found.
+    /// </summary>
+    private static IEnumerable<string> StringsFromSecrets(Assembly assembly) =>
+        CompiledCode
+            .Calls(assembly)
+            .GroupBy(call => call.Site)
+            .Where(source =>
+                source.Any(call => Regex.IsMatch(call.Target, _readOfSecret))
+                && source.Any(call => Regex.IsMatch(call.Target, _stringOfCharacters))
+            )
+            .Select(source => source.Key);
+
     private static bool IsSecretFromText(MemberReference member) =>
         member.Name == ".ctor" && member.DeclaringType.FullName == typeof(SecretText).FullName;
 
@@ -238,6 +299,18 @@ public sealed class SecretRules
                 )
                 .Where(each => each.Loop is not null)
                 .Select(each => (CompiledCode.SiteOf(each.Method), Defect(each.Method, each.Loop!)))
+        );
+
+    private static IReadOnlyList<string> LoopsWithRemoteBuses(Assembly assembly) =>
+        CompiledCode.Read(assembly, methods =>
+            methods
+                .Where(method =>
+                    method
+                        .Body.Instructions.Select(each => (each.Operand as MethodReference)?.Name)
+                        .FirstOrDefault(name => name is _loop or nameof(OsTraits.RefuseRemoteBuses))
+                    == _loop
+                )
+                .Select(CompiledCode.SiteOf)
         );
 
     private static string? Defect(MethodDefinition method, Instruction loop)

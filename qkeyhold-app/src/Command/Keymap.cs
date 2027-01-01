@@ -26,13 +26,28 @@ public sealed class Keymap
             new(CommandId.CloseTab, new KeyStroke(StrokeKey.W)),
             new(CommandId.Lock, new KeyStroke(StrokeKey.L)),
             new(CommandId.LockAll, new KeyStroke(StrokeKey.L, Shift: true)),
+            new(CommandId.Preferences, new KeyStroke(StrokeKey.Comma)),
             new(CommandId.Exit, new KeyStroke(StrokeKey.Q)),
+            new(CommandId.Search, new KeyStroke(StrokeKey.F)),
+            new(CommandId.CopyPassword, new KeyStroke(StrokeKey.C)),
+            new(CommandId.CopyUserName, new KeyStroke(StrokeKey.B)),
+            new(CommandId.CopyAddress, new KeyStroke(StrokeKey.U, Shift: true)),
             new(CommandId.NextTab, new KeyStroke(StrokeKey.PageDown)),
             new(CommandId.PreviousTab, new KeyStroke(StrokeKey.PageUp)),
+            new(CommandId.NextTab, new KeyStroke(StrokeKey.Tab)),
+            new(CommandId.PreviousTab, new KeyStroke(StrokeKey.Tab, Shift: true)),
         ];
         return new Keymap(
             mac,
-            [.. bindings.Where(binding => !mac || binding.Command != CommandId.Exit)]
+            mac
+                ?
+                [
+                    .. bindings.Where(binding => binding.Command != CommandId.Exit),
+                    // Beside the keys of KeePass, and behind them, as a menu shows the first.
+                    new(CommandId.CopyUserName, new KeyStroke(StrokeKey.C, Shift: true)),
+                    new(CommandId.CopyPassword, new KeyStroke(StrokeKey.C, Option: true)),
+                ]
+                : bindings
         );
     }
 

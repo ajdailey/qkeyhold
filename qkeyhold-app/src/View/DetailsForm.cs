@@ -1,6 +1,6 @@
 namespace QKeyhold.App.View;
 
-/// <summary>What the details of an entry show. It holds no password and no value of another field.</summary>
+/// <summary>What the details of an entry show. It holds no password and no protected value.</summary>
 public sealed class DetailsForm
 {
     /// <summary>The title.</summary>
@@ -43,10 +43,10 @@ public sealed class DetailsForm
     public override string ToString() => "(details)";
 }
 
-/// <summary>A field without its value.</summary>
+/// <summary>A field besides the standard ones.</summary>
 /// <param name="Name">The name.</param>
-/// <param name="IsProtected">Whether the file asks to hide the value.</param>
-public sealed record DetailsField(ShownText Name, bool IsProtected);
+/// <param name="Value"><see cref="ShownText.Hidden"/> when the file asks to hide it.</param>
+public sealed record DetailsField(ShownText Name, ShownText Value);
 
 /// <summary>An attachment without its content.</summary>
 /// <param name="Name">The file name.</param>

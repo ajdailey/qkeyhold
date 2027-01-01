@@ -125,8 +125,8 @@ public sealed class LargeTests(ITestOutputHelper output) : DatabaseTest
         Assert.Equal("a...", Tab.Entries![0].Title.Text);
         Assert.Equal("g...", Tab.Groups![1].Name.Text);
         var details = Tab.Details!;
-        Assert.Equal((200, 200), (details.Tags.Count, details.Fields.Count));
-        Assert.Contains("304601", details.More, StringComparison.Ordinal);
+        Assert.Equal((50, 200), (details.Tags.Count, details.Fields.Count));
+        Assert.Contains("304751", details.More, StringComparison.Ordinal);
         Assert.EndsWith("xxx...", details.Notes.Text, StringComparison.Ordinal);
         Assert.InRange(details.Notes.Text.Length, 1000, 40_000);
     }

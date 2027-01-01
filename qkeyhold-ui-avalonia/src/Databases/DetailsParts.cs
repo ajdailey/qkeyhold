@@ -17,30 +17,38 @@ internal sealed class DetailsParts : Panel
     private readonly StackPanel _top = Stack();
     private readonly StackPanel _first = Stack();
     private readonly StackPanel _second = Stack();
+    private readonly Dictionary<FieldPlace, FieldRow> _rows = [];
+    private readonly Action<FieldPlace> _copy;
+    private readonly Action<FieldPlace> _show;
 
     /// <summary>Creates the parts.</summary>
     /// <param name="details">What they show.</param>
-    internal DetailsParts(DetailsForm details)
+    /// <param name="copy">Copies a field.</param>
+    /// <param name="show">Shows a hidden field or hides it again.</param>
+    internal DetailsParts(DetailsForm details, Action<FieldPlace> copy, Action<FieldPlace> show)
     {
+        (_copy, _show) = (copy, show);
         Margin = new Thickness(12);
         Children.AddRange([_top, _first, _second]);
         AddTitle(details);
-        AddLine(UiText.ColumnUserName, details.UserName);
+        AddField(_first, FieldKind.UserName, UiText.ColumnUserName, details.UserName);
         if (details.HasPassword)
         {
-            AddLine(UiText.DetailsPassword, ShownText.Hidden);
+            AddField(_first, FieldKind.Password, UiText.DetailsPassword, ShownText.Hidden);
         }
-        AddText(_first, UiText.ColumnAddress, details.Address);
+        AddField(_first, FieldKind.Address, UiText.ColumnAddress, details.Address);
         if (details.Expires.Length > 0)
         {
             _first.Children.Add(
                 Part(UiText.DetailsExpires, Cell(new ShownText(details.Expires), details.IsExpired))
             );
         }
-        AddText(_second, UiText.DetailsNotes, details.Notes);
+        AddField(_second, FieldKind.Notes, UiText.DetailsNotes, details.Notes);
         AddTags(details.Tags);
-        AddList(UiText.DetailsFields, details.Fields.Select(field => (Control)Cell(field.Name)));
-        AddList(UiText.DetailsAttachments, details.Attachments.Select(Attachment));
+        AddList(UiText.DetailsFields, details.Fields.Count, i => Field(details.Fields[i], i));
+        AddList(UiText.DetailsAttachments, details.Attachments.Count, i =>
+            Attachment(details.Attachments[i])
+        );
         if (details.More.Length > 0)
         {
             _second.Children.Add(Wrapped(details.More, "secondary"));
@@ -120,12 +128,18 @@ internal sealed class DetailsParts : Panel
 
     private static StackPanel Part(UiText label, Control content)
     {
-        var name = Wrapped(Messages.Get(label), "secondary");
-        name.Classes.Add("label");
-        return new StackPanel { Spacing = 2, Children = { name, content } };
+        return new StackPanel { Spacing = 2, Children = { Label(label), content } };
     }
 
-    private static Control Attachment(DetailsAttachment attachment)
+    private static TextBlock Label(UiText label)
+    {
+        var name = Wrapped(Messages.Get(label), "secondary");
+        name.Classes.Add("label");
+        name.VerticalAlignment = VerticalAlignment.Center;
+        return name;
+    }
+
+    private static DockPanel Attachment(DetailsAttachment attachment)
     {
         var size = Wrapped(attachment.Size, "secondary");
         size.Margin = new Thickness(6, 0, 0, 0);
@@ -152,37 +166,57 @@ internal sealed class DetailsParts : Panel
         AddMark(_top, title);
     }
 
-    private void AddLine(UiText label, ShownText text)
+    /// <summary>The row of a field, or null when the entry shows none.</summary>
+    internal FieldRow? Row(FieldPlace place) => _rows.GetValueOrDefault(place);
+
+    /// <summary>Hides and clears a value that shows.</summary>
+    internal void HideValue()
     {
-        if (text.Text.Length > 0)
+        foreach (var row in _rows.Values)
         {
-            var cell = Cell(text);
-            var part = Part(label, cell);
-            AddMark(part, cell);
-            _first.Children.Add(part);
+            row.HideValue();
         }
     }
 
-    /// <summary>A text that can take several lines.</summary>
-    private static void AddText(StackPanel column, UiText label, ShownText text)
+    private void AddField(StackPanel column, FieldKind kind, UiText label, ShownText text)
     {
-        if (text.Text.Length == 0)
+        // A text of characters nobody can see shows nothing but its mark.
+        if (text.Text.Length > 0 || text.Marked is not null)
         {
-            return;
+            column.Children.Add(Row(new FieldPlace(kind), Label(label), text));
         }
-        if (text.IsHidden)
-        {
-            column.Children.Add(Part(label, Cell(text)));
-            return;
-        }
-        var part = Part(label, new NotesView(text.Text));
+    }
+
+    private FieldRow Field(DetailsField field, int index)
+    {
+        var name = Cell(field.Name);
+        name.Classes.Add("secondary");
+        return Row(new FieldPlace(FieldKind.Other, index), name, field.Value);
+    }
+
+    private FieldRow Row(FieldPlace place, Control name, ShownText text)
+    {
+        // A text of one line has its tooltip, others can take several lines.
+        Control value =
+            text.IsHidden || place.Kind == FieldKind.UserName
+                ? Cell(text)
+                : new NotesView(text.Text);
+        var row = new FieldRow(
+            name,
+            value,
+            text.IsHidden,
+            isLong: place.Kind == FieldKind.Notes,
+            () => _copy(place),
+            () => _show(place)
+        );
         if (text.Marked is { } marked)
         {
-            part.Children.Add(
-                Wrapped(Messages.Format(UiText.HiddenCharacters, marked), "secondary")
+            row.Children.Add(
+                new NotesView(Messages.Format(UiText.HiddenCharacters, marked), "secondary")
             );
         }
-        column.Children.Add(part);
+        _rows.Add(place, row);
+        return row;
     }
 
     private void AddTags(IReadOnlyList<ShownText> tags)
@@ -201,13 +235,11 @@ internal sealed class DetailsParts : Panel
         _second.Children.Add(Part(UiText.DetailsTags, panel));
     }
 
-    private void AddList(UiText label, IEnumerable<Control> items)
+    private void AddList(UiText label, int count, Func<int, Control> create)
     {
-        var list = new StackPanel { Spacing = 4 };
-        list.Children.AddRange(items);
-        if (list.Children.Count > 0)
+        if (count > 0)
         {
-            _second.Children.Add(Part(label, list));
+            _second.Children.Add(Part(label, new LazyStack(count, create) { Spacing = 8 }));
         }
     }
 
@@ -215,7 +247,7 @@ internal sealed class DetailsParts : Panel
     {
         if (cell.MarkText() is { } mark)
         {
-            part.Children.Add(Wrapped(mark, "secondary"));
+            part.Children.Add(new NotesView(mark, "secondary"));
         }
     }
 }

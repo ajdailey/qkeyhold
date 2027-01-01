@@ -127,6 +127,8 @@ public sealed class EntrySorterTests
 
     private sealed class CancelingText(CancellationTokenSource cancel) : IPrivateText
     {
+        public int Length => 0;
+
         public int CopyTo(Span<char> target)
         {
             cancel.Cancel();

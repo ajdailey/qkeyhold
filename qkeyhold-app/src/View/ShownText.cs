@@ -10,7 +10,16 @@ namespace QKeyhold.App.View;
 /// view shows a sign beside the text then, and this one in its tooltip and in the details.
 /// </param>
 /// <param name="IsHidden">True for <see cref="Hidden"/>: a screen reader says so in place of the dots.</param>
-public sealed record ShownText(string Text, string? Marked = null, bool IsHidden = false)
+/// <param name="KeepsEnd">
+/// Whether a view without room for all of it leaves out the start, as the end of a computer's name tells whose
+/// it is.
+/// </param>
+public sealed record ShownText(
+    string Text,
+    string? Marked = null,
+    bool IsHidden = false,
+    bool KeepsEnd = false
+)
 {
     /// <summary>What a stored value shows that is hidden: always eight dots, so its length stays private.</summary>
     public static ShownText Hidden { get; } = new(new string('\u25cf', 8), null, IsHidden: true);

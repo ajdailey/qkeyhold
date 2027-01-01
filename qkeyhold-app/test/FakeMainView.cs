@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using QKeyhold.App.About;
 using QKeyhold.App.Command;
 using QKeyhold.App.Config;
@@ -13,6 +14,16 @@ internal sealed class FakeMainView : IMainView
     public event EventHandler? Closed;
 
     public event Action? CloseRequested;
+
+    public event Action<CancelEventArgs>? InputComes;
+
+    internal string? Countdown { get; private set; }
+
+    /// <summary>What the dialog with the preferences shows, or null.</summary>
+    internal PrivacySettings? Preferences { get; private set; }
+
+    /// <summary>What the user chooses there, or null for Cancel.</summary>
+    internal PrivacySettings? Choice { get; set; }
 
     /// <summary>True for a clipboard that takes nothing.</summary>
     internal bool CannotCopy { get; set; }
@@ -57,6 +68,17 @@ internal sealed class FakeMainView : IMainView
 
     public void ShowNotice(string message) => Notice = message;
 
+    public void ShowCountdown(string? text) => Countdown = text;
+
+    public void ShowPreferences(PrivacySettings current, Action<PrivacySettings> accepted)
+    {
+        Preferences = current;
+        if (Choice is { } choice)
+        {
+            accepted(choice);
+        }
+    }
+
     public void ShowWarningMarker(bool shown) => WarningMarker = shown;
 
     public void ShowAbout(AboutInfo about, string licenses) =>
@@ -86,6 +108,11 @@ internal sealed class FakeMainView : IMainView
         FailIfAsked(failed);
     }
 
+    /// <summary>The picture of the window, which is on the screen at once unless a test holds it up.</summary>
+    internal Task Drawn { get; set; } = Task.CompletedTask;
+
+    public Task DrawAsync() => Drawn;
+
     /// <summary>Runs right before the window closes.</summary>
     internal Action? Closing { get; set; }
 
@@ -97,6 +124,15 @@ internal sealed class FakeMainView : IMainView
     }
 
     internal void RequestClose() => CloseRequested?.Invoke();
+
+    /// <summary>Uses a key or the mouse.</summary>
+    /// <returns>Whether it has an effect.</returns>
+    internal bool Use()
+    {
+        var input = new CancelEventArgs();
+        InputComes?.Invoke(input);
+        return !input.Cancel;
+    }
 
     internal void Choose(CommandId command) => CommandChosen?.Invoke(command);
 

@@ -465,7 +465,7 @@ For the options, run: qkeyhold --help</value>
     <value>Expired</value>
   </data>
   <data name="HiddenCharacters" xml:space="preserve">
-    <value>This text holds characters you cannot see: {0}</value>
+    <value>This text holds characters that are easy to miss or to take for others: {0}</value>
   </data>
   <data name="HiddenValue" xml:space="preserve">
     <value>Hidden</value>
@@ -517,5 +517,197 @@ For the options, run: qkeyhold --help</value>
   </data>
   <data name="DividerDetails" xml:space="preserve">
     <value>Size of the details</value>
+  </data>
+  <data name="MenuEntry" xml:space="preserve">
+    <value>_Entry</value>
+  </data>
+  <data name="CommandPreferences" xml:space="preserve">
+    <value>_Preferences...</value>
+  </data>
+  <data name="CommandSearch" xml:space="preserve">
+    <value>_Find Entries</value>
+  </data>
+  <data name="CommandCopyPassword" xml:space="preserve">
+    <value>Copy _Password</value>
+  </data>
+  <data name="CommandCopyUserName" xml:space="preserve">
+    <value>Copy _User Name</value>
+  </data>
+  <data name="CommandCopyAddress" xml:space="preserve">
+    <value>Copy _Address</value>
+  </data>
+  <data name="CommandShowPassword" xml:space="preserve">
+    <value>_Show or Hide Password</value>
+  </data>
+  <data name="SearchTitle" xml:space="preserve">
+    <value>Search entries</value>
+  </data>
+  <data name="SearchAllGroups" xml:space="preserve">
+    <value>All groups</value>
+  </data>
+  <data name="SearchThisGroup" xml:space="preserve">
+    <value>This group</value>
+  </data>
+  <data name="SearchWhere" xml:space="preserve">
+    <value>Groups to search</value>
+  </data>
+  <data name="SearchPattern" xml:space="preserve">
+    <value>Regular expression</value>
+  </data>
+  <data name="SearchFound" xml:space="preserve">
+    <value>{0} entries found.</value>
+  </data>
+  <data name="SearchOneFound" xml:space="preserve">
+    <value>1 entry found.</value>
+  </data>
+  <data name="SearchTooSlow" xml:space="preserve">
+    <value>This search took too long and was stopped, so the list is not complete. {0} Use a simpler expression.</value>
+  </data>
+  <data name="SearchBadPattern" xml:space="preserve">
+    <value>The regular expression has an error: {0} (near character {1}).</value>
+  </data>
+  <data name="SearchFailed" xml:space="preserve">
+    <value>The search failed. For the reason, see Help &gt; Show Log.</value>
+  </data>
+  <data name="PatternNotClosed" xml:space="preserve">
+    <value>a closing parenthesis is missing</value>
+  </data>
+  <data name="PatternNotOpened" xml:space="preserve">
+    <value>an opening parenthesis is missing</value>
+  </data>
+  <data name="PatternBracket" xml:space="preserve">
+    <value>a closing bracket ] is missing</value>
+  </data>
+  <data name="PatternRepeat" xml:space="preserve">
+    <value>there is nothing to repeat before *, + or ?</value>
+  </data>
+  <data name="PatternRange" xml:space="preserve">
+    <value>the end of a range is before its start</value>
+  </data>
+  <data name="PatternEscape" xml:space="preserve">
+    <value>what follows a backslash is not complete or not known</value>
+  </data>
+  <data name="PatternOther" xml:space="preserve">
+    <value>a part of it is not complete or not known</value>
+  </data>
+  <data name="ButtonShow" xml:space="preserve">
+    <value>Show</value>
+  </data>
+  <data name="ButtonHide" xml:space="preserve">
+    <value>Hide</value>
+  </data>
+  <data name="CopyNamed" xml:space="preserve">
+    <value>Copy: {0}</value>
+  </data>
+  <data name="ShowNamed" xml:space="preserve">
+    <value>Show: {0}</value>
+  </data>
+  <data name="HideNamed" xml:space="preserve">
+    <value>Hide: {0}</value>
+  </data>
+  <data name="ShownValue" xml:space="preserve">
+    <value>Shown on the screen</value>
+  </data>
+  <data name="CopiedPassword" xml:space="preserve">
+    <value>Password copied</value>
+  </data>
+  <data name="CopiedUserName" xml:space="preserve">
+    <value>User name copied</value>
+  </data>
+  <data name="CopiedAddress" xml:space="preserve">
+    <value>Address copied</value>
+  </data>
+  <data name="CopiedNotes" xml:space="preserve">
+    <value>Notes copied</value>
+  </data>
+  <data name="CopiedField" xml:space="preserve">
+    <value>Field copied</value>
+  </data>
+  <data name="CopiedDate" xml:space="preserve">
+    <value>Date copied</value>
+  </data>
+  <data name="StatusCopied" xml:space="preserve">
+    <value>{0}. The clipboard is cleared in {1} s.</value>
+  </data>
+  <data name="StatusCopiedUntilLock" xml:space="preserve">
+    <value>{0}. The clipboard is cleared when you lock or exit.</value>
+  </data>
+  <data name="OverlayNotCopied" xml:space="preserve">
+    <value>Not copied. Try again. For the reason, see Help &gt; Show Log.</value>
+  </data>
+  <data name="OverlayNotRead" xml:space="preserve">
+    <value>The value could not be read. For the reason, see Help &gt; Show Log.</value>
+  </data>
+  <data name="OverlayNoPassword" xml:space="preserve">
+    <value>This entry has no password</value>
+  </data>
+  <data name="OverlayNoUserName" xml:space="preserve">
+    <value>This entry has no user name</value>
+  </data>
+  <data name="OverlayNoAddress" xml:space="preserve">
+    <value>This entry has no address</value>
+  </data>
+  <data name="OverlayEmptyField" xml:space="preserve">
+    <value>This field is empty</value>
+  </data>
+  <data name="OverlayTooLongToShow" xml:space="preserve">
+    <value>This value is too long to show. Copy it instead.</value>
+  </data>
+  <data name="OverlayTooLongToCopy" xml:space="preserve">
+    <value>This value is too long to copy</value>
+  </data>
+  <data name="NoticeNotCleared" xml:space="preserve">
+    <value>The clipboard could not be cleared, because another program uses it. QKeyhold tries again. To remove the value yourself, copy something else.</value>
+  </data>
+  <data name="NoticeClearedLater" xml:space="preserve">
+    <value>The clipboard is cleared now.</value>
+  </data>
+  <data name="NoticeLockedIdle" xml:space="preserve">
+    <value>Locked, because QKeyhold was not used for some time.</value>
+  </data>
+  <data name="NoticeLockedSleep" xml:space="preserve">
+    <value>Locked, because the computer went to sleep.</value>
+  </data>
+  <data name="NoticeLockedSession" xml:space="preserve">
+    <value>Locked, because the session was locked or switched.</value>
+  </data>
+  <data name="NoticeChoiceDropped" xml:space="preserve">
+    <value>QKeyhold locked while the window to choose a file was open. Choose the file again.</value>
+  </data>
+  <data name="PreferencesTitle" xml:space="preserve">
+    <value>Preferences</value>
+  </data>
+  <data name="PreferencesIdle" xml:space="preserve">
+    <value>_Lock when QKeyhold is not used for</value>
+  </data>
+  <data name="PreferencesSleep" xml:space="preserve">
+    <value>Lock when the computer goes to _sleep</value>
+  </data>
+  <data name="PreferencesSession" xml:space="preserve">
+    <value>Lock when the session is locked or s_witched</value>
+  </data>
+  <data name="PreferencesClear" xml:space="preserve">
+    <value>_Clear the clipboard after</value>
+  </data>
+  <data name="PreferencesClearHint" xml:space="preserve">
+    <value>A lock and the exit always clear a copied value.</value>
+  </data>
+  <data name="TimeNever" xml:space="preserve">
+    <value>Never</value>
+  </data>
+  <data name="TimeOneMinute" xml:space="preserve">
+    <value>1 minute</value>
+  </data>
+  <data name="TimeMinutes" xml:space="preserve">
+    <value>{0} minutes</value>
+  </data>
+  <data name="TimeSeconds" xml:space="preserve">
+    <value>{0} seconds</value>
+  </data>
+  <data name="SearchPatternShort" xml:space="preserve">
+    <value>Regex</value>
+  </data>
+  <data name="EntriesNotFound" xml:space="preserve">
+    <value>No entry was found.</value>
   </data>
 </root>

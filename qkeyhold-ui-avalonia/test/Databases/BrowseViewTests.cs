@@ -164,7 +164,7 @@ public sealed class BrowseViewTests : IDisposable
         await Details("nas.example.com");
         var found = new List<string>();
 
-        for (var i = 0; i < 9; i++)
+        for (var i = 0; i < 16; i++)
         {
             found.Add(_fixture.Focused!.GetType().Name);
             _fixture.Press(PhysicalKey.Tab);
@@ -176,6 +176,12 @@ public sealed class BrowseViewTests : IDisposable
         Assert.Contains(nameof(Button), found);
         Assert.Equal(2, found.Count(name => name == nameof(Divider)));
         Assert.Equal(1, found.Count(name => name == nameof(Button)));
+        // Copy for user name, password and address, and Show.
+        Assert.Equal(4, found.Count(name => name == nameof(FieldButton)));
+        Assert.Equal(
+            [nameof(TextBox), nameof(ComboBox), nameof(CheckBox), nameof(Button)],
+            found.SkipWhile(name => name != nameof(TextBox)).Take(4)
+        );
         // And back again.
         _fixture.Entries.TakeFocus();
         _fixture.Layout();
@@ -383,7 +389,10 @@ public sealed class BrowseViewTests : IDisposable
         await Details("nas.example.com");
 
         Assert.DoesNotContain(
-            _fixture.Tab.GetVisualDescendants().Where(each => ((Control)each).IsEffectivelyVisible),
+            _fixture
+                .Tab.GetVisualDescendants()
+                .Where(each => ((Control)each).IsEffectivelyVisible)
+                .Except([_fixture.Tab.Panes.Entries.Search.Box]),
             each => each is TextBox or SelectableTextBlock or SecretField
         );
     }

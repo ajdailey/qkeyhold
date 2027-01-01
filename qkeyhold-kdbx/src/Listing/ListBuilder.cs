@@ -23,6 +23,10 @@ internal static class ListBuilder
     /// <inheritdoc cref="TitleField"/>
     internal const string NotesField = "Notes";
 
+    /// <summary>Whether a name is one of those above.</summary>
+    internal static bool IsStandard(string? name) =>
+        name is TitleField or UserNameField or PasswordField or AddressField or NotesField;
+
     internal static KdbxList Build(KdbxDatabase database, CancellationToken cancel)
     {
         var places = Walk(database.Root.Group, cancel);

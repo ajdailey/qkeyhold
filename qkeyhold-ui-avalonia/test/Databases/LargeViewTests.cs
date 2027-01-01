@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -43,6 +44,14 @@ public sealed class LargeViewTests(ITestOutputHelper output) : IDisposable
             Tell("layout of the details", 4, i =>
                 _fixture.Run(i % 2 == 0 ? CommandId.DetailsBelow : CommandId.DetailsRight)
             );
+        }
+        foreach (var text in new[] { "m", "mo", "mock 1", "mock 12", "host 977", "nothing" })
+        {
+            await SearchAsync(text, isPattern: false);
+        }
+        foreach (var text in new[] { "^mock.*7$", "host-(1|2)+3" })
+        {
+            await SearchAsync(text, isPattern: true);
         }
         Tell("lock", 1, _ => Key(PhysicalKey.L, KeyModifiers.Control));
     }
@@ -212,9 +221,9 @@ public sealed class LargeViewTests(ITestOutputHelper output) : IDisposable
             var index = _fixture.Entries.SelectedIndex;
             Assert.True(index >= 0);
         });
-        _fixture.Entries.Choose(
-            _fixture.Entries.Lines.First(line => line.Spoken.Contains("U+202E")).Index
-        );
+        // The small window has no room for all rows.
+        _fixture.Entries.Choose(0);
+        Assert.Contains("U+202E", _fixture.Spoken(_fixture.Entries)[0]);
         await _fixture.Details("U+202E");
     }
 
@@ -260,12 +269,75 @@ public sealed class LargeViewTests(ITestOutputHelper output) : IDisposable
             + string.Concat(Enumerable.Range(0, 300).Select(i => MockContent.Field($"f {i}", "v")));
         await _fixture.Open(MockContent.With(MockContent.Entry("One", more: more)));
         _fixture.Press(PhysicalKey.ArrowDown);
-        await _fixture.Details("200 more are not shown.");
+        await _fixture.Details("350 more are not shown.");
         Tell("width with the largest details", 20, i => _fixture.Tab.Width = 700 + (i * 9));
-        var parts = _fixture.Tab.GetVisualDescendants().OfType<NotesView>().Last().Children;
+        _fixture.Layout();
+        var details = _fixture.Tab.Panes.Details.Parts!;
+        var parts = details
+            .Row(new FieldPlace(FieldKind.Notes))!
+            .GetVisualDescendants()
+            .OfType<NotesView>()
+            .Single()
+            .Children;
         Assert.InRange(parts.Count, 10, 20);
         Assert.InRange(parts.Count(part => part.IsVisible), 1, 5);
+        Tell("the largest details", 30, _ => _fixture.Tab.ShowDetails(Largest()));
     }
+
+    /// <summary>Times the key, the time until the result, and the longest piece of work on the UI thread.</summary>
+    private async Task SearchAsync(string text, bool isPattern)
+    {
+        var bar = _fixture.Tab.Panes.Entries.Search;
+        bar.Clear();
+        bar.Pattern.IsChecked = isPattern;
+        var start = Stopwatch.GetTimestamp();
+        bar.Box.Text = text;
+        var (key, longest) = (Stopwatch.GetElapsedTime(start), TimeSpan.Zero);
+        await Wait.Until(
+            () => Task.FromResult(bar.Result is not null),
+            () => "a result",
+            () =>
+            {
+                var piece = Stopwatch.GetTimestamp();
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                _fixture.Window.UpdateLayout();
+                var time = Stopwatch.GetElapsedTime(piece);
+                longest = time > longest ? time : longest;
+            }
+        );
+        output.WriteLine(
+            $"search for {text}: key {key.TotalMilliseconds:F1} ms, result after "
+                + $"{Stopwatch.GetElapsedTime(start).TotalMilliseconds:F0} ms, "
+                + $"longest work {longest.TotalMilliseconds:F1} ms. {bar.Result}"
+        );
+    }
+
+    private static DetailsForm Largest() =>
+        new()
+        {
+            Title = new ShownText("One"),
+            Icon = 0,
+            UserName = new ShownText("alex"),
+            HasPassword = true,
+            Address = new ShownText("https://example.invalid"),
+            Notes = new ShownText("200 more are not shown."),
+            Tags = [.. Enumerable.Range(0, 50).Select(i => new ShownText($"tag {i}"))],
+            Expires = "",
+            IsExpired = false,
+            Fields =
+            [
+                .. Enumerable
+                    .Range(0, 200)
+                    .Select(i => new DetailsField(new ShownText($"f {i}"), ShownText.Hidden)),
+            ],
+            Attachments =
+            [
+                .. Enumerable
+                    .Range(0, 200)
+                    .Select(i => new DetailsAttachment(new ShownText($"a {i}"), "1 KB")),
+            ],
+            More = "",
+        };
 
     private void Wheel(double steps)
     {

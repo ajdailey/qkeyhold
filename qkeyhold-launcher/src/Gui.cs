@@ -25,6 +25,8 @@ internal static class Gui
     {
         var os = OsTraits.Current;
         os.SurviveSizeLimit();
+        // First of all: a start that fails opens a window too.
+        var refused = os.RefuseRemoteBuses();
         SettingsLocation location;
         try
         {
@@ -49,9 +51,10 @@ internal static class Gui
         var file = new LogFile(Path.Combine(location.Folder, "logs"), os);
         using var logs = new LogHub(Console.Error, commandLine.Level, recent, file);
         var log = logs.CreateLogger(nameof(Gui));
-        if (os.LoadAhead(QKeyholdApplication.TextLibrary) is { } missing)
+        Protect(os, log);
+        foreach (var name in refused)
         {
-            log.LogWarning("The program can crash after a font was installed: {Reason}", missing);
+            log.LogWarning("{Name} names another computer and is not used", name);
         }
         AppDomain.CurrentDomain.UnhandledException += (_, crash) =>
             CrashLog.Write(
@@ -120,13 +123,27 @@ internal static class Gui
         }
         // The UI loop has ended, so blocking this thread holds nothing up; CloseAsync never
         // resumes on it.
-        var left = workers.CloseAsync(Workers.CloseBound).GetAwaiter().GetResult();
+        var bound = Workers.CloseBound - MainController.ClipboardPatience;
+        var left = workers.CloseAsync(bound).GetAwaiter().GetResult();
         if (left.Count > 0)
         {
             log.LogWarning("Still running at exit: {Tasks}", string.Join(", ", left));
         }
         hook?.Dispose();
         return status;
+    }
+
+    /// <summary>What has to be in place before the toolkit starts and the first password is typed.</summary>
+    private static void Protect(OsTraits os, ILogger log)
+    {
+        if (os.KeepOutOfDumps() is { } reason)
+        {
+            log.LogWarning("A crash can write passwords to the drive: {Reason}", reason);
+        }
+        if (os.LoadAhead(QKeyholdApplication.TextLibrary) is { } missing)
+        {
+            log.LogWarning("The program can crash after a font was installed: {Reason}", missing);
+        }
     }
 
     private static int Fail(UiText reason) =>
@@ -152,12 +169,21 @@ internal static class Gui
         );
         AvaloniaUiDispatcher.OnFailure(failures.Continue);
         var window = new MainWindow(services.Os, services.Activity, services.Logs);
-        _ = new MainController(window, services, Databases.Compose(window.Databases, services));
+        var controller = new MainController(
+            window,
+            services,
+            Databases.Compose(
+                window.Databases,
+                window.SecretClipboard,
+                window.CreateWatch(services.Workers),
+                services
+            )
+        );
         // Creating and first showing the window is slow and not a stall to report.
         window.Opened += (_, _) => StartWatchdog(services);
         hook = new ShutdownHook(
             services.Workers,
-            () => services.Ui.Post("shutdown", window.CloseNow),
+            () => services.Ui.Post("shutdown", controller.Quit),
             Environment.Exit,
             services.Logs.CreateLogger<ShutdownHook>(),
             ShutdownHook.Bound

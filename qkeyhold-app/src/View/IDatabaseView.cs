@@ -45,8 +45,8 @@ public sealed record UnlockForm(
 /// the tab was removed.
 /// </summary>
 /// <remarks>
-/// A lock calls <see cref="ClearDetails"/>, <see cref="ClearEntries"/>, <see cref="ClearGroups"/> and
-/// <see cref="ClearPassword"/>, then <see cref="ShowUnlock"/>. Each of them drops every string and every row
+/// A lock calls <see cref="ClearDetails"/>, <see cref="ClearEntries"/>, <see cref="ClearGroups"/>,
+/// <see cref="ClearSearch"/> and <see cref="ClearPassword"/>, then <see cref="ShowUnlock"/>. Each of them drops every string and every row
 /// the view has, realized ones and tooltips included.
 /// </remarks>
 public interface IDatabaseView
@@ -79,6 +79,20 @@ public interface IDatabaseView
 
     /// <summary>Raised when the user chooses the header of a column.</summary>
     event Action<EntryColumn>? SortRequested;
+
+    /// <summary>
+    /// Raised when the user changes the search. A blank text ends it. Not raised by <see cref="ClearSearch"/>.
+    /// </summary>
+    event Action<SearchForm>? SearchChanged;
+
+    /// <summary>Raised when the user wants a copy of a field of the selected entry.</summary>
+    event Action<FieldPlace>? CopyRequested;
+
+    /// <summary>Raised with row and column when the user wants a copy of a cell.</summary>
+    event Action<int, EntryColumn>? CellCopyRequested;
+
+    /// <summary>Raised when the user wants to see a hidden field of the selected entry, or to hide it again.</summary>
+    event Action<FieldPlace>? ShowRequested;
 
     /// <summary>Shows name and state of the tab.</summary>
     /// <param name="header">What to show.</param>
@@ -124,12 +138,30 @@ public interface IDatabaseView
     /// <param name="details">The details.</param>
     void ShowDetails(DetailsForm details);
 
+    /// <summary>Shows the value of a field in place of the dots. At most one shows.</summary>
+    /// <param name="place">The field.</param>
+    /// <param name="value">The view disposes it, at the latest with <see cref="HideValue"/>.</param>
+    void ShowValue(FieldPlace place, SecretText value);
+
+    /// <summary>Hides the value again and clears it; without one nothing happens.</summary>
+    void HideValue();
+
+    /// <summary>Shows what came of a search under its field.</summary>
+    /// <param name="text">The line, or null for none.</param>
+    void ShowSearchResult(string? text);
+
+    /// <summary>Gives the focus to the field for the search.</summary>
+    void FocusSearch();
+
+    /// <summary>Empties the field for the search and the line under it.</summary>
+    void ClearSearch();
+
     /// <summary>Empties the tree.</summary>
     void ClearGroups();
 
     /// <summary>Empties the table.</summary>
     void ClearEntries();
 
-    /// <summary>Empties the details.</summary>
+    /// <summary>Empties the details and clears a value that shows.</summary>
     void ClearDetails();
 }

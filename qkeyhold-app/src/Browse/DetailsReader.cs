@@ -7,8 +7,11 @@ namespace QKeyhold.App.Browse;
 /// <summary>Makes the details of an entry, which a file can fill without a limit. Call it on a worker.</summary>
 internal static class DetailsReader
 {
-    /// <summary>The most tags, fields and attachments that show, each on its own.</summary>
+    /// <summary>The most fields and the most attachments that show.</summary>
     internal const int MostItems = 200;
+
+    /// <summary>The most tags that show. The view lays all of them out at once.</summary>
+    internal const int MostTags = 50;
 
     /// <summary>Reads the details.</summary>
     /// <param name="list">The list.</param>
@@ -40,19 +43,14 @@ internal static class DetailsReader
             Icon = StandardIcon.Choose(entry.Icon, StandardIcon.Key),
             UserName = texts.Line(entry.UserName, entry.Hidden.HasFlag(HiddenParts.UserName)),
             HasPassword = details.PasswordField is not null,
-            Address = texts.Line(entry.Address, entry.Hidden.HasFlag(HiddenParts.Address)),
+            Address = texts.Address(entry.Address, entry.Hidden.HasFlag(HiddenParts.Address)),
             Notes = texts.Notes(details.Notes, details.HidesNotes),
             Tags = tags,
             Expires = texts.Day(entry.Expiry),
             IsExpired = texts.HasPassed(entry.Expiry),
             Fields =
             [
-                .. details
-                    .Fields.Take(MostItems)
-                    .Select(field => new DetailsField(
-                        EntryTexts.Name(field.Name.AsSpan()),
-                        field.IsProtected
-                    )),
+                .. details.Fields.Take(MostItems).Select(field => Field(list, field, cancel)),
             ],
             Attachments =
             [
@@ -65,6 +63,21 @@ internal static class DetailsReader
             ],
             More = more == 0 ? "" : Messages.Format(UiText.DetailsMore, more),
         };
+    }
+
+    private static DetailsField Field(DatabaseList list, FieldItem field, CancellationToken cancel)
+    {
+        cancel.ThrowIfCancellationRequested();
+        var name = EntryTexts.Name(field.Name.AsSpan());
+        if (field.IsProtected)
+        {
+            return new DetailsField(name, ShownText.Hidden);
+        }
+        using var value = EntryFields.Read(list, field);
+        return new DetailsField(
+            name,
+            value is null ? ShownText.Empty : EntryTexts.Value(value.Span)
+        );
     }
 
     /// <summary>Splits tags: KeePass separates them by semicolon, KeePassXC by comma.</summary>
@@ -80,7 +93,7 @@ internal static class DetailsReader
             {
                 continue;
             }
-            if (shown.Count < MostItems)
+            if (shown.Count < MostTags)
             {
                 shown.Add(EntryTexts.Name(tag));
             }

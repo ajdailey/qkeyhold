@@ -29,6 +29,7 @@ internal sealed class SecretPresenter : Control
     /// <summary>A visual of its own, so that a blink does not draw the text again.</summary>
     private readonly Border _caret = new() { IsVisible = false, IsHitTestVisible = false };
 
+    private readonly SecretFonts? _fonts;
     private SecretGlyphs? _glyphs;
     private SecretSource? _source;
     private bool _shown;
@@ -51,7 +52,13 @@ internal sealed class SecretPresenter : Control
 
     /// <summary>Creates a presenter without a text.</summary>
     public SecretPresenter()
+        : this(null) { }
+
+    /// <summary>Creates one line of a text with several.</summary>
+    /// <param name="fonts">Shared by the lines.</param>
+    internal SecretPresenter(SecretFonts? fonts)
     {
+        _fonts = fonts;
         VisualChildren.Add(_caret);
         _timer.Tick += (_, _) => _caret.IsVisible = !_caret.IsVisible;
     }
@@ -95,7 +102,8 @@ internal sealed class SecretPresenter : Control
                 TextElement.GetFontWeight(this),
                 TextElement.GetFontStretch(this)
             ),
-            TextElement.GetFontSize(this)
+            TextElement.GetFontSize(this),
+            fonts: _fonts
         );
 
     /// <summary>Shows a text. Call it again after each change of the text.</summary>

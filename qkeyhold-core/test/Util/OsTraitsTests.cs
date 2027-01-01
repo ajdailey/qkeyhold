@@ -268,4 +268,16 @@ public sealed class OsTraitsTests : IDisposable
     }
 
     private static OsTraits[] All => [new WindowsTraits(), new LinuxTraits(), new MacTraits()];
+
+    [Fact]
+    public void Each_system_has_its_own_source_of_the_sleep_and_its_own_marks()
+    {
+        OsTraits[] all = [new WindowsTraits(), new MacTraits(), new LinuxTraits()];
+
+        Assert.Equal(
+            [DesktopSource.WindowMessages, DesktopSource.Workspace, DesktopSource.MessageBus],
+            all.Select(os => os.DesktopSource)
+        );
+        Assert.Equal([3, 1, 1], all.Select(os => os.ClipboardMarks.Count));
+    }
 }

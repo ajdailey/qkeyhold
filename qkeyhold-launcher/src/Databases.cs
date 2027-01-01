@@ -4,6 +4,7 @@ using QKeyhold.App.Controller;
 using QKeyhold.App.View;
 using QKeyhold.Core.Databases;
 using QKeyhold.Core.Storage;
+using QKeyhold.Core.Util.Os;
 using QKeyhold.Crypto;
 using QKeyhold.Kdbx;
 using QKeyhold.Kdbx.Merging;
@@ -15,8 +16,15 @@ internal static class Databases
 {
     /// <summary>Makes what <see cref="MainController"/> needs to open databases.</summary>
     /// <param name="view">Shows them.</param>
+    /// <param name="clipboard">Takes copied values.</param>
+    /// <param name="watch">Follows the session of the user.</param>
     /// <param name="services">The shared services.</param>
-    internal static DatabaseDesk Compose(IDatabasesView view, AppServices services)
+    internal static DatabaseDesk Compose(
+        IDatabasesView view,
+        ISecretClipboard clipboard,
+        IDesktopWatch watch,
+        AppServices services
+    )
     {
         var argon2 = new Argon2();
         var ciphers = new StreamCiphers();
@@ -42,6 +50,6 @@ internal static class Databases
             ),
             Merger = new KdbxMerger(),
         };
-        return new DatabaseDesk(view, engine, store, TimeProvider.System);
+        return new DatabaseDesk(view, engine, store, services.Os.Clock, clipboard, watch);
     }
 }
