@@ -11,7 +11,7 @@
     <PackageVersion Include="Avalonia.HarfBuzz" Version="12.2.2" />
     <PackageVersion Include="Avalonia.Headless.XUnit" Version="12.2.2" />
     <!-- Avalonia.Desktop brings it: the version is the one it needs. -->
-    <PackageVersion Include="Tmds.DBus.Protocol" Version="0.94.1" />
+    <PackageVersion Include="Tmds.DBus.Protocol" Version="0.95.2" />
     <!-- Only tests use it, to compare with. -->
     <PackageVersion Include="BouncyCastle.Cryptography" Version="2.7.0" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.16" />
