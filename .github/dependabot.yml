@@ -23,6 +23,6 @@ updates:
       actions:
         patterns: ["*"]
   - package-ecosystem: docker
-    directory: /docker
+    directories: [/docker, /docker/new-font]
     schedule:
       interval: weekly

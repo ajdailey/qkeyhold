@@ -72,6 +72,9 @@ jobs:
       - name: Run the bundle (Linux)
         if: runner.os == 'Linux'
         run: xvfb-run -a -s "-screen 0 1280x1024x24 -noreset" .github/scripts/check-bundle.sh "${{ matrix.target }}"
+      - name: Run the bundle with a new font (Linux)
+        if: runner.os == 'Linux'
+        run: .github/scripts/check-new-font.sh "${{ matrix.target }}"
       - name: Run the bundle (macOS)
         if: runner.os == 'macOS'
         run: .github/scripts/check-bundle.sh "${{ matrix.target }}"

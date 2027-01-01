@@ -37,7 +37,8 @@ Each target publishes its bundle and starts it on its own runner.
 
 | Platform | Passes when |
 |---|---|
-| Linux | `--version` prints and a window titled QKeyhold opens under Xvfb |
+| Linux | `--version` prints, a window titled QKeyhold opens under Xvfb, and the program is still running 5 seconds later |
+| Linux, new font | The same in an Ubuntu 26.04 container (`docker/new-font`) whose system has not read its fonts yet. `check-new-font.sh` runs it on any host with Docker |
 | Windows | `--version` prints and the main window opens with its title |
 | macOS | `--version` prints and the program is still running after 10 seconds |
 

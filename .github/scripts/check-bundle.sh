@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs dist/bundle/<target> on its own platform: the version prints, and the
 # main window opens. Linux looks for the window's title on the display, under
-# xvfb-run in CI; macOS checks that the program is still running after 10 s.
+# xvfb-run in CI, and for the program 5 s later; macOS checks that the program is
+# still running after 10 s.
 set -euo pipefail
 
 target=$1
@@ -27,6 +28,9 @@ case "$target" in
         for _ in $(seq 60); do
             kill -0 "$pid" 2>/dev/null || fail "the program ended before its window opened"
             if xwininfo -root -tree | grep -q '"QKeyhold"'; then
+                # The window is there before its first text is drawn.
+                sleep 5
+                kill -0 "$pid" 2>/dev/null || fail "the program ended after its window opened"
                 echo "check-bundle: window open on $(uname -m)"
                 exit 0
             fi
