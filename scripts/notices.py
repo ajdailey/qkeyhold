@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Writes THIRD-PARTY-NOTICES.txt: what the bundles contain, with the license texts.
 
-usage: notices.py           writes the file
-       notices.py --check   fails when the file is out of date
+usage: notices.py             writes the file
+       notices.py --check     fails when the file is out of date
+       notices.py --sources   fails when a text of our own is from another commit
+                              than the restored package
 
 The texts come from the restored packages and the .NET runtime of a published
-bundle, so publish one target first. qkeyhold-dist/src/notices/ holds the texts
+bundle, so publish one target first, except for --sources. qkeyhold-dist/src/notices/ holds the texts
 that a package leaves out, from its repository at the commit the package names.
 Opens no network connection.
 """
@@ -59,7 +61,7 @@ PARTS = [
         "Tmds.DBus",
         ["Tmds.DBus.Protocol"],
         [],
-        "b4a7fed0b878f74cb54f7cca84d2889af4e596ba",
+        "5557e043025de2251128ab8048c9d3f0cf50495e",
         ["Tmds.DBus-COPYING.txt"],
     ),
     (
@@ -150,6 +152,23 @@ def between(text, start, end):
     return text.split(start, 1)[1].split(end, 1)[0] if start in text else ""
 
 
+def checked_nuspec(folder, commit):
+    """The description of a package from the commit that our texts are from."""
+    source = nuspec(folder)
+    if between(source, 'commit="', '"') != commit:
+        fail(f"{folder} is from another commit than {commit}: renew the texts in {OWN}")
+    return source
+
+
+def check_sources():
+    """Needs the restored packages only, so the gate finds a changed version without a bundle."""
+    store = Path(build_property("NuGetPackageRoot"))
+    for name, version in shipped_packages().items():
+        for _, patterns, _, commit, _ in PARTS:
+            if commit and matches(name, patterns) and name != "Avalonia.Angle.Windows.Natives":
+                checked_nuspec(store / name.lower() / version, commit)
+
+
 def texts_of(part, folders):
     """The license texts of a part, each once."""
     _, _, names, commit, own = part
@@ -160,9 +179,7 @@ def texts_of(part, folders):
             fail(f"{part[0]}: {len(found)} different texts {name}, not 1")
         texts += found
     for folder in folders if commit else []:
-        source = nuspec(folder)
-        if between(source, 'commit="', '"') != commit:
-            fail(f"{folder} is from another commit than {commit}: renew the texts in {OWN}")
+        source = checked_nuspec(folder, commit)
         line = between(source, "<copyright>", "</copyright>") + "\n"
         if line not in texts:
             texts.append(line)
@@ -199,10 +216,13 @@ def content():
 
 
 def main():
-    if sys.argv[1:] not in ([], ["--check"]):
-        fail("usage: notices.py [--check]")
+    if sys.argv[1:] not in ([], ["--check"], ["--sources"]):
+        fail("usage: notices.py [--check | --sources]")
     os.environ["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1"
     os.environ["DOTNET_NOLOGO"] = "1"
+    if sys.argv[1:] == ["--sources"]:
+        check_sources()
+        return
     made = content()
     if not sys.argv[1:]:
         FILE.write_bytes(made)

@@ -112,7 +112,9 @@ check that it opens.
 
 Each bundle has `LICENSE`, `NOTICE` and `THIRD-PARTY-NOTICES.txt`, which names every
 package in the bundles and has the license texts. `NoticesTests` fails when the lock file of
-the launcher and that list differ. After a package or SDK change:
+the launcher and that list differ, and `scripts/check.sh` on Linux when a text in
+`qkeyhold-dist/src/notices/` is from another commit than its package. After a package or SDK
+change:
 
 1. `scripts/publish.sh linux-x86_64` fetches the packages and the .NET runtime. Its last step
    fails while the notices are out of date.

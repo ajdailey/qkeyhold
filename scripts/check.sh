@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The gate CI and the container run: locked restore, CSharpier formatting, no
-# user-facing text in the views, the Semgrep rules on Linux, a build with
-# analyzer and style warnings as errors, and every test, the architecture rules
-# included. COVERAGE=1 also writes dist/coverage/.
+# user-facing text in the views, the Semgrep rules and the source of the license
+# texts on Linux, a build with analyzer and style warnings as errors, and every
+# test, the architecture rules included. COVERAGE=1 also writes dist/coverage/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 umask 022
@@ -24,6 +24,10 @@ dotnet tool restore
 dotnet csharpier check . || fail "not formatted; run dotnet csharpier format ."
 scripts/check-text.sh
 scripts/check-semgrep.sh
+# As in publish.sh, one system that has Python 3 is enough.
+if [ "$(uname)" = Linux ]; then
+    scripts/notices.py --sources
+fi
 dotnet build QKeyhold.slnx --no-restore -c Release
 if [ "${COVERAGE:-0}" != 1 ]; then
     dotnet test QKeyhold.slnx --no-build -c Release
