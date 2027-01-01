@@ -24,7 +24,7 @@ license texts follow, as their projects wrote them.
 - SkiaSharp.NativeAssets.Linux 3.119.4
 - SkiaSharp.NativeAssets.macOS 3.119.4
 - SkiaSharp.NativeAssets.Win32 3.119.4
-- Tmds.DBus.Protocol 0.94.1
+- Tmds.DBus.Protocol 0.95.2
 - Tabler Icons 3.65.0
 - .NET runtime 10.0.16
 
