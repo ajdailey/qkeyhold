@@ -16,13 +16,17 @@ internal static class WindowsEnd
     private const uint _noWait = 1;
     private const uint _wait = 0;
 
+    /// <summary>The kind of a handle to a pipe or a socket.</summary>
+    internal const uint Pipe = 3;
+
     /// <summary>A pipe takes a part only as far as it has room.</summary>
     private const int _part = 512;
 
     /// <summary>
-    /// Writes a text to standard error and ends the process. No other thread, handler or finalizer runs. A text that
-    /// a pipe has no room for is cut, so the end does not wait for its reader. It does where another thread already
-    /// waits in a write to the same pipe: Windows runs the calls on one handle in turn.
+    /// Writes a text to standard error and ends the process. No other thread, handler or finalizer runs. The end
+    /// does not wait for the reader of a pipe: a pipe with unread data gets no text, and one without gets what it has
+    /// room for. It waits only where another thread already waits in a write to the same pipe, as Windows runs the
+    /// calls on one handle in turn.
     /// </summary>
     /// <param name="text">The text.</param>
     internal static void Now(string text)
@@ -46,19 +50,30 @@ internal static class WindowsEnd
         {
             return;
         }
-        // Refused for a file and a console, which do not wait for a reader.
         var mode = _noWait;
-        var isPipe = SetNamedPipeHandleState(handle, ref mode, 0, 0);
+        var isSet = SetNamedPipeHandleState(handle, ref mode, 0, 0);
+        if (!TakesText(isSet, GetFileType(handle)))
+        {
+            return;
+        }
         SendParts(Encoding.UTF8.GetBytes(text + Environment.NewLine), part =>
             WriteFile(handle, part, part.Length, out var written, 0) ? written : 0
         );
-        if (isPipe)
+        if (isSet)
         {
             // Other programs can write to the same pipe.
             mode = _wait;
             SetNamedPipeHandleState(handle, ref mode, 0, 0);
         }
     }
+
+    /// <summary>
+    /// Whether a write cannot wait for a reader. Windows refuses the mode for a file and a console, which have none, and
+    /// for a pipe with unread data.
+    /// </summary>
+    /// <param name="isSet">Whether the handle took the mode that does not wait.</param>
+    /// <param name="kind">What <c>GetFileType</c> says of it.</param>
+    internal static bool TakesText(bool isSet, uint kind) => isSet || kind != Pipe;
 
     /// <summary>Sends a text in parts until one is not taken whole.</summary>
     /// <param name="text">The text.</param>
@@ -98,6 +113,10 @@ internal static class WindowsEnd
         out int written,
         nint overlapped
     );
+
+    [DllImport("kernel32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern uint GetFileType(nint file);
 
     [DllImport("kernel32.dll")]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

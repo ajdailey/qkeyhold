@@ -1,4 +1,5 @@
 using System.Runtime.CompilerServices;
+using System.Text;
 using QKeyhold.Core.Logging;
 using QKeyhold.Core.Util.Os;
 
@@ -12,6 +13,9 @@ public sealed class CrashProgram
 
     /// <summary>The exit code on Linux and macOS, where the end is an exit.</summary>
     internal const int Code = 6;
+
+    /// <summary>The bytes a pipe of <c>Process</c> holds on Windows.</summary>
+    internal const int PipeSize = 4096;
 
     /// <summary>The characters of <see cref="Ends_with_a_long_text"/>, more than a pipe holds.</summary>
     private const int _long = 1_000_000;
@@ -61,5 +65,26 @@ public sealed class CrashProgram
             "The end of the other systems writes a report."
         );
         OsTraits.Current.EndAfterError(new string('m', _long));
+    }
+
+    /// <summary>Runs only when named, on Windows.</summary>
+    [Fact(Explicit = true)]
+    public void Ends_with_a_full_pipe() => EndFull("mock");
+
+    /// <summary>Runs only when named, on Windows.</summary>
+    [Fact(Explicit = true)]
+    public void Ends_with_a_full_pipe_and_a_long_text() => EndFull(new string('m', _long));
+
+    private static void EndFull(string text)
+    {
+        Assert.SkipUnless(
+            OperatingSystem.IsWindows(),
+            "The end of the other systems writes a report."
+        );
+        using (var errors = Console.OpenStandardError())
+        {
+            errors.Write(Encoding.ASCII.GetBytes(new string('f', PipeSize)));
+        }
+        OsTraits.Current.EndAfterError(text);
     }
 }
