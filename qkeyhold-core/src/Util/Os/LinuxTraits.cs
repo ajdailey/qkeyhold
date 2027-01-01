@@ -4,6 +4,10 @@ namespace QKeyhold.Core.Util.Os;
 public sealed class LinuxTraits : UnixTraits
 {
     /// <inheritdoc/>
+    public override string? LoadAhead(string name) =>
+        LinuxLibrary.Load(name + ".so", LinuxLibrary.Folders(), this);
+
+    /// <inheritdoc/>
     public override string UserSettings(Func<string, string?> environment, string home)
     {
         var xdg = environment("XDG_CONFIG_HOME");

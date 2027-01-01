@@ -49,6 +49,10 @@ internal static class Gui
         var file = new LogFile(Path.Combine(location.Folder, "logs"), os);
         using var logs = new LogHub(Console.Error, commandLine.Level, recent, file);
         var log = logs.CreateLogger(nameof(Gui));
+        if (os.LoadAhead(QKeyholdApplication.TextLibrary) is { } missing)
+        {
+            log.LogWarning("The program can crash after a font was installed: {Reason}", missing);
+        }
         AppDomain.CurrentDomain.UnhandledException += (_, crash) =>
             CrashLog.Write(
                 file.Folder,

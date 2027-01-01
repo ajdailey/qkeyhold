@@ -212,6 +212,14 @@ public abstract class OsTraits
     /// </summary>
     public virtual void SurviveSizeLimit() { }
 
+    /// <summary>
+    /// Loads a library that comes with the program before the system can load its own version of it, where the
+    /// two would get mixed up. Call it before the toolkit starts.
+    /// </summary>
+    /// <param name="name">Its name without an extension.</param>
+    /// <returns>Why it was not loaded, or null.</returns>
+    public virtual string? LoadAhead(string name) => null;
+
     /// <summary>Gives a file the access rights of another one.</summary>
     /// <remarks>
     /// Windows: the access list. Linux and macOS: mode, group and access list; when the account may not give
