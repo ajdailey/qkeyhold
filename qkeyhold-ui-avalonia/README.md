@@ -33,6 +33,8 @@ shows, and `Icons` the pictures of entries and groups.
   | Linux | None | What the desktop keeps |
 
   On all systems the main window hides a shown password once it is minimized, and on Windows before.
+- `MainWindow.HideShown` hides every value that shows. Each window opened with `ShowDialog`, each `QuestionPanel` and
+  `FileChooser` call it before they show, so a new dialog needs nothing. Choose files through `FileChooser` only.
 - `InputWatch` tells the main window of each key and each use of the mouse in all its windows. A move counts when the
   pointer is on another place of the screen: the systems also send one when a window opens under it. Register it before
   every other class handler for input.

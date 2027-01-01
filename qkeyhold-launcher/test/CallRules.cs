@@ -38,6 +38,10 @@ public sealed class CallRules
     private const string _pages =
         @"^Avalonia\.(Platform\.Storage\.(ILauncher|LauncherExtensions)::|Controls\.HyperlinkButton::(set_)?NavigateUri)";
 
+    /// <summary>The windows of the system to choose files and folders.</summary>
+    private const string _choosers =
+        @"^Avalonia\.(Platform\.Storage\.IStorageProvider::\w+Picker|Controls\.TopLevel::get_StorageProvider)";
+
     /// <summary>
     /// What opens an address or the name of another computer without a type of <c>System.Net</c>: the readers of
     /// XML take an address for a path, and a pipe has a server.
@@ -188,6 +192,14 @@ public sealed class CallRules
             Find(Shipped.All, _pages).Select(call => call.Site.Split('#')[0]).Distinct()
         );
 
+    /// <summary>It hides a shown password before the window of the system opens.</summary>
+    [Fact]
+    public void Only_the_file_chooser_opens_the_windows_for_files() =>
+        Assert.Equal(
+            ["Ui.Platform.FileChooser"],
+            Find(Shipped.All, _choosers).Select(call => call.Site.Split('#')[0]).Distinct()
+        );
+
     [Fact]
     public void Only_an_event_handler_is_async_void() => Assert.Empty(AsyncVoid(Shipped.All));
 
@@ -203,6 +215,7 @@ public sealed class CallRules
     [InlineData(_bus, "Connects")]
     [InlineData(_pages, "Opens")]
     [InlineData(_remote, "Reaches")]
+    [InlineData(_choosers, "Picks")]
     public void Each_call_rule_finds_every_sample_that_breaks_it(string rule, string prefix) =>
         Assert.Equal(
             Samples(prefix),

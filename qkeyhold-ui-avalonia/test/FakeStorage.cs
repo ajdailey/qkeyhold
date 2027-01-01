@@ -12,6 +12,9 @@ internal sealed class FakeStorage : IStorageProvider
 
     internal List<FilePickerOpenOptions> Asked { get; } = [];
 
+    /// <summary>Runs when the window opens.</summary>
+    internal Action Opens { get; set; } = () => { };
+
     public bool CanOpen => true;
 
     public bool CanSave => false;
@@ -21,6 +24,7 @@ internal sealed class FakeStorage : IStorageProvider
     public Task<IReadOnlyList<IStorageFile>> OpenFilePickerAsync(FilePickerOpenOptions options)
     {
         Asked.Add(options);
+        Opens();
 #pragma warning disable CA2000 // The caller disposes it, and it holds nothing.
         return Throws
             ? throw new InvalidOperationException("mock failure")

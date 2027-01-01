@@ -65,7 +65,8 @@ internal static class InputWatch
         return e.RoutedEvent == InputElement.PointerMovedEvent && (before ?? place) == place;
     }
 
-    private static MainWindow? MainWindowOf(TopLevel? root)
+    /// <summary>The main window that a window, menu or tooltip belongs to, or null.</summary>
+    internal static MainWindow? MainWindowOf(TopLevel? root)
     {
         while (root is not (null or MainWindow))
         {

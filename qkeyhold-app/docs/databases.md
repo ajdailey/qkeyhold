@@ -77,7 +77,8 @@ address or note that was not on the screen, also after a search, a copy and a sh
 - Only the value of this program is cleared from the clipboard. `ISecretClipboard` checks that.
 - A clearing that fails is tried again after 2 seconds, then after growing times up to a minute, and by each lock. The
   exit tries again for up to 2 seconds. A copy that fails clears the value before it.
-- A value shows for at most 30 seconds. Another entry, another tab and a lock hide it.
+- A value shows for at most 30 seconds. Another entry, another tab, a lock and minimizing the window hide it, and so does
+  each dialog, question or window to choose a file, before it shows. The log window hides nothing.
 - At most 4,096 characters show, and at most 1,000,000 are copied.
 
 ## Rows, order and texts

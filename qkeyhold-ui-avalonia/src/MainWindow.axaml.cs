@@ -50,6 +50,16 @@ public sealed partial class MainWindow : Window, IMainView, IMinimizedWindow
             (window, e) => window.PreviewKeyDown(e),
             RoutingStrategies.Tunnel
         );
+        // For each dialog, whoever opens it. The toolkit sets the owner right before the dialog shows.
+        OwnerProperty.Changed.AddClassHandler<Window>(
+            (dialog, _) =>
+            {
+                if (dialog.IsDialog)
+                {
+                    InputWatch.MainWindowOf(dialog)?.HideShown();
+                }
+            }
+        );
     }
 
     /// <summary>Creates the window for the running platform, for the designer.</summary>
@@ -71,7 +81,7 @@ public sealed partial class MainWindow : Window, IMainView, IMinimizedWindow
         _keys = new KeyMapper(os.HasCommandKey);
         MenuBar = MenuBar.Create(os);
         MenuBar.Attach(this, MenuHost, _keymap, Choose);
-        FileChooser = new FileChooser(this, _tasks);
+        FileChooser = new FileChooser(this, _tasks, HideShown);
         SecretClipboard = new SecretClipboard(
             () => Desktop.Clipboard(),
             os.ClipboardMarks,
@@ -134,7 +144,13 @@ public sealed partial class MainWindow : Window, IMainView, IMinimizedWindow
     /// <param name="input">Canceled when the input must have no effect.</param>
     internal void NoteInput(CancelEventArgs input) => InputComes?.Invoke(input);
 
-    void IMinimizedWindow.Minimizes() => _databases.TellMinimized();
+    void IMinimizedWindow.Minimizes() => HideShown();
+
+    /// <summary>
+    /// Hides every password and other hidden value that shows. Each dialog, question and window to choose a file
+    /// calls it before it shows: with a dialog open, Windows does not always tell that the window is minimized.
+    /// </summary>
+    internal void HideShown() => _databases.HideShown();
 
     /// <inheritdoc/>
     public void SetTitle(string title) => Title = title;

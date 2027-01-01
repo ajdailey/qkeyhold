@@ -8,7 +8,8 @@ namespace QKeyhold.Ui.Platform;
 /// <summary>The system's window to choose a file. For the UI thread.</summary>
 /// <param name="window">The window it belongs to.</param>
 /// <param name="tasks">Runs the call and logs its failure.</param>
-internal sealed class FileChooser(TopLevel window, UiTasks tasks)
+/// <param name="opening">Called before the system's window opens.</param>
+internal sealed class FileChooser(TopLevel window, UiTasks tasks, Action opening)
 {
     private bool _isOpen;
 
@@ -36,6 +37,7 @@ internal sealed class FileChooser(TopLevel window, UiTasks tasks)
             {
                 try
                 {
+                    opening();
                     var files = await Storage().OpenFilePickerAsync(Options(choice));
                     if (files.Count == 0)
                     {

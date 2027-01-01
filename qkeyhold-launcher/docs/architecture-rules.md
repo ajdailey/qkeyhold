@@ -27,6 +27,7 @@ loosen a rule to pass a build.
 | `Tmds.DBus` only in `LinuxDesktopWatch`, `LinuxBus`, `LinuxSession` and `BusAddresses`, and no address of a bus on another computer in the code | The library opens its own sockets, which the rule on `System.Net` does not see |
 | No `XmlUrlResolver`, `XDocument.Load`, `XmlDocument.Load`, `XslCompiledTransform.Load` or `NamedPipeClientStream` | They can reach another computer without a type of `System.Net` |
 | Only `Desktop` uses the launcher of the toolkit, and no `HyperlinkButton` has a `NavigateUri`, in code or a view file | One place decides which pages and folders open |
+| Only `FileChooser` opens the windows of the system to choose files and folders | It hides a shown password first |
 | No `PasswordChar` or `RevealPassword` on a `TextBox`, in code or a view file | A text box keeps its text in strings, which cannot be cleared. Use `SecretField` |
 
 `SecurityRules` checks what shipped code may call. Samples that break each rule

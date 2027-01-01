@@ -74,6 +74,7 @@ internal sealed partial class QuestionPanel : UserControl
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnAttachedToVisualTree(e);
+        InputWatch.MainWindowOf(TopLevel.GetTopLevel(this))?.HideShown();
         // The fields clear themselves when they leave a window. The user has to learn that they did.
         _acceptWaits = false;
         _fields.ForEach(field => field.TellLoss());

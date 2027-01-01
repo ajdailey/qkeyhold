@@ -312,6 +312,17 @@ internal static class CallRuleSamples
         button.SetValue(HyperlinkButton.NavigateUriProperty, page);
     }
 
+    internal static object PicksByWindow(TopLevel window) => window.StorageProvider;
+
+    internal static async Task PicksInAsync(IStorageProvider storage)
+    {
+        await Task.Yield();
+        await storage.SaveFilePickerAsync(new FilePickerSaveOptions());
+    }
+
+    internal static Func<Task> PicksFolderInLambda(IStorageProvider storage) =>
+        () => storage.OpenFolderPickerAsync(new FolderPickerOpenOptions());
+
     internal static async Task ReachesByStyleSheetInAsync(string address)
     {
         await Task.Yield();

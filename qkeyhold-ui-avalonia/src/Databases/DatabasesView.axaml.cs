@@ -117,8 +117,8 @@ internal sealed partial class DatabasesView : UserControl, IDatabasesView
     /// <summary>The heads of the tabs.</summary>
     internal IEnumerable<TabHead> Heads => Strip.Items.OfType<TabHead>();
 
-    /// <summary>Hides what the user lets show, as the window is minimized or will be at once.</summary>
-    internal void TellMinimized()
+    /// <summary>Hides what the user lets show.</summary>
+    internal void HideShown()
     {
         foreach (var head in Heads)
         {
