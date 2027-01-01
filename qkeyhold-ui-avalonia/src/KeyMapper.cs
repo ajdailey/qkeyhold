@@ -21,16 +21,23 @@ internal sealed class KeyMapper(bool mac)
         }
         return Letter(e) switch
         {
+            Key.L => new KeyStroke(StrokeKey.L, shift),
+            Key.O => new KeyStroke(StrokeKey.O, shift),
             Key.Q => new KeyStroke(StrokeKey.Q, shift),
+            Key.W => new KeyStroke(StrokeKey.W, shift),
+            Key.PageDown => new KeyStroke(StrokeKey.PageDown, shift),
+            Key.PageUp => new KeyStroke(StrokeKey.PageUp, shift),
             _ => null,
         };
     }
 
     /// <summary>
-    /// Returns the letter key; on a layout of another script, the one in its place on a US keyboard.
+    /// Returns the letter key; on a layout of another script, the one in its place on a US keyboard. A key
+    /// that types nothing is itself.
     /// </summary>
     private static Key Letter(KeyEventArgs e) =>
-        e.Key is (>= Key.A and <= Key.Z) || e.KeySymbol is [> ' ' and < '\u007f']
+        e.Key is (>= Key.A and <= Key.Z) or Key.PageDown or Key.PageUp
+        || e.KeySymbol is [> ' ' and < '\u007f']
             ? e.Key
             : e.PhysicalKey.ToQwertyKey();
 }

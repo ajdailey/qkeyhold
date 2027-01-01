@@ -6,7 +6,7 @@ using QKeyhold.Ui.Secrets;
 
 namespace QKeyhold.Ui.Dialogs;
 
-/// <summary>A field of a question with the notice under it.</summary>
+/// <summary>A field for a password with the notice under it.</summary>
 internal sealed class AnswerField
 {
     private readonly TextBlock _notice = new()
@@ -15,10 +15,15 @@ internal sealed class AnswerField
         IsVisible = false,
     };
 
+    /// <summary>What to say after the field lost its text.</summary>
+    private readonly UiText _lost;
+
     /// <summary>Creates an empty field.</summary>
     /// <param name="label">Its label; <c>_</c> marks the access key.</param>
-    internal AnswerField(string label)
+    /// <param name="lost">What to say after the field lost its text.</param>
+    internal AnswerField(string label, UiText lost = UiText.SecretLost)
     {
+        _lost = lost;
         Box = new SecretField
         {
             Texts = new SecretTexts(
@@ -75,7 +80,7 @@ internal sealed class AnswerField
                 SecretRefusal.ControlCharacter => Messages.Get(UiText.SecretControlCharacter),
                 _ => Messages.Get(UiText.SecretClipboardFailed),
             },
-            IsLost ? Messages.Get(UiText.SecretLost) : null,
+            IsLost ? Messages.Get(_lost) : null,
             Box.IsCapsLockOn ? Messages.Get(UiText.SecretCapsLock) : null,
             Box.HasInvisible ? Messages.Get(UiText.SecretInvisible) : null,
         ];

@@ -5,6 +5,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input;
 using Avalonia.Styling;
+using Avalonia.VisualTree;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using QKeyhold.App.Command;
@@ -33,9 +34,9 @@ public sealed class MainWindowTests : IDisposable
             ["_File", "_View", "_Help"],
             menu.Items.Cast<MenuItem>().Select(item => item.Header)
         );
-        Assert.Equal(
+        Assert.Contains(
             Messages.Get(UiText.MainEmpty),
-            Window.FindControl<TextBlock>("EmptyText")!.Text
+            Window.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text)
         );
     }
 
@@ -136,7 +137,7 @@ public sealed class MainWindowTests : IDisposable
         var window = new MainWindow(new MacTraits(), new UiActivity(), NullLoggerFactory.Instance);
 
         Assert.Null(window.FindControl<Decorator>("MenuHost")!.Child);
-        Assert.Equal(["View", "Help"], Labels(NativeMenu.GetMenu(window)!));
+        Assert.Equal(["File", "View", "Help"], Labels(NativeMenu.GetMenu(window)!));
         Assert.Equal(["About QKeyhold"], Labels(NativeMenu.GetMenu(Application.Current!)!));
     }
 
@@ -148,6 +149,9 @@ public sealed class MainWindowTests : IDisposable
             MacMenuBar.Gesture(new KeyStroke(StrokeKey.Q, Shift: true))
         );
         Assert.Null(MacMenuBar.Gesture(null));
+        Assert.All(Enum.GetValues<StrokeKey>(), key =>
+            Assert.NotNull(MacMenuBar.Gesture(new KeyStroke(key)))
+        );
     }
 
     [AvaloniaFact]
@@ -158,12 +162,7 @@ public sealed class MainWindowTests : IDisposable
 
         AccessKeys.Check(menu.Items.OfType<MenuItem>());
         Assert.Equal("Ctrl+Q", _fixture.Item(CommandId.Exit).Keys);
-        foreach (
-            var command in keymap
-                .Bindings.Select(binding => binding.Command)
-                // This window shows no databases, so its menus leave their commands out.
-                .Where(command => !MenuTable.IsForDatabases(command))
-        )
+        foreach (var command in keymap.Bindings.Select(binding => binding.Command))
         {
             Assert.Equal(keymap.MenuText(command), _fixture.Item(command).Keys);
         }
@@ -181,6 +180,18 @@ public sealed class MainWindowTests : IDisposable
         Window.KeyPressQwerty(PhysicalKey.Q, held);
 
         Assert.Equal(expected, closed);
+    }
+
+    [AvaloniaFact]
+    public void The_shortcut_of_a_disabled_item_does_nothing()
+    {
+        var chosen = new List<CommandId>();
+        Window.CommandChosen += chosen.Add;
+        Assert.False(_fixture.Item(CommandId.Lock).IsEnabled);
+
+        Window.KeyPressQwerty(PhysicalKey.L, RawInputModifiers.Control);
+
+        Assert.Empty(chosen);
     }
 
     [AvaloniaFact]

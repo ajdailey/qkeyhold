@@ -46,7 +46,7 @@ What can stay in memory after a lock:
 | The path of the database, in the tab and in the recent files | The program ends |
 
 `LockMemoryTests` searches the memory of a process on Linux after a lock. It finds no password, and no title, user name,
-address or note that was not on the screen.
+address or note that was not on the screen. `WindowMemoryTests` of `qkeyhold-ui-avalonia` does the same with the real window.
 
 ## Rows, order and texts
 

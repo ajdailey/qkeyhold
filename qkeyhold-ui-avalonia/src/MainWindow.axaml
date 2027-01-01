@@ -3,7 +3,7 @@
   xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
   x:Class="QKeyhold.Ui.MainWindow"
   Icon="avares://QKeyhold.Ui.Avalonia/icons/qkeyhold-256.png"
-  Width="1024"
+  Width="1200"
   Height="768"
   MinWidth="480"
   MinHeight="320"
@@ -17,6 +17,17 @@
       Padding="8,4"
     >
       <DockPanel MinHeight="20">
+        <StackPanel
+          x:Name="StatusPart"
+          DockPanel.Dock="Right"
+          Orientation="Horizontal"
+          Spacing="16"
+          Margin="16,0,4,0"
+          IsVisible="False"
+        >
+          <TextBlock x:Name="EntriesText" VerticalAlignment="Center" Classes="secondary" />
+          <TextBlock x:Name="ReadOnlyText" VerticalAlignment="Center" Classes="secondary" />
+        </StackPanel>
         <HyperlinkButton
           x:Name="WarningLink"
           DockPanel.Dock="Right"
@@ -27,16 +38,10 @@
           x:Name="NoticeText"
           VerticalAlignment="Center"
           TextTrimming="CharacterEllipsis"
+          AutomationProperties.LiveSetting="Polite"
         />
       </DockPanel>
     </Border>
-    <TextBlock
-      x:Name="EmptyText"
-      HorizontalAlignment="Center"
-      VerticalAlignment="Center"
-      Margin="16"
-      TextWrapping="Wrap"
-      Opacity="0.7"
-    />
+    <Decorator x:Name="BodyHost" />
   </DockPanel>
 </Window>

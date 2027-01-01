@@ -28,7 +28,7 @@ Parts of a database can stay in the memory of the computer after it was closed:
 - Exit QKeyhold to return its memory to the system. Until that memory is used again,
   what stays in it can be read.
 
-The code that reads and writes databases, which the program does not use yet, overwrites
+The code that reads and writes databases overwrites
 its copies of passwords, keys and the fields of entries after use. We tested this on
 Linux, with invented databases in the formats KDBX 4 and KDBX 3.1. After a database was
 closed, a search of the memory found no password, no field marked as protected and no
@@ -42,6 +42,8 @@ These parts can still be read:
 - **One key of a KDBX 3.1 database.** That format stores the key for its password fields
   unencrypted in the file. QKeyhold does not clear this key from memory. In our tests, no
   password field that it could decrypt was left.
+- **What was on the screen.** Titles, user names, addresses and notes that the window has
+  shown can stay after a lock. Stored passwords are never shown.
 - **Names.** Names of groups, fields and attachments, group notes and tags are not
   cleared at all.
 - **Some key files in XML format.** If the file names another encoding than UTF-8 or is

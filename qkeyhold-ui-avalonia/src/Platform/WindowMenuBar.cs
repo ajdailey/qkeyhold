@@ -29,6 +29,13 @@ internal sealed class WindowMenuBar : MenuBar
     internal override void SetMark(CommandId command, bool marked) =>
         _items[command].IsChecked = marked;
 
+    /// <inheritdoc/>
+    internal override void SetEnabled(CommandId command, bool enabled) =>
+        _items[command].IsEnabled = enabled;
+
+    /// <inheritdoc/>
+    internal override bool IsEnabled(CommandId command) => _items[command].IsEnabled;
+
     /// <summary>Returns the item of a command.</summary>
     /// <param name="command">The command.</param>
     internal CommandMenuItem Item(CommandId command) => _items[command];

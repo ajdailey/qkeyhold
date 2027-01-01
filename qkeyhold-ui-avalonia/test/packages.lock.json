@@ -305,6 +305,18 @@
           "Microsoft.Extensions.Logging.Abstractions": "[10.0.16, )"
         }
       },
+      "qkeyhold.crypto": {
+        "type": "Project",
+        "dependencies": {
+          "QKeyhold.Core": "[0.1.0-SNAPSHOT, )"
+        }
+      },
+      "qkeyhold.kdbx": {
+        "type": "Project",
+        "dependencies": {
+          "QKeyhold.Core": "[0.1.0-SNAPSHOT, )"
+        }
+      },
       "qkeyhold.ui.avalonia": {
         "type": "Project",
         "dependencies": {

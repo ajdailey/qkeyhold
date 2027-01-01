@@ -1,8 +1,9 @@
 # QKeyhold User Guide
 
-QKeyhold will be a password manager for `.kdbx` database files on Windows, macOS and
-Linux. This version cannot open a database yet. Do not rely on it for real passwords
-until a release says that you can.
+QKeyhold is a password manager for KeePass database files (`.kdbx`) on Windows, macOS and
+Linux. It is in development: this version opens, shows and locks databases. It does not
+show, copy or change passwords, and it does not search. Do not rely on it for real
+passwords until a release says that you can.
 
 ## Start QKeyhold
 
@@ -16,6 +17,42 @@ Start `qkeyhold`, or `qkeyhold.exe` on Windows.
 | `-l`, `--log` | Write the debug log file for this run |
 | `--settings <dir>` | Keep the settings in this folder |
 
+## Open a database
+
+1. Select **File > Open File...** and choose the database, or select it under **Recent files**.
+2. Enter the password. If the database needs a key file, select **Choose...** and choose the file.
+3. Press `Enter` or select **Unlock**.
+
+The database opens in a tab. To open another one, repeat the steps.
+
+If the database does not open, the form says why and what to do. QKeyhold never saves the
+password. It keeps the chosen key file in the form until you close the tab.
+
+If a line above the entries says that the database is open for reading only, it also says
+why. This version changes no database.
+
+## Look at groups and entries
+
+- Select a group to list its entries and those of its subgroups. The number beside a group
+  counts both.
+- Select an entry to show its details. A password shows as eight dots, whatever its length.
+- Select the header of a column to sort by it. Select it again to turn the order around.
+- To move the details, select **View > Details Below** or **View > Details on the Right**.
+- To change the size of a part or column, drag the line beside it. In a narrow window with the
+  details on the right, the table shows only the title and the user name.
+
+A warning sign beside a text means that the text contains characters you cannot see.
+Point at it, or look at the details, to see which ones.
+
+## Lock a database
+
+Select **File > Lock** to lock the database of the current tab, or **File > Lock All** to lock
+every open database. The tab stays and asks for the password again. To remove it, select
+**File > Close Tab**.
+
+**Caution:** QKeyhold does not lock a database by itself. Lock it before you leave the
+computer.
+
 ## macOS menus
 
 On macOS the menus are in the system menu bar. **About QKeyhold** and **Quit** are
@@ -25,9 +62,26 @@ in the **QKeyhold** menu.
 
 | Command | Windows and Linux | macOS |
 |---|---|---|
+| Open File | `Ctrl+O` | `Cmd+O` |
+| Close Tab | `Ctrl+W` | `Cmd+W` |
+| Lock | `Ctrl+L` | `Cmd+L` |
+| Lock All | `Ctrl+Shift+L` | `Cmd+Shift+L` |
+| Next Tab | `Ctrl+PgDn` | `Cmd+PgDn` |
+| Previous Tab | `Ctrl+PgUp` | `Cmd+PgUp` |
 | Exit | `Ctrl+Q` | `Cmd+Q` (Quit) |
 
-On Windows and Linux, hold `Alt` and press the underlined letter to open a menu.
+On Windows and Linux, hold `Alt` and press the underlined letter to open a menu. While a
+menu is open, a letter selects its command and shortcuts do nothing.
+
+In an open database, `Tab` goes to the next part:
+
+| Part | Keys |
+|---|---|
+| Groups | `Up` and `Down` select. `Right` opens a group and `Left` closes it |
+| Column headers | `Left` and `Right` go to another column, `Enter` sorts by it. With `Shift`, `Left` and `Right` change its width |
+| Entries | `Up`, `Down`, `PgUp`, `PgDn`, `Home` and `End` select |
+| Details | The same keys scroll |
+| A line between two parts | The arrow keys move it |
 
 ## Change the theme
 

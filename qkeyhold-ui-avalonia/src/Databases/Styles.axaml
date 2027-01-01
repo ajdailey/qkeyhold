@@ -1,0 +1,156 @@
+<Styles
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:databases="using:QKeyhold.Ui.Databases"
+>
+  <!-- Colors come from the theme, by the names of its resources. -->
+  <Style Selector=":is(Control).secondary">
+    <Setter
+      Property="TextElement.Foreground"
+      Value="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+    />
+  </Style>
+  <Style Selector=":is(Control).heading">
+    <Setter Property="TextElement.FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="databases|TextCell.heading">
+    <Setter Property="TextElement.FontSize" Value="17" />
+  </Style>
+  <Style Selector="TextBlock.title">
+    <Setter Property="FontSize" Value="18" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+  <Style Selector="TextBlock.label">
+    <Setter Property="FontSize" Value="12" />
+  </Style>
+
+  <!-- The parts of the window. -->
+  <Style Selector=":is(Border).pane">
+    <Setter
+      Property="Background"
+      Value="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+    />
+  </Style>
+  <Style Selector=":is(Border).tabs">
+    <Setter
+      Property="Background"
+      Value="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+    />
+    <Setter Property="BorderThickness" Value="0,1" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+  </Style>
+  <Style Selector=":is(Border).under">
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+  </Style>
+  <Style Selector=":is(Border).bar">
+    <Setter
+      Property="Background"
+      Value="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+    />
+    <Setter Property="Padding" Value="12,6" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseLowBrush}" />
+  </Style>
+  <Style Selector=":is(Border).message">
+    <Setter
+      Property="Background"
+      Value="{DynamicResource SystemControlBackgroundChromeMediumLowBrush}"
+    />
+    <Setter Property="BorderThickness" Value="3,0,0,0" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SystemControlForegroundBaseHighBrush}" />
+    <Setter Property="Padding" Value="12,8" />
+  </Style>
+  <Style Selector=":is(Border).value">
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter
+      Property="BorderBrush"
+      Value="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+    />
+    <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+    <Setter Property="Padding" Value="10,4" />
+    <Setter Property="MinHeight" Value="32" />
+  </Style>
+  <Style Selector=":is(Border).badge">
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter
+      Property="BorderBrush"
+      Value="{DynamicResource SystemControlErrorTextForegroundBrush}"
+    />
+    <Setter
+      Property="TextElement.Foreground"
+      Value="{DynamicResource SystemControlErrorTextForegroundBrush}"
+    />
+    <Setter Property="TextElement.FontSize" Value="12" />
+    <Setter Property="TextElement.FontWeight" Value="Normal" />
+    <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+    <Setter Property="Padding" Value="5,0" />
+  </Style>
+  <Style Selector=":is(Border).tag">
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter
+      Property="BorderBrush"
+      Value="{DynamicResource SystemControlForegroundBaseMediumLowBrush}"
+    />
+    <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
+    <Setter Property="Padding" Value="7,1" />
+  </Style>
+  <Style Selector="databases|Divider">
+    <Setter
+      Property="TextElement.Foreground"
+      Value="{DynamicResource SystemControlForegroundBaseLowBrush}"
+    />
+  </Style>
+  <Style Selector="databases|Divider:pointerover, databases|Divider:focus">
+    <Setter
+      Property="TextElement.Foreground"
+      Value="{DynamicResource SystemControlHighlightAccentBrush}"
+    />
+  </Style>
+
+  <!-- Rows. -->
+  <Style Selector=":is(databases|RowPanel)">
+    <Setter Property="Background" Value="{DynamicResource SystemControlTransparentBrush}" />
+  </Style>
+  <Style Selector=":is(databases|RowView):pointerover">
+    <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListLowBrush}" />
+  </Style>
+  <Style Selector=":is(databases|RowView):selected">
+    <Setter
+      Property="Background"
+      Value="{DynamicResource SystemControlHighlightListAccentLowBrush}"
+    />
+  </Style>
+
+  <!-- Buttons without the frame of a button. -->
+  <Style Selector="Button.header, Button.recent, Button.quiet">
+    <Setter Property="Background" Value="{DynamicResource SystemControlTransparentBrush}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+  </Style>
+  <Style Selector="Button.header">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="ClipToBounds" Value="True" />
+    <Setter
+      Property="Foreground"
+      Value="{DynamicResource SystemControlForegroundBaseMediumBrush}"
+    />
+  </Style>
+  <Style Selector="Button.recent">
+    <Setter Property="Padding" Value="12,6" />
+  </Style>
+  <Style Selector="Button.quiet">
+    <Setter Property="Padding" Value="4" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Border.tabs TabStripItem">
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="MinHeight" Value="34" />
+    <Setter Property="Padding" Value="12,0,6,0" />
+  </Style>
+</Styles>

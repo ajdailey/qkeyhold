@@ -60,6 +60,26 @@ public sealed class BrowseTests : DatabaseTest
     }
 
     [Fact]
+    public void Leaving_a_group_selects_the_one_it_is_in()
+    {
+        OpenTree();
+        Tab.ToggleGroup(2);
+        Tab.SelectGroup(3);
+
+        Tab.LeaveGroup(3);
+        Assert.Equal(2, Tab.SelectedGroup);
+        Assert.Equal(["Banana", "cherry"], Tab.Titles);
+        Tab.LeaveGroup(2);
+        Assert.Equal(0, Tab.SelectedGroup);
+        Assert.Equal(4, Tab.Titles.Length);
+        // The root is in none, and a row that is gone has none.
+        Tab.Calls.Clear();
+        Tab.LeaveGroup(0);
+        Tab.LeaveGroup(99);
+        Assert.Empty(Tab.Calls);
+    }
+
+    [Fact]
     public void A_column_sorts_and_turns_around_with_empty_ones_last()
     {
         OpenTree();

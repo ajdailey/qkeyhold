@@ -43,6 +43,7 @@ internal sealed class BrowseController
         (_view, _clock, _sorting, _reading) = (view, clock, lane(), lane());
         view.GroupSelected += SelectGroup;
         view.GroupToggled += ToggleGroup;
+        view.GroupLeft += LeaveGroup;
         view.EntrySelected += SelectEntry;
         view.SortRequested += Sort;
     }
@@ -101,6 +102,17 @@ internal sealed class BrowseController
         var selected = _groups.RowOf(_group!);
         _view.ShowGroups(_groups, selected);
         SelectGroup(selected);
+    }
+
+    private void LeaveGroup(int row)
+    {
+        if (_groups?.GroupAt(row) is not { Index: > 0 } group)
+        {
+            return;
+        }
+        var outer = _groups.RowOf(List!.Groups[group.Parent]);
+        _view.ShowGroups(_groups, outer);
+        SelectGroup(outer);
     }
 
     private void SelectEntry(int row)

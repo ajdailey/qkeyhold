@@ -12,7 +12,7 @@ reference.
 | `Config` | `Settings` and `SettingsStore`: `qkeyhold.conf` |
 | `Controller` | `MainController` and `HelpController`: the main window's commands; `SettingsSaver`; `DriveCheck`; `BusyWork`. For databases: `DatabasesController`, `DatabaseController`, `BrowseController`, see [docs/databases.md](docs/databases.md) |
 | `Log` | `EventLoopWatchdog`, and `UiActivity`, the trail of UI operations it logs |
-| `View` | `IMainView` and `IUiDispatcher`, implemented by `qkeyhold-ui-avalonia`; `QuestionForm`: what a question shows. `IDatabasesView` and `IDatabaseView`: tabs and the tab of a database, without an implementation yet |
+| `View` | `IMainView`, `IUiDispatcher`, `IDatabasesView`: the tabs, and `IDatabaseView`: one tab, all implemented by `qkeyhold-ui-avalonia`; `QuestionForm`: what a question shows |
 | `I18n` | `Messages.resx`, with one `UiText` constant per entry |
 | `About` | Program name and version; the About dialog's content |
 

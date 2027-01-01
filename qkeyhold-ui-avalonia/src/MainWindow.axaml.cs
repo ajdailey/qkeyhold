@@ -13,6 +13,7 @@ using QKeyhold.App.I18n;
 using QKeyhold.App.Log;
 using QKeyhold.App.View;
 using QKeyhold.Core.Util.Os;
+using QKeyhold.Ui.Databases;
 using QKeyhold.Ui.Platform;
 
 namespace QKeyhold.Ui;
@@ -25,10 +26,12 @@ public sealed partial class MainWindow : Window, IMainView
     private readonly UiTasks _tasks;
     private readonly Keymap _keymap;
     private readonly KeyMapper _keys;
+    private readonly DatabasesView _databases;
     private bool _closeNow;
 
     static MainWindow()
     {
+        MenuKeys.Register();
         // Class handlers come before the toolkit's own access key handler, which listens on the
         // window too.
         KeyDownEvent.AddClassHandler<Window>(HideAccessKeys, RoutingStrategies.Tunnel);
@@ -57,7 +60,13 @@ public sealed partial class MainWindow : Window, IMainView
         _keys = new KeyMapper(os.HasCommandKey);
         MenuBar = MenuBar.Create(os);
         MenuBar.Attach(this, MenuHost, _keymap, Choose);
-        EmptyText.Text = Messages.Get(UiText.MainEmpty);
+        FileChooser = new FileChooser(this, _tasks);
+        _databases = new DatabasesView(MenuBar, FileChooser, Choose, text =>
+            ShowNotice(Messages.Get(text))
+        );
+        _databases.StatusChanged += ShowStatus;
+        BodyHost.Child = _databases;
+        ReadOnlyText.Text = Messages.Get(UiText.StatusReadOnly);
         WarningLink.Content = Messages.Get(UiText.StatusWarnings);
         ToolTip.SetTip(WarningLink, Messages.Get(UiText.StatusWarningsTip));
         WarningLink.Click += (_, _) => Choose(CommandId.ShowLog);
@@ -75,6 +84,11 @@ public sealed partial class MainWindow : Window, IMainView
         + typeof(Window)
             .Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!
             .InformationalVersion.Split('+')[0];
+
+    /// <summary>Shows the databases.</summary>
+    public IDatabasesView Databases => _databases;
+
+    internal FileChooser FileChooser { get; }
 
     internal MenuBar MenuBar { get; }
 
@@ -194,5 +208,22 @@ public sealed partial class MainWindow : Window, IMainView
         }
     }
 
-    private void Choose(CommandId command) => CommandChosen?.Invoke(command);
+    /// <summary>A shortcut of an item that is not available does nothing, like the item.</summary>
+    private void Choose(CommandId command)
+    {
+        if (MenuBar.IsEnabled(command))
+        {
+            CommandChosen?.Invoke(command);
+        }
+    }
+
+    /// <summary>Shows how many entries the table has, and whether the database can be changed.</summary>
+    private void ShowStatus()
+    {
+        var tab = _databases.Selected;
+        StatusPart.IsVisible = tab?.Entries is not null;
+        EntriesText.Text = tab?.Entries is { } number ? GroupLine.Entries(number) : null;
+        ReadOnlyText.IsVisible = tab?.ReadOnly is not null;
+        ToolTip.SetTip(ReadOnlyText, tab?.ReadOnly);
+    }
 }

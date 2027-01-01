@@ -1,11 +1,22 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace>QKeyhold.Ui.Tests</RootNamespace>
+    <!-- For a fake window to choose a file. -->
+    <AvaloniaAccessUnstablePrivateApis>true</AvaloniaAccessUnstablePrivateApis>
+    <NoWarn>$(NoWarn);AVA3001</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia.HarfBuzz" />
     <PackageReference Include="Avalonia.Headless.XUnit" />
     <PackageReference Include="Avalonia.Skia" />
+    <!-- The engine the program uses, with databases of its own tests. -->
+    <ProjectReference Include="../../qkeyhold-crypto/src/QKeyhold.Crypto.csproj" />
+    <ProjectReference Include="../../qkeyhold-kdbx/src/QKeyhold.Kdbx.csproj" />
+    <Compile Include="../../qkeyhold-kdbx/test/Support/Engine.cs" LinkBase="Engine" />
+    <Compile Include="../../qkeyhold-kdbx/test/Support/Fixture.cs" LinkBase="Engine" />
+    <Compile Include="../../qkeyhold-kdbx/test/Support/MockFile.cs" LinkBase="Engine" />
+    <Compile Include="../../qkeyhold-kdbx/test/Support/SearchedChild.cs" LinkBase="Engine" />
+    <Compile Include="../../qkeyhold-app/test/Databases/HookedEngine.cs" LinkBase="Engine" />
     <ProjectReference Include="../src/QKeyhold.Ui.Avalonia.csproj" />
   </ItemGroup>
 </Project>

@@ -69,6 +69,11 @@ public interface IDatabaseView
     /// <summary>Raised with the row of a group to open or close.</summary>
     event Action<int>? GroupToggled;
 
+    /// <summary>
+    /// Raised with the row of a group to go to the one it is in. <see cref="ShowGroups"/> then selects that one.
+    /// </summary>
+    event Action<int>? GroupLeft;
+
     /// <summary>Raised with the row of the entry the user selects.</summary>
     event Action<int>? EntrySelected;
 

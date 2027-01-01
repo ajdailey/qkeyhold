@@ -54,6 +54,8 @@ public sealed class LockTests : DatabaseTest
         Unlock();
         Assert.Equal(["One", "Two"], tab.Titles);
         Assert.Null(tab.Details);
+        // It does not say any more that the database is locked.
+        Assert.Equal("", Window.Notice);
     }
 
     [Fact]

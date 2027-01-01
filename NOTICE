@@ -9,6 +9,8 @@ This product includes software developed by third parties:
 - ANGLE (https://github.com/AvaloniaUI/angle), BSD License, on Windows.
 - MicroCom.Runtime (https://github.com/kekekeks/MicroCom), MIT License.
 - Tmds.DBus.Protocol (https://github.com/tmds/Tmds.DBus), MIT License.
+- Tabler Icons (https://tabler.io/icons), MIT License, most of the icons of
+  entries and groups.
 - The .NET runtime (https://github.com/dotnet/runtime), MIT License, in the
   self-contained bundles, and two of its Microsoft.Extensions packages.
 

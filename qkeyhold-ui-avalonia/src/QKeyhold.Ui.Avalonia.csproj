@@ -7,6 +7,10 @@
     <InternalsVisibleTo Include="QKeyhold.Ui.Avalonia.Tests" />
     <InternalsVisibleTo Include="QKeyhold.Launcher.Tests" />
     <AvaloniaResource Include="icons/*.png" />
+    <AvaloniaResource
+      Include="../../qkeyhold-dist/src/icons/standard/*/*.svg"
+      Link="icons/standard/%(Filename)%(Extension)"
+    />
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Themes.Fluent" />
     <ProjectReference Include="../../qkeyhold-app/src/QKeyhold.App.csproj" />

@@ -18,7 +18,7 @@ program is written to a crash file in the log folder. A missing display writes n
 crash file; the debug log has the toolkit's error.
 
 `Databases.Compose` connects `qkeyhold-crypto`, `qkeyhold-kdbx` and `LocalStore` to a view of
-the databases, for `MainController`. `Gui` does not call it, as no window implements `IDatabasesView`.
+the databases, for `MainController`.
 
 `ShutdownHook` handles SIGTERM, SIGINT and SIGHUP, and on Windows a closed
 console and a shutdown. It closes the window without a question, so running saves

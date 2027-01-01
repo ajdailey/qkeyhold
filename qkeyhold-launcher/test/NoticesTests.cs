@@ -21,12 +21,19 @@ public sealed class NoticesTests
         "SkiaSharp.NativeAssets.WebAssembly",
     ];
 
+    /// <summary>In the program without a package. scripts/notices.py has the same list.</summary>
+    private static readonly (string Name, string Version)[] _noPackage =
+    [
+        ("Tabler Icons", "3.65.0"),
+    ];
+
     [Fact]
     public void The_notices_name_each_package_of_the_bundles()
     {
         var locked = Locked();
         var shipped = locked
             .Where(package => !_notShipped.Contains(package.Name))
+            .Concat(_noPackage)
             .Append((_runtime, locked.Single(package => package.Name == _runtimeTool).Version));
 
         Assert.Equal(shipped.Order(), Named().Order());

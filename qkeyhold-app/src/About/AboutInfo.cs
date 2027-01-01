@@ -27,7 +27,7 @@ public sealed record AboutInfo(
     /// <summary>The latest release's page.</summary>
     public static readonly Uri ReleasesPage = new(ProjectPage + "/releases/latest");
 
-    private static readonly string[] _notices = ["LICENSE", "NOTICE"];
+    private static readonly string[] _notices = ["LICENSE", "NOTICE", "Tabler Icons"];
 
     /// <summary>Collects the details of the running program.</summary>
     /// <param name="toolkit">The UI toolkit's name and version.</param>

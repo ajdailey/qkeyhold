@@ -8,9 +8,12 @@ using QKeyhold.App.Command;
 using QKeyhold.App.Config;
 using QKeyhold.App.Controller;
 using QKeyhold.App.Log;
+using QKeyhold.App.Tests.Databases;
 using QKeyhold.Core.Concurrency;
 using QKeyhold.Core.Config;
+using QKeyhold.Core.Databases;
 using QKeyhold.Core.Logging;
+using QKeyhold.Core.Storage;
 using QKeyhold.Core.Util.Os;
 using QKeyhold.Ui.Platform;
 
@@ -32,6 +35,15 @@ internal sealed class WindowFixture : IDisposable
         _workers = new Workers(Logs.CreateLogger<Workers>());
         Settings = new SettingsStore(_folder, OsTraits.Current, Logs.CreateLogger<SettingsStore>());
         Window = new MainWindow(os ?? new LinuxTraits(), Activity, Logs);
+        var store = new LocalStore(
+            new DatabaseBackups(
+                new BackupSettings(Path.Combine(_folder, "backups"), 5, false),
+                OsTraits.Current,
+                Logs.CreateLogger<DatabaseBackups>()
+            ),
+            OsTraits.Current,
+            Logs.CreateLogger<LocalStore>()
+        );
         _ = new MainController(
             Window,
             new AppServices(
@@ -44,6 +56,12 @@ internal sealed class WindowFixture : IDisposable
                 file,
                 Logs,
                 os ?? OsTraits.Current
+            ),
+            new DatabaseDesk(
+                Window.Databases,
+                new DatabaseServices(Engine, Kdbx.Tests.Support.Engine.Writer(), store),
+                store,
+                TimeProvider.System
             )
         );
         Window.Show();
@@ -57,6 +75,9 @@ internal sealed class WindowFixture : IDisposable
     internal IReadOnlyList<string> Log => _recent.Snapshot();
 
     internal SettingsStore Settings { get; }
+
+    /// <summary>The engine of the program, with hooks.</summary>
+    internal HookedEngine Engine { get; } = new();
 
     internal MainWindow Window { get; }
 

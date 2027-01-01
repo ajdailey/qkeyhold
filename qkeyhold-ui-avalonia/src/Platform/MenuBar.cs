@@ -31,4 +31,13 @@ internal abstract class MenuBar
     /// <param name="command">The item's command.</param>
     /// <param name="marked">True to set it.</param>
     internal abstract void SetMark(CommandId command, bool marked);
+
+    /// <summary>Enables an item or disables it.</summary>
+    /// <param name="command">The item's command.</param>
+    /// <param name="enabled">True to enable it.</param>
+    internal abstract void SetEnabled(CommandId command, bool enabled);
+
+    /// <summary>Returns whether an item is enabled.</summary>
+    /// <param name="command">The item's command.</param>
+    internal abstract bool IsEnabled(CommandId command);
 }

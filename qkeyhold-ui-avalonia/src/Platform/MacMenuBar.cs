@@ -39,6 +39,13 @@ internal sealed class MacMenuBar : MenuBar
     internal override void SetMark(CommandId command, bool marked) =>
         _items[command].IsChecked = marked;
 
+    /// <inheritdoc/>
+    internal override void SetEnabled(CommandId command, bool enabled) =>
+        _items[command].IsEnabled = enabled;
+
+    /// <inheritdoc/>
+    internal override bool IsEnabled(CommandId command) => _items[command].IsEnabled;
+
     /// <summary>
     /// Returns the item's shortcut. The view gets a key before the menu does, so the shortcut runs
     /// the command once, from the window.
@@ -51,7 +58,12 @@ internal sealed class MacMenuBar : MenuBar
         }
         var key = keys.Key switch
         {
+            StrokeKey.L => Key.L,
+            StrokeKey.O => Key.O,
             StrokeKey.Q => Key.Q,
+            StrokeKey.W => Key.W,
+            StrokeKey.PageDown => Key.PageDown,
+            StrokeKey.PageUp => Key.PageUp,
             _ => throw new ArgumentOutOfRangeException(nameof(stroke)),
         };
         return new KeyGesture(

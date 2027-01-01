@@ -21,6 +21,8 @@ internal sealed class FakeDatabaseView : IDatabaseView
 
     public event Action<int>? GroupToggled;
 
+    public event Action<int>? GroupLeft;
+
     public event Action<int>? EntrySelected;
 
     public event Action<EntryColumn>? SortRequested;
@@ -155,6 +157,8 @@ internal sealed class FakeDatabaseView : IDatabaseView
     internal void SelectGroup(int row) => GroupSelected?.Invoke(row);
 
     internal void ToggleGroup(int row) => GroupToggled?.Invoke(row);
+
+    internal void LeaveGroup(int row) => GroupLeft?.Invoke(row);
 
     internal void SelectEntry(int row) => EntrySelected?.Invoke(row);
 

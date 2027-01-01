@@ -80,7 +80,7 @@ public static class MenuTable
         CommandId.DetailsBelow,
     ];
 
-    /// <summary>Whether a command is for a window that shows databases.</summary>
+    /// <summary>Whether a command is for the tabs of the databases.</summary>
     /// <param name="command">The command.</param>
     public static bool IsForDatabases(CommandId command) => _database.Contains(command);
 
@@ -89,17 +89,12 @@ public static class MenuTable
     /// True where the system has an application menu, which then holds About and Exit; the menu bar
     /// leaves them out, and a menu left empty with them.
     /// </param>
-    /// <param name="databases">
-    /// False for a window without an <see cref="View.IDatabasesView"/>, whose menus leave out what it
-    /// cannot do.
-    /// </param>
-    public static IReadOnlyList<MenuGroup> Menus(bool applicationMenu, bool databases = false) =>
+    public static IReadOnlyList<MenuGroup> Menus(bool applicationMenu) =>
         [
             .. _menus
                 .Select(menu =>
                     Trim(menu, command =>
-                        (!applicationMenu || command is not (CommandId.About or CommandId.Exit))
-                        && (databases || !IsForDatabases(command))
+                        !applicationMenu || command is not (CommandId.About or CommandId.Exit)
                     )
                 )
                 .Where(menu => menu.Entries.Count > 0),

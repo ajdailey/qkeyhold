@@ -5,7 +5,7 @@ and writes them to a stream as 4.0 or 4.1. It opens and replaces no file itself.
 The module references `qkeyhold-core` only. Its reader and writer get Argon2 and the
 stream ciphers as `IArgon2` and `IStreamCiphers`, which
 [`qkeyhold-crypto`](../qkeyhold-crypto/README.md) implements. [`qkeyhold-launcher`](../qkeyhold-launcher/README.md) composes them for the
-program, which has no window for databases yet; [`qkeyhold-tool`](../qkeyhold-tool/README.md) uses the module.
+program, and [`qkeyhold-tool`](../qkeyhold-tool/README.md) uses the module.
 
 | Namespace | Contents |
 |---|---|

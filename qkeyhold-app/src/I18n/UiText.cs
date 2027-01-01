@@ -458,4 +458,40 @@ public enum UiText
 
     /// <summary>A size; 0 is the number.</summary>
     SizeGigabytes,
+
+    /// <summary>The main window without an open database, beside the recent files.</summary>
+    MainChoose,
+
+    /// <summary>The system did not show the window to choose a file.</summary>
+    NoticeNoFileChooser,
+
+    /// <summary>After the user left a tab with a typed password.</summary>
+    UnlockPasswordLost,
+
+    /// <summary>For a screen reader: the row of tabs.</summary>
+    TabsTitle,
+
+    /// <summary>For a screen reader: the table.</summary>
+    EntriesTitle,
+
+    /// <summary>The table of a group without entries.</summary>
+    EntriesEmpty,
+
+    /// <summary>The details before an entry is selected.</summary>
+    DetailsEmpty,
+
+    /// <summary>For a screen reader: how deep a group is; 0 is the number, from 1.</summary>
+    GroupLevel,
+
+    /// <summary>For a screen reader: the order of a column.</summary>
+    SortedUp,
+
+    /// <summary>For a screen reader: the order of a column.</summary>
+    SortedDown,
+
+    /// <summary>For a screen reader: the divider right of the groups.</summary>
+    DividerGroups,
+
+    /// <summary>For a screen reader: the divider beside the details.</summary>
+    DividerDetails,
 }

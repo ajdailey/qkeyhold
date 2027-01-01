@@ -1,0 +1,35 @@
+<UserControl
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  x:Class="QKeyhold.Ui.Databases.DatabasesView"
+>
+  <DockPanel>
+    <Border x:Name="TabBar" DockPanel.Dock="Top" Classes="tabs">
+      <ScrollViewer
+        x:Name="TabScroll"
+        HorizontalScrollBarVisibility="Hidden"
+        VerticalScrollBarVisibility="Disabled"
+      >
+        <TabStrip x:Name="Strip">
+          <TabStrip.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
+          </TabStrip.ItemsPanel>
+        </TabStrip>
+      </ScrollViewer>
+    </Border>
+    <Decorator x:Name="StartHost" DockPanel.Dock="Left" />
+    <Panel>
+      <TextBlock
+        x:Name="EmptyText"
+        Classes="secondary"
+        HorizontalAlignment="Center"
+        VerticalAlignment="Center"
+        Margin="16"
+        TextWrapping="Wrap"
+      />
+      <Decorator x:Name="TabHost" />
+    </Panel>
+  </DockPanel>
+</UserControl>

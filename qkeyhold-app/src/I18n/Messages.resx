@@ -22,7 +22,7 @@
     <value>About QKeyhold</value>
   </data>
   <data name="AboutSummary" xml:space="preserve">
-    <value>A password manager for KeePass databases. In development: it cannot open a database yet.</value>
+    <value>A password manager for KeePass databases. In development: this version opens and shows databases, and does not change them.</value>
   </data>
   <data name="AboutLicense" xml:space="preserve">
     <value>Licensed under the Apache License, Version 2.0</value>
@@ -31,7 +31,7 @@
     <value>Close</value>
   </data>
   <data name="MainEmpty" xml:space="preserve">
-    <value>No database is open. This version cannot open one yet.</value>
+    <value>No database is open. Select Open File to choose a KeePass database.</value>
   </data>
   <data name="CliUsage" xml:space="preserve">
     <value>Usage: qkeyhold [options]
@@ -481,5 +481,41 @@ For the options, run: qkeyhold --help</value>
   </data>
   <data name="SizeGigabytes" xml:space="preserve">
     <value>{0} GB</value>
+  </data>
+  <data name="MainChoose" xml:space="preserve">
+    <value>No database is open. Choose a recent file, or select Open File to choose another one.</value>
+  </data>
+  <data name="NoticeNoFileChooser" xml:space="preserve">
+    <value>Cannot show the window to choose a file. For the reason, see Help &gt; Show Log.</value>
+  </data>
+  <data name="UnlockPasswordLost" xml:space="preserve">
+    <value>For your security, the password was removed when you left this tab. Enter it again.</value>
+  </data>
+  <data name="TabsTitle" xml:space="preserve">
+    <value>Open databases</value>
+  </data>
+  <data name="EntriesTitle" xml:space="preserve">
+    <value>Entries</value>
+  </data>
+  <data name="EntriesEmpty" xml:space="preserve">
+    <value>This group has no entries.</value>
+  </data>
+  <data name="DetailsEmpty" xml:space="preserve">
+    <value>Select an entry to see its details.</value>
+  </data>
+  <data name="GroupLevel" xml:space="preserve">
+    <value>Level {0}</value>
+  </data>
+  <data name="SortedUp" xml:space="preserve">
+    <value>Sorted from first to last</value>
+  </data>
+  <data name="SortedDown" xml:space="preserve">
+    <value>Sorted from last to first</value>
+  </data>
+  <data name="DividerGroups" xml:space="preserve">
+    <value>Width of the groups</value>
+  </data>
+  <data name="DividerDetails" xml:space="preserve">
+    <value>Size of the details</value>
   </data>
 </root>

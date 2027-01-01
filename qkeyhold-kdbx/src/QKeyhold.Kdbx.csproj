@@ -5,6 +5,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="QKeyhold.App.Tests" />
     <InternalsVisibleTo Include="QKeyhold.Kdbx.Tests" />
+    <InternalsVisibleTo Include="QKeyhold.Ui.Avalonia.Tests" />
     <ProjectReference Include="../../qkeyhold-core/src/QKeyhold.Core.csproj" />
   </ItemGroup>
 </Project>

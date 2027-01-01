@@ -1,0 +1,53 @@
+<UserControl
+  xmlns="https://github.com/avaloniaui"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  x:Class="QKeyhold.Ui.Databases.UnlockPane"
+>
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+    <StackPanel MaxWidth="440" Margin="16" Spacing="16" VerticalAlignment="Center">
+      <StackPanel Spacing="2">
+        <TextBlock x:Name="TitleText" Classes="title" TextWrapping="Wrap" />
+        <TextBlock x:Name="FolderText" Classes="secondary" TextWrapping="Wrap" />
+      </StackPanel>
+      <Border x:Name="FailureBox" Classes="message" IsVisible="False">
+        <TextBlock
+          x:Name="FailureText"
+          TextWrapping="Wrap"
+          AutomationProperties.LiveSetting="Assertive"
+        />
+      </Border>
+      <StackPanel Spacing="4">
+        <Label x:Name="PasswordLabel" Padding="0" />
+        <Decorator x:Name="PasswordHost" />
+      </StackPanel>
+      <StackPanel Spacing="4">
+        <TextBlock x:Name="KeyFileLabel" />
+        <DockPanel HorizontalSpacing="8">
+          <Button x:Name="ChooseButton" DockPanel.Dock="Right" />
+          <Button x:Name="RemoveButton" DockPanel.Dock="Right" />
+          <Border Classes="value">
+            <TextBlock
+              x:Name="KeyFileText"
+              VerticalAlignment="Center"
+              TextTrimming="CharacterEllipsis"
+            />
+          </Border>
+        </DockPanel>
+      </StackPanel>
+      <Panel>
+        <DockPanel x:Name="WorkingPart" HorizontalSpacing="12" IsVisible="False">
+          <Button x:Name="CancelButton" DockPanel.Dock="Right" />
+          <StackPanel Spacing="6" VerticalAlignment="Center">
+            <TextBlock
+              x:Name="WorkingText"
+              TextWrapping="Wrap"
+              AutomationProperties.LiveSetting="Polite"
+            />
+            <ProgressBar x:Name="Progress" MinWidth="0" />
+          </StackPanel>
+        </DockPanel>
+        <Button x:Name="UnlockButton" HorizontalAlignment="Right" Classes="accent" />
+      </Panel>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

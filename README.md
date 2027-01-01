@@ -10,14 +10,13 @@
 [![CodeQL](https://github.com/ajdailey/qkeyhold/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/ajdailey/qkeyhold/security/code-scanning)
 [![License](https://img.shields.io/github/license/ajdailey/qkeyhold)](LICENSE)
 
-QKeyhold will be a free, open-source password manager for Windows, macOS and
-Linux that works with KeePass database files (`.kdbx`). Development has just
-started: the program opens a window with its menus, and it cannot open a database
-yet.
+QKeyhold is a free, open-source password manager for Windows, macOS and Linux that
+works with KeePass database files (`.kdbx`). It is in development. This version opens
+a database with a password, a key file or both, shows its groups, entries and details,
+and locks it again. It does not show, copy or change passwords, and it does not search.
 
 - Your passwords stay in a file you keep. No account and no server is needed.
-- It is meant to share that file with KeePass, KeePassXC and other compatible
-  programs.
+- The file is the one that KeePass, KeePassXC and other compatible programs use.
 - It is being written from the published file format, without code from those
   programs.
 - It makes no network connection and has no telemetry.
@@ -71,12 +70,12 @@ Each bundle carries the .NET runtime, so it needs no installed .NET.
 |---|---|
 | `qkeyhold-core/` | Settings folder rules, differences between operating systems, background workers, safe files and paths, logs, secrets, saving with backups, the interfaces for reading and writing a database; no Avalonia |
 | `qkeyhold-crypto/` | Argon2, ChaCha20 and Salsa20 |
-| `qkeyhold-kdbx/` | Reads, changes and writes `.kdbx` databases; not connected to the program yet |
+| `qkeyhold-kdbx/` | Reads, changes and writes `.kdbx` databases |
 | `qkeyhold-tool/` | Developer tool that checks whether a database can be read and written; in no bundle |
 | `qkeyhold-app/` | Command line, commands and shortcuts, settings, controllers, view contracts, user-facing text; no Avalonia |
 | `qkeyhold-ui-avalonia/` | Avalonia views and the UI thread dispatcher |
 | `qkeyhold-launcher/` | Entry point, composition, architecture tests |
-| `qkeyhold-dist/` | Application icon sources |
+| `qkeyhold-dist/` | Sources of the application icon and the icons of entries and groups |
 | `docker/`, `compose.yaml`, `scripts/` | The gate, bundles and the container build |
 | `.semgrep/` | Rules for code no compiler warning finds, with their test cases |
 | `.github/` | The `ci` and `codeql` workflows, the scripts their steps run, Dependabot configuration |
@@ -86,7 +85,7 @@ Each bundle carries the .NET runtime, so it needs no installed .NET.
 
 | Document | Covers |
 |---|---|
-| [`docs/user-guide.md`](docs/user-guide.md) | Options, shortcuts, themes, settings folder, logs, reporting an issue |
+| [`docs/user-guide.md`](docs/user-guide.md) | Opening and locking a database, options, shortcuts, themes, settings folder, logs, reporting an issue |
 | `<module>/README.md` | The module's contents and contracts |
 | [`qkeyhold-launcher/docs/architecture-rules.md`](qkeyhold-launcher/docs/architecture-rules.md) | The architecture rules and their reasons |
 | [`qkeyhold-kdbx/docs/format.md`](qkeyhold-kdbx/docs/format.md) | What the published KDBX format leaves open, and how each gap was settled |

@@ -122,6 +122,9 @@ the launcher and that list differ. After a package or SDK change:
 3. For texts from another commit, take those of the repository and commit that the package names,
    set the commit in `PARTS`, and run `scripts/notices.py` again.
 
+Tabler Icons are files in this repository, not a package. Their version is in `NO_PACKAGE` of
+`scripts/notices.py` and in `NoticesTests`.
+
 ## Container build
 
 `scripts/container.sh` (Linux and WSL) and `scripts/container.bat` (Windows)

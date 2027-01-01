@@ -20,6 +20,9 @@ internal sealed class DatabasesController
     private DatabaseController? _selected;
     private bool _isClosed;
 
+    /// <summary>True while the status bar can say that a database is locked.</summary>
+    private bool _hasLockNotice;
+
     /// <summary>Connects the controller to the views and shows the recent files.</summary>
     /// <param name="window">Has title, notices and the marks of the menu.</param>
     /// <param name="desk">Views, store and engine.</param>
@@ -62,7 +65,7 @@ internal sealed class DatabasesController
             case CommandId.Lock:
                 if (_selected?.Lock() == true)
                 {
-                    _window.ShowNotice(Messages.Get(UiText.NoticeLocked));
+                    TellLock(UiText.NoticeLocked);
                 }
                 break;
             case CommandId.LockAll:
@@ -139,6 +142,11 @@ internal sealed class DatabasesController
     {
         if (tab.State == TabState.Open)
         {
+            if (_hasLockNotice)
+            {
+                _hasLockNotice = false;
+                _window.ShowNotice("");
+            }
             _recent.Add(database);
             _view.ShowRecent(_recent.Show());
         }
@@ -182,8 +190,14 @@ internal sealed class DatabasesController
         }
         if (isLocked)
         {
-            _window.ShowNotice(Messages.Get(UiText.NoticeAllLocked));
+            TellLock(UiText.NoticeAllLocked);
         }
+    }
+
+    private void TellLock(UiText notice)
+    {
+        _hasLockNotice = true;
+        _window.ShowNotice(Messages.Get(notice));
     }
 
     private void Step(int by)

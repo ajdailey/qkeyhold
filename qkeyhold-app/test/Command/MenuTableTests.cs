@@ -9,20 +9,14 @@ public sealed class MenuTableTests
     public void The_window_menu_bar_holds_every_command_once() =>
         Assert.Equal(
             Enum.GetValues<CommandId>().Order(),
-            Commands(MenuTable.Menus(applicationMenu: false, databases: true)).Order()
+            Commands(MenuTable.Menus(applicationMenu: false)).Order()
         );
 
-    /// <summary>What the window cannot do is not in its menus, and no line stands alone.</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void A_window_without_databases_has_no_command_for_them(bool applicationMenu)
-    {
-        var menus = MenuTable.Menus(applicationMenu);
-
-        Assert.DoesNotContain(Commands(menus), MenuTable.IsForDatabases);
-        Assert.Equal(!applicationMenu, menus.Any(menu => menu.Text == UiText.MenuFile));
-        Assert.All(menus, menu =>
+    public void No_line_of_a_menu_stands_alone(bool applicationMenu) =>
+        Assert.All(MenuTable.Menus(applicationMenu), menu =>
         {
             Assert.IsNotType<MenuSeparator>(menu.Entries[0]);
             Assert.IsNotType<MenuSeparator>(menu.Entries[^1]);
@@ -30,12 +24,11 @@ public sealed class MenuTableTests
                 pair is (MenuSeparator, MenuSeparator)
             );
         });
-    }
 
     [Fact]
     public void An_application_menu_takes_About_and_Exit_and_leaves_no_gap()
     {
-        var menus = MenuTable.Menus(applicationMenu: true, databases: true);
+        var menus = MenuTable.Menus(applicationMenu: true);
 
         Assert.Equal(
             Enum.GetValues<CommandId>().Except([CommandId.About, CommandId.Exit]).Order(),
@@ -45,14 +38,10 @@ public sealed class MenuTableTests
     }
 
     [Theory]
-    [InlineData(true, true)]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    [InlineData(false, false)]
-    public void Every_menu_and_item_has_an_access_key_of_its_own(
-        bool applicationMenu,
-        bool databases
-    ) => CheckKeys(MenuTable.Menus(applicationMenu, databases));
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Every_menu_and_item_has_an_access_key_of_its_own(bool applicationMenu) =>
+        CheckKeys(MenuTable.Menus(applicationMenu));
 
     /// <summary>They show together with the menu bar, the status bar and the recent files.</summary>
     [Fact]
@@ -66,7 +55,7 @@ public sealed class MenuTableTests
             UiText.ButtonUnlock,
             UiText.CommandOpen,
             UiText.StatusWarnings,
-            .. MenuTable.Menus(applicationMenu: false, databases: true).Select(menu => menu.Text),
+            .. MenuTable.Menus(applicationMenu: false).Select(menu => menu.Text),
         ];
         var keys = labels.Select(label => Mnemonics.Key(Messages.Get(label))).ToList();
 

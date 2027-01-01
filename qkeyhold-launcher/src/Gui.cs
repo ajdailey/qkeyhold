@@ -148,7 +148,7 @@ internal static class Gui
         );
         AvaloniaUiDispatcher.OnFailure(failures.Continue);
         var window = new MainWindow(services.Os, services.Activity, services.Logs);
-        _ = new MainController(window, services);
+        _ = new MainController(window, services, Databases.Compose(window.Databases, services));
         // Creating and first showing the window is slow and not a stall to report.
         window.Opened += (_, _) => StartWatchdog(services);
         hook = new ShutdownHook(

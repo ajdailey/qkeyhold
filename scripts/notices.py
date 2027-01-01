@@ -33,6 +33,10 @@ NOT_SHIPPED = {
     "SkiaSharp.NativeAssets.WebAssembly",  # For browsers.
 }
 
+# In the program without a package, with the version. NoticesTests has the same list. The files are
+# in qkeyhold-dist/src/icons/standard/tabler.
+NO_PACKAGE = {"Tabler Icons": "3.65.0"}
+
 # Title, packages, texts in each of the packages, then for texts of OWN the commit they are from.
 # A name that ends in "*" stands for all that start so.
 PARTS = [
@@ -72,6 +76,7 @@ PARTS = [
         None,
         [],
     ),
+    ("Tabler Icons", ["Tabler Icons"], [], None, ["Tabler-Icons-LICENSE.txt"]),
     (
         ".NET",
         [RUNTIME, "Microsoft.Extensions.*"],
@@ -127,6 +132,8 @@ def matches(name, patterns):
 
 def folders_of(name, version, store):
     """Where the package is. The runtime is one package for each system."""
+    if name in NO_PACKAGE:
+        return [OWN]
     if name != RUNTIME:
         return [store / name.lower() / version]
     packs = sorted(store.glob(f"{RUNTIME_PACK}*/{version}"))
@@ -165,6 +172,7 @@ def texts_of(part, folders):
 def content():
     store = Path(build_property("NuGetPackageRoot"))
     packages = shipped_packages()
+    packages.update(NO_PACKAGE)
     packages[RUNTIME] = build_property("BundledNETCoreAppPackageVersion")
     lines = [
         "QKeyhold contains the packages below, on each system those it needs. Their",
