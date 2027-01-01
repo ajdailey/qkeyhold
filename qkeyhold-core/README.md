@@ -439,7 +439,8 @@ its unsafe characters with `_`, and each line of an exception is indented.
   one. It refuses a link with that name that leads out of the folder. A file past 10 MiB moves
   to `<name>.1`. A failed write closes the file.
 - `CrashLog` writes the error that ends the program to
-  `crash-<UTC time>-<pid>.log` and keeps the newest 10.
+  `crash-<UTC time>-<pid>.log` and keeps the newest 10. `UnhandledErrors` calls it, and then ends the
+  program itself: .NET would print the error with its message.
 - Never log a password, key or token.
 
 ## Untrusted text

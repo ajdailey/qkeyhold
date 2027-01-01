@@ -5,6 +5,18 @@ namespace QKeyhold.App.Command;
 /// </summary>
 public sealed class Keymap
 {
+    private static readonly Binding[] _pageKeys =
+    [
+        new(CommandId.NextTab, new KeyStroke(StrokeKey.PageDown)),
+        new(CommandId.PreviousTab, new KeyStroke(StrokeKey.PageUp)),
+    ];
+
+    private static readonly Binding[] _tabKeys =
+    [
+        new(CommandId.NextTab, new KeyStroke(StrokeKey.Tab)),
+        new(CommandId.PreviousTab, new KeyStroke(StrokeKey.Tab, Shift: true)),
+    ];
+
     private readonly bool _mac;
 
     private Keymap(bool mac, IReadOnlyList<Binding> bindings)
@@ -32,10 +44,9 @@ public sealed class Keymap
             new(CommandId.CopyPassword, new KeyStroke(StrokeKey.C)),
             new(CommandId.CopyUserName, new KeyStroke(StrokeKey.B)),
             new(CommandId.CopyAddress, new KeyStroke(StrokeKey.U, Shift: true)),
-            new(CommandId.NextTab, new KeyStroke(StrokeKey.PageDown)),
-            new(CommandId.PreviousTab, new KeyStroke(StrokeKey.PageUp)),
-            new(CommandId.NextTab, new KeyStroke(StrokeKey.Tab)),
-            new(CommandId.PreviousTab, new KeyStroke(StrokeKey.Tab, Shift: true)),
+            // A menu shows the first, and macOS has a sign like an arrow for Page Down and Page Up.
+            .. mac ? _tabKeys : _pageKeys,
+            .. mac ? _pageKeys : _tabKeys,
         ];
         return new Keymap(
             mac,

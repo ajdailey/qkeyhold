@@ -23,12 +23,12 @@ internal static class MenuKeys
         MenuBase?
     >("Menu", typeof(MenuKeys));
 
-    /// <summary>The key that chose an item, until it goes up. Its repeats would go to what the menu was over.</summary>
-    private static PhysicalKey _held;
+    /// <summary>The key that chose an item. Its repeats would go to what the menu was over.</summary>
+    private static PhysicalKey _chose;
 
     /// <summary>
-    /// Starts it for all windows. Call it once, before other class handlers for keys, which then see no key of a
-    /// menu.
+    /// Starts it for all windows. Call it once, after <see cref="HeldKey.Register"/> and before other class handlers
+    /// for keys, which then see no key of a menu.
     /// </summary>
     internal static void Register()
     {
@@ -40,22 +40,14 @@ internal static class MenuKeys
             (window, e) => e.Handled |= window.GetValue(_menu) is { IsOpen: true },
             RoutingStrategies.Tunnel
         );
-        // The key can go up in another program.
-        WindowBase.IsActiveProperty.Changed.AddClassHandler<Window>((_, _) => _held = default);
     }
 
     private static void Listen<T>(Func<T, MenuBase?> menu)
-        where T : InputElement
-    {
+        where T : InputElement =>
         InputElement.KeyDownEvent.AddClassHandler<T>(
             (target, e) => Down(menu(target), e),
             RoutingStrategies.Tunnel
         );
-        InputElement.KeyUpEvent.AddClassHandler<T>(
-            (_, e) => _held = e.PhysicalKey == _held ? default : _held,
-            RoutingStrategies.Tunnel
-        );
-    }
 
     private static void Follow(MenuBase menu)
     {
@@ -67,12 +59,12 @@ internal static class MenuKeys
 
     private static void Down(MenuBase? menu, KeyEventArgs e)
     {
-        if (_held != default && e.PhysicalKey == _held)
+        if (HeldKey.IsRepeat && e.PhysicalKey == _chose)
         {
             e.Handled = true;
             return;
         }
-        _held = default;
+        _chose = default;
         if (menu is not { IsOpen: true })
         {
             return;
@@ -90,7 +82,7 @@ internal static class MenuKeys
         }
         if (hasFocus && e.Key == Key.Enter)
         {
-            _held = e.PhysicalKey;
+            _chose = e.PhysicalKey;
             return;
         }
         e.Handled = true;
@@ -100,7 +92,7 @@ internal static class MenuKeys
         }
         else if (Letter(e) is { } letter && Choose(menu, letter))
         {
-            _held = e.PhysicalKey;
+            _chose = e.PhysicalKey;
         }
     }
 

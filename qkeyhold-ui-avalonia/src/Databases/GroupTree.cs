@@ -78,18 +78,28 @@ internal sealed class GroupTree : RowPanel<GroupRow>
 /// <summary>The line of a group.</summary>
 internal sealed class GroupLine : RowView<GroupRow>
 {
+    /// <summary>The indent of a level: the usual one, one that shows at a glance, and the least that shows.</summary>
     private const double _indent = 16;
+    private const double _clearIndent = 8;
+    private const double _leastIndent = 4;
+
     private const double _sign = 16;
     private const double _gap = 6;
 
-    /// <summary>What stays for the name at least; deeper groups get no more indent.</summary>
+    /// <summary>What stays for a name, what stays of it in a narrow tree, and what the deepest levels leave.</summary>
     private const double _name = 72;
+    private const double _shortName = 40;
+    private const double _leastName = 24;
+    private const int _firstLevels = 6;
+
+    /// <summary>The room for the number of entries, as a part of the size of the text: three digits.</summary>
+    private const double _digits = 2;
 
     private readonly IconView _toggle = new(12);
     private readonly IconView _icon = new(16);
     private readonly TextCell _text = new();
     private readonly TextBlock _count = new();
-    private int _level;
+    private (int Own, int Deepest) _level;
 
     /// <summary>Creates an empty line.</summary>
     internal GroupLine()
@@ -115,7 +125,7 @@ internal sealed class GroupLine : RowView<GroupRow>
                     _text.Spoken,
                     IsExpired ? Messages.Get(UiText.EntryExpired) : null,
                     Entries(Number),
-                    Messages.Format(UiText.GroupLevel, _level + 1),
+                    Messages.Format(UiText.GroupLevel, _level.Own + 1),
                 }.Where(part => part is not null)
             );
 
@@ -139,7 +149,7 @@ internal sealed class GroupLine : RowView<GroupRow>
         base.Clear();
         _text.Clear();
         (_count.Text, _icon.Picture) = (null, null);
-        (_level, Number, HasGroups, IsExpanded, IsExpired) = (0, 0, false, false, false);
+        (_level, Number, HasGroups, IsExpanded, IsExpired) = (default, 0, false, false, false);
     }
 
     private protected override void Show(GroupRow row)
@@ -150,7 +160,7 @@ internal sealed class GroupLine : RowView<GroupRow>
         _toggle.Picture = row.IsExpanded ? Signs.Open : Signs.Closed;
         _toggle.IsVisible = row.HasGroups;
         (_level, Number, HasGroups, IsExpanded, IsExpired) = (
-            row.Level,
+            (row.Level, row.Deepest),
             row.Count,
             row.HasGroups,
             row.IsExpanded,
@@ -164,6 +174,7 @@ internal sealed class GroupLine : RowView<GroupRow>
     {
         _toggle.Measure(availableSize);
         _icon.Measure(availableSize);
+        _count.IsVisible = Fit(availableSize.Width).HasCount;
         _count.Measure(availableSize);
         _text.Measure(new Size(NameWidth(availableSize.Width), availableSize.Height));
         return availableSize;
@@ -189,11 +200,48 @@ internal sealed class GroupLine : RowView<GroupRow>
         control.Arrange(new Rect(x, (height - own) / 2, Math.Max(0, width), own));
     }
 
-    private double Start(double width) =>
-        _gap + Math.Min(_level * _indent, Math.Max(0, width - After - _name));
+    /// <summary>
+    /// Finds the indent of a level, the same for every line of the tree. In a narrow one it gets smaller, then the
+    /// numbers go, and then the names get shorter, so that the levels stay apart.
+    /// </summary>
+    private (bool HasCount, double Indent) Fit(double width)
+    {
+        foreach (var hasCount in new[] { true, false })
+        {
+            var room = width - Besides(hasCount) - _name;
+            if (room >= _level.Deepest * _clearIndent)
+            {
+                return (hasCount, Math.Min(_indent, room / Math.Max(1, _level.Deepest)));
+            }
+        }
+        var rest = width - Besides(hasCount: false) - _shortName;
+        return (false, Math.Clamp(rest / Math.Max(1, _level.Deepest), _leastIndent, _clearIndent));
+    }
 
-    private double NameWidth(double width) => Math.Max(0, width - Start(width) - After + _gap);
+    private double Start(double width)
+    {
+        var (hasCount, indent) = Fit(width);
+        // With many levels the deepest share a place. The first ones stay apart in any case.
+        var rest = width - Besides(hasCount);
+        var first = Math.Min(_firstLevels * indent, rest - _leastName);
+        return _gap + Math.Clamp(Math.Max(rest - _name, first), 0, _level.Own * indent);
+    }
 
-    /// <summary>What the line needs besides indent and name.</summary>
-    private double After => _sign + 2 + _icon.Width + (_gap * 5) + _count.DesiredSize.Width;
+    private double NameWidth(double width) =>
+        Math.Max(
+            0,
+            width
+                - Start(width)
+                - Besides(hasCount: false)
+                + _gap
+                - (_count.IsVisible ? _count.DesiredSize.Width + (_gap * 2) : 0)
+        );
+
+    /// <summary>What a line needs besides indent and name.</summary>
+    private double Besides(bool hasCount) =>
+        _sign
+        + 2
+        + _icon.Width
+        + (_gap * 3)
+        + (hasCount ? (_count.FontSize * _digits) + (_gap * 2) : 0);
 }

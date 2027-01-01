@@ -137,8 +137,8 @@ On macOS the menus are in the system menu bar. **About QKeyhold**, **Preferences
 | Copy Password | `Ctrl+C` | `Cmd+C` or `Option+Cmd+C` |
 | Copy User Name | `Ctrl+B` | `Cmd+B` or `Shift+Cmd+C` |
 | Copy Address | `Ctrl+Shift+U` | `Cmd+Shift+U` |
-| Next Tab | `Ctrl+PgDn` or `Ctrl+Tab` | `Cmd+PgDn` or `Ctrl+Tab` |
-| Previous Tab | `Ctrl+PgUp` or `Ctrl+Shift+Tab` | `Cmd+PgUp` or `Ctrl+Shift+Tab` |
+| Next Tab | `Ctrl+PgDn` or `Ctrl+Tab` | `Ctrl+Tab` or `Cmd+PgDn` |
+| Previous Tab | `Ctrl+PgUp` or `Ctrl+Shift+Tab` | `Ctrl+Shift+Tab` or `Cmd+PgUp` |
 | Exit | `Ctrl+Q` | `Cmd+Q` (Quit) |
 
 In the field for the search, `Ctrl+C` (macOS: `Cmd+C`) copies the text you selected there.

@@ -20,8 +20,19 @@ public sealed class KeymapTests
         Assert.Equal("Ctrl+Q", Keymap.Defaults(mac: false).MenuText(CommandId.Exit));
         Assert.Equal("", Keymap.Defaults(mac: false).MenuText(CommandId.About));
         Assert.Equal("Ctrl+PgDn", Keymap.Defaults(mac: false).MenuText(CommandId.NextTab));
-        Assert.Equal("Cmd+PgUp", Keymap.Defaults(mac: true).MenuText(CommandId.PreviousTab));
         Assert.Equal("Cmd+Shift+Q", new KeyStroke(StrokeKey.Q, Shift: true).Text(mac: true));
+    }
+
+    /// <summary>Its menus show Page Down and Page Up like the arrow keys. Both keys work.</summary>
+    [Fact]
+    public void On_macOS_the_menu_shows_Tab_for_the_tabs()
+    {
+        var keymap = Keymap.Defaults(mac: true);
+
+        Assert.Equal("Ctrl+Tab", keymap.MenuText(CommandId.NextTab));
+        Assert.Equal("Ctrl+Shift+Tab", keymap.MenuText(CommandId.PreviousTab));
+        Assert.Equal(CommandId.NextTab, keymap.Find(new KeyStroke(StrokeKey.PageDown)));
+        Assert.Equal(CommandId.PreviousTab, keymap.Find(new KeyStroke(StrokeKey.PageUp)));
     }
 
     /// <summary>The system has Quit in the application menu, with its key.</summary>

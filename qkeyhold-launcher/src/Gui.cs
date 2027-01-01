@@ -20,8 +20,9 @@ internal static class Gui
 {
     /// <summary>Runs until the main window has closed.</summary>
     /// <param name="commandLine">The parsed command line.</param>
+    /// <param name="errors">Gets the folder for crash files.</param>
     /// <returns>The exit status.</returns>
-    internal static int Run(CommandLine commandLine)
+    internal static int Run(CommandLine commandLine, UnhandledErrors errors)
     {
         var os = OsTraits.Current;
         os.SurviveSizeLimit();
@@ -56,13 +57,7 @@ internal static class Gui
         {
             log.LogWarning("{Name} names another computer and is not used", name);
         }
-        AppDomain.CurrentDomain.UnhandledException += (_, crash) =>
-            CrashLog.Write(
-                file.Folder,
-                os,
-                $"{AppInfo.Name} {AppInfo.Version}, {OsTraits.Description}, {OsTraits.Runtime}",
-                crash.ExceptionObject
-            );
+        errors.Folder = file.Folder;
         var settings = new SettingsStore(location.Folder, os, logs.CreateLogger<SettingsStore>());
         if (settings.Load().DebugLogFile || commandLine.DebugLogFile)
         {

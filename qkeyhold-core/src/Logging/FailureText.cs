@@ -29,7 +29,7 @@ public static class FailureText
                     CultureInfo.InvariantCulture,
                     $"{each.GetType().FullName} (0x{each.HResult:X8})"
                 );
-            if (each.StackTrace is { } trace)
+            if (Trace(each) is { } trace)
             {
                 text.Append('\n').Append(trace);
             }
@@ -43,6 +43,19 @@ public static class FailureText
             }
         }
         return text.ToString();
+    }
+
+    private static string? Trace(Exception failure)
+    {
+        try
+        {
+            return failure.StackTrace;
+        }
+        catch (Exception)
+        {
+            // A type can have its own, which fails.
+            return null;
+        }
     }
 
     /// <summary>Never thrown.</summary>

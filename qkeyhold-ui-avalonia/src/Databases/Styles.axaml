@@ -86,6 +86,12 @@
     <Setter Property="CornerRadius" Value="{DynamicResource ControlCornerRadius}" />
     <Setter Property="Padding" Value="5,0" />
   </Style>
+  <Style Selector=":is(Control).expired">
+    <Setter
+      Property="TextElement.Foreground"
+      Value="{DynamicResource SystemControlErrorTextForegroundBrush}"
+    />
+  </Style>
   <Style Selector=":is(Border).tag">
     <Setter Property="BorderThickness" Value="1" />
     <Setter
@@ -128,10 +134,7 @@
     />
   </Style>
   <Style Selector="databases|Divider:pointerover, databases|Divider:focus">
-    <Setter
-      Property="TextElement.Foreground"
-      Value="{DynamicResource SystemControlHighlightAccentBrush}"
-    />
+    <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentTextBrush}" />
   </Style>
 
   <!-- Rows. -->
@@ -142,10 +145,7 @@
     <Setter Property="Background" Value="{DynamicResource SystemControlHighlightListLowBrush}" />
   </Style>
   <Style Selector=":is(databases|RowView):selected">
-    <Setter
-      Property="Background"
-      Value="{DynamicResource SystemControlHighlightListAccentLowBrush}"
-    />
+    <Setter Property="Background" Value="{DynamicResource SelectedRowBrush}" />
   </Style>
 
   <!-- Buttons without the frame of a button. -->

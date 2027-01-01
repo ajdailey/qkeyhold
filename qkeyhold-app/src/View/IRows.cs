@@ -18,6 +18,7 @@ public interface IRows<out T>
 /// <summary>A group in the tree. The rows are flat: a group that is closed has none for its subgroups.</summary>
 /// <param name="Name">The name.</param>
 /// <param name="Level">The number of groups it is in, up to some hundreds: limit the indent.</param>
+/// <param name="Deepest">The highest level of all rows, by which a narrow tree shortens the indent.</param>
 /// <param name="Count">The number of entries it lists.</param>
 /// <param name="Icon">The number of its standard icon.</param>
 /// <param name="HasGroups">Whether it has subgroups.</param>
@@ -27,6 +28,7 @@ public interface IRows<out T>
 public sealed record GroupRow(
     ShownText Name,
     int Level,
+    int Deepest,
     int Count,
     int Icon,
     bool HasGroups,
@@ -37,7 +39,7 @@ public sealed record GroupRow(
 {
     /// <summary>The row after a lock.</summary>
     public static GroupRow Empty { get; } =
-        new(ShownText.Empty, 0, 0, StandardIcon.Folder, false, false, false, false);
+        new(ShownText.Empty, 0, 0, 0, StandardIcon.Folder, false, false, false, false);
 
     /// <summary>Never the name.</summary>
     public override string ToString() => "(group)";

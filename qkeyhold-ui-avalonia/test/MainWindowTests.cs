@@ -137,7 +137,10 @@ public sealed class MainWindowTests : IDisposable
         var window = new MainWindow(new MacTraits(), new UiActivity(), NullLoggerFactory.Instance);
 
         Assert.Null(window.FindControl<Decorator>("MenuHost")!.Child);
-        Assert.Equal(["File", "Entry", "View", "Help"], Labels(NativeMenu.GetMenu(window)!));
+        Assert.Equal(
+            ["File", "Entry", "View", "Window", "Help"],
+            Labels(NativeMenu.GetMenu(window)!)
+        );
         Assert.Equal(
             ["About QKeyhold", "-", "Preferences..."],
             Labels(NativeMenu.GetMenu(Application.Current!)!)

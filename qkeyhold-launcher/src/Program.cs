@@ -1,6 +1,8 @@
 using QKeyhold.App.About;
 using QKeyhold.App.Cli;
 using QKeyhold.App.I18n;
+using QKeyhold.Core.Logging;
+using QKeyhold.Core.Util.Os;
 
 namespace QKeyhold.Launcher;
 
@@ -11,8 +13,17 @@ internal static class Program
     internal const int UsageError = 2;
 
     [STAThread]
-    private static int Main(string[] arguments) =>
-        Run(arguments, Console.Out, Console.Error, Gui.Run);
+    private static int Main(string[] arguments)
+    {
+        var errors = new UnhandledErrors(
+            $"{AppInfo.Name} {AppInfo.Version}, {OsTraits.Description}, {OsTraits.Runtime}",
+            OsTraits.Current
+        );
+        errors.Register();
+        return Run(arguments, Console.Out, Console.Error, commandLine =>
+            Gui.Run(commandLine, errors)
+        );
+    }
 
     /// <summary>Runs a command line.</summary>
     /// <param name="arguments">The arguments, without the program name.</param>

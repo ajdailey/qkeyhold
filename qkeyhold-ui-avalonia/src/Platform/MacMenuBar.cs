@@ -7,8 +7,7 @@ using QKeyhold.App.I18n;
 namespace QKeyhold.Ui.Platform;
 
 /// <summary>
-/// macOS: the system menu bar. About and Preferences are in the application menu, where Avalonia adds
-/// Services, Hide and Quit.
+/// macOS: the system menu bar. About and Preferences are in the application menu, <see cref="MacApplicationMenu"/>.
 /// </summary>
 internal sealed class MacMenuBar : MenuBar
 {
@@ -27,16 +26,15 @@ internal sealed class MacMenuBar : MenuBar
         {
             bar.Items.Add(Build(group, keymap, choose));
         }
+        // Left of Help, the last one.
+        bar.Items.Insert(bar.Items.Count - 1, MacWindowMenu.Create(window));
         NativeMenu.SetMenu(window, bar);
-        var application = new NativeMenu();
-        application.Items.Add(
-            Build(new MenuCommand(CommandId.About, UiText.CommandAbout), keymap, choose)
-        );
-        application.Items.Add(new NativeMenuItemSeparator());
-        application.Items.Add(
+        MacApplicationMenu.SetAbout(
+            Application.Current!,
+            Build(new MenuCommand(CommandId.About, UiText.CommandAbout), keymap, choose),
+            new NativeMenuItemSeparator(),
             Build(new MenuCommand(CommandId.Preferences, UiText.CommandPreferences), keymap, choose)
         );
-        NativeMenu.SetMenu(Application.Current!, application);
     }
 
     /// <inheritdoc/>
@@ -99,21 +97,26 @@ internal sealed class MacMenuBar : MenuBar
                 }
                 return new NativeMenuItem(Label(group.Text)) { Menu = menu };
             case MenuCommand command:
-                var item = new NativeMenuItem(Label(command.Text))
-                {
-                    Gesture = Gesture(keymap.Accelerator(command.Command)),
-                    ToggleType = command.Mark switch
-                    {
-                        MenuMark.Check => MenuItemToggleType.CheckBox,
-                        MenuMark.Radio => MenuItemToggleType.Radio,
-                        _ => MenuItemToggleType.None,
-                    },
-                };
-                item.Click += (_, _) => choose(command.Command);
-                _items.Add(command.Command, item);
-                return item;
+                return Build(command, keymap, choose);
             default:
                 return new NativeMenuItemSeparator();
         }
+    }
+
+    private NativeMenuItem Build(MenuCommand command, Keymap keymap, Action<CommandId> choose)
+    {
+        var item = new NativeMenuItem(Label(command.Text))
+        {
+            Gesture = Gesture(keymap.Accelerator(command.Command)),
+            ToggleType = command.Mark switch
+            {
+                MenuMark.Check => MenuItemToggleType.CheckBox,
+                MenuMark.Radio => MenuItemToggleType.Radio,
+                _ => MenuItemToggleType.None,
+            },
+        };
+        item.Click += (_, _) => choose(command.Command);
+        _items.Add(command.Command, item);
+        return item;
     }
 }

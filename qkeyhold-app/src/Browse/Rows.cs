@@ -73,6 +73,8 @@ internal sealed class EntryRows(RowSource source, int[] places) : IRows<EntryRow
 /// <param name="expanded">Which groups are open.</param>
 internal sealed class GroupRows(RowSource source, int[] visible, bool[] expanded) : IRows<GroupRow>
 {
+    private int? _deepest;
+
     public int Count => source.List is null ? 0 : visible.Length;
 
     public GroupRow this[int index]
@@ -84,6 +86,7 @@ internal sealed class GroupRows(RowSource source, int[] visible, bool[] expanded
                 return GroupRow.Empty;
             }
             var name = EntryTexts.Name(group.Name.AsSpan());
+            _deepest ??= visible.Max(place => source.List!.Groups[place].Level);
             return new GroupRow(
                 group.Index == 0 && string.IsNullOrWhiteSpace(name.Text)
                     ? name with
@@ -92,6 +95,7 @@ internal sealed class GroupRows(RowSource source, int[] visible, bool[] expanded
                     }
                     : name,
                 group.Level,
+                _deepest.Value,
                 group.Count,
                 StandardIcon.Choose(group.Icon, StandardIcon.Folder),
                 HasGroups(group),

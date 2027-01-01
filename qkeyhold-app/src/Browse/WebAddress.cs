@@ -212,7 +212,12 @@ internal static class WebAddress
         if (host[0] == '[')
         {
             var close = host.IndexOf(']');
-            if (close < 0 || host[1..close].ContainsAnyExcept(_plainNumbers))
+            if (
+                close < 0
+                || host[1..close].ContainsAnyExcept(_plainNumbers)
+                // A browser refuses what is no address.
+                || Uri.CheckHostName(host[1..close].ToString()) != UriHostNameType.IPv6
+            )
             {
                 return false;
             }

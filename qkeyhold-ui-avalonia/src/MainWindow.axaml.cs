@@ -41,6 +41,7 @@ public sealed partial class MainWindow : Window, IMainView, IMinimizedWindow
     static MainWindow()
     {
         InputWatch.Register();
+        HeldKey.Register();
         MenuKeys.Register();
         // Class handlers come before the toolkit's own access key handler, which listens on the
         // window too.

@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using QKeyhold.Core.Util.Os;
 using QKeyhold.Ui.Platform;
+using QKeyhold.Ui.Theme;
 
 namespace QKeyhold.Ui;
 
@@ -46,11 +47,23 @@ public sealed partial class QKeyholdApplication : Application
     internal OsTraits Os { get; init; } = OsTraits.Current;
 
     /// <inheritdoc/>
-    public override void Initialize() => AvaloniaXamlLoader.Load(this);
+    public override void Initialize()
+    {
+        AvaloniaXamlLoader.Load(this);
+        if (Os.HasApplicationMenu)
+        {
+            MacApplicationMenu.Create(this);
+        }
+    }
 
     /// <inheritdoc/>
     public override void OnFrameworkInitializationCompleted()
     {
+        if (Os.HasApplicationMenu)
+        {
+            MacApplicationMenu.Correct(this);
+        }
+        AccentColors.Follow(this);
         // Before the first window.
         MinimizedPicture.Use(MinimizedPicture.Create(Os, OpenIcon, _log), _log);
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)

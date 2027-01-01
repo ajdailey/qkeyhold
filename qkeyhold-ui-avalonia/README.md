@@ -9,8 +9,11 @@ shows, and `Icons` the pictures of entries and groups.
 - A view implements a contract from `qkeyhold-app`, takes its text from
   `Messages` and does not reference a controller.
 - `Platform.MenuBar` places the menus: `WindowMenuBar` in the window on Windows
-  and Linux, `MacMenuBar` in the macOS menu bar, with About in the application
-  menu. `OsTraits.HasApplicationMenu` chooses the class once.
+  and Linux, `MacMenuBar` in the macOS menu bar, with the Window menu of `MacWindowMenu`, and with About and
+  Preferences in the application menu. `OsTraits.HasApplicationMenu` chooses the class once.
+- `Platform.MacApplicationMenu` gives the application its menu in `Initialize`. Avalonia
+  reads that menu once, before the first window, and puts its own "About Avalonia" there
+  when it finds none.
 - `Platform.Desktop` calls the clipboard, the file manager and the browser through
   `UiTasks`, which logs a failure and calls back. The Copy buttons of the dialogs use
   it too, as does the link in `AboutDialog`; their notice shows in the main window.
@@ -41,7 +44,9 @@ shows, and `Icons` the pictures of entries and groups.
   [README of its own](src/Secrets/README.md). `QuestionPanel` uses it.
 - The window looks up each key in `Keymap` before the focused control gets it;
   `KeyMapper` translates the event. The shortcut of a disabled menu item does nothing.
-- `MenuKeys` gives all keys to an open menu. Register it before every other class handler for
+- `HeldKey` tells the repeats of a held key from its press, which the toolkit does not. `DatabasesView` lets Enter, Escape
+  and Space on a button count once, also for a question over a tab.
+- `MenuKeys` gives all keys to an open menu. Register it after `HeldKey` and before every other class handler for
   keys, or shortcuts run behind the menu.
 - `AltTap` gives Alt to a control that reads it itself, except for a tap of the left Alt
   key alone, which opens the menu bar. Its owner calls it from a class handler.
@@ -80,6 +85,8 @@ shows, and `Icons` the pictures of entries and groups.
 - A `TextCell` that is too narrow shows `...` at the end of its text, and at the start for a text with `ShownText.KeepsEnd`:
   the end of a computer's name tells whose it is.
 - Colors are resources of the theme, in `Databases/Styles.axaml`.
+- `Theme.AccentColors` makes links, and texts on the accent color of the desktop, readable at 4.5 to 1 in both themes. Use
+  `AccentTextBrush` for a text or line in that color, and never `SystemAccentColor`, which can be any color.
 
 ## Copies of a copied value
 

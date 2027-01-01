@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using QKeyhold.App.Command;
 using QKeyhold.App.Config;
 using QKeyhold.App.I18n;
@@ -31,13 +32,6 @@ internal sealed partial class DatabasesView : UserControl, IDatabasesView
     /// <summary>True while the program changes the selection itself.</summary>
     private bool _isSelecting;
 
-    /// <summary>
-    /// True from a press of Enter until it goes up. A key that is held repeats, and what it does changes with
-    /// the focus: it would send a form again after a failure, press Cancel or answer a question.
-    /// </summary>
-    private bool _enterIsDown;
-    private TopLevel? _window;
-
     /// <summary>Creates a view without a window, for the designer.</summary>
     public DatabasesView()
     {
@@ -64,7 +58,15 @@ internal sealed partial class DatabasesView : UserControl, IDatabasesView
             TabScroll.Offset -= new Vector((e.Delta.X + e.Delta.Y) * _wheel, 0);
             e.Handled = true;
         };
-        AddHandler(KeyDownEvent, PreviewKeyDown, RoutingStrategies.Tunnel);
+        TabScroll.ScrollChanged += (_, e) =>
+        {
+            // The user can look at other tabs with the wheel, which changes the offset alone.
+            if (e.ExtentDelta != default || e.ViewportDelta != default)
+            {
+                ShowHead();
+            }
+        };
+        AddHandler(KeyDownEvent, TakeOnce, RoutingStrategies.Tunnel);
         ShowRecent([]);
         Arrange();
     }
@@ -224,41 +226,25 @@ internal sealed partial class DatabasesView : UserControl, IDatabasesView
         return base.MeasureOverride(availableSize);
     }
 
-    /// <inheritdoc/>
-    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    /// <summary>
+    /// Lets a key that decides count once until it goes up. What a repeat does changes with the focus: it would
+    /// send a form again after a failure, press Cancel or answer a question.
+    /// </summary>
+    private static void TakeOnce(object? sender, KeyEventArgs e)
     {
-        base.OnAttachedToVisualTree(e);
-        _window = TopLevel.GetTopLevel(this);
-        _window?.AddHandler(KeyUpEvent, EndEnter, RoutingStrategies.Tunnel, handledEventsToo: true);
-        _window?.PropertyChanged += FollowWindow;
-    }
-
-    /// <inheritdoc/>
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
-    {
-        base.OnDetachedFromVisualTree(e);
-        _window?.RemoveHandler(KeyUpEvent, EndEnter);
-        _window?.PropertyChanged -= FollowWindow;
-        _window = null;
-    }
-
-    private void PreviewKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter)
+        var decides =
+            e.Key is Key.Enter or Key.Escape
+            || (
+                e.Key == Key.Space
+                && (e.Source as Visual)?.FindAncestorOfType<Button>(includeSelf: true) is not null
+            );
+        if (decides && HeldKey.IsRepeat)
         {
-            e.Handled |= _enterIsDown;
-            _enterIsDown = true;
+            e.Handled = true;
         }
-    }
-
-    private void EndEnter(object? sender, KeyEventArgs e) => _enterIsDown &= e.Key != Key.Enter;
-
-    /// <summary>A key can go up in another window, which this one does not see.</summary>
-    private void FollowWindow(object? sender, AvaloniaPropertyChangedEventArgs change)
-    {
-        if (change.Property == WindowBase.IsActiveProperty)
+        else if (decides)
         {
-            _enterIsDown = false;
+            HeldKey.Spend();
         }
     }
 
@@ -275,7 +261,20 @@ internal sealed partial class DatabasesView : UserControl, IDatabasesView
             TabHost.Child = tab;
         }
         Arrange();
+        ShowHead();
         StatusChanged?.Invoke();
+    }
+
+    /// <summary>Scrolls to the head of the selected tab. One that is wider than the row shows its end, with the button.</summary>
+    private void ShowHead()
+    {
+        if (Strip.SelectedItem is not TabHead head)
+        {
+            return;
+        }
+        var (left, right, room) = (head.Bounds.Left, head.Bounds.Right, TabScroll.Viewport.Width);
+        var offset = Math.Max(Math.Min(TabScroll.Offset.X, left), right - room);
+        TabScroll.Offset = new Vector(Math.Max(0, offset), 0);
     }
 
     /// <summary>Changes the row of tabs without an event of it.</summary>

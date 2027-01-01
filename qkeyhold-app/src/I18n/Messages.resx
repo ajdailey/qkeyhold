@@ -18,6 +18,21 @@
   <data name="MenuHelp" xml:space="preserve">
     <value>_Help</value>
   </data>
+  <data name="MacQuit" xml:space="preserve">
+    <value>Quit QKeyhold</value>
+  </data>
+  <data name="MacWindow" xml:space="preserve">
+    <value>Window</value>
+  </data>
+  <data name="MacMinimize" xml:space="preserve">
+    <value>Minimize</value>
+  </data>
+  <data name="MacZoom" xml:space="preserve">
+    <value>Zoom</value>
+  </data>
+  <data name="MacAllToFront" xml:space="preserve">
+    <value>Bring All to Front</value>
+  </data>
   <data name="AboutTitle" xml:space="preserve">
     <value>About QKeyhold</value>
   </data>

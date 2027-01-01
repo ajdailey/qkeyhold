@@ -9,6 +9,21 @@ public enum UiText
     /// <summary>The Help menu.</summary>
     MenuHelp,
 
+    /// <summary>Ends the program, in the application menu of macOS.</summary>
+    MacQuit,
+
+    /// <summary>The Window menu of macOS.</summary>
+    MacWindow,
+
+    /// <summary>Window, Minimize, as the system names it.</summary>
+    MacMinimize,
+
+    /// <summary>Window, Zoom, as the system names it.</summary>
+    MacZoom,
+
+    /// <summary>Window, Bring All to Front, as the system names it.</summary>
+    MacAllToFront,
+
     /// <summary>The About dialog's title.</summary>
     AboutTitle,
 

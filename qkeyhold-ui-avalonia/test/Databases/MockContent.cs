@@ -192,7 +192,7 @@ internal static class MockContent
         + (isProtected ? $"{{p:{value}}}" : SecurityElement.Escape(value))
         + "</Value></String>";
 
-    private static string Expiry(string day) =>
+    internal static string Expiry(string day) =>
         $"<Expires>True</Expires><ExpiryTime>{day}T12:00:00Z</ExpiryTime>";
 
     /// <summary>A database without identities is for reading only.</summary>

@@ -11,7 +11,8 @@ namespace QKeyhold.Ui.Databases;
 
 /// <summary>
 /// One line with a text of a database, a sign when it has characters nobody can see, and the word for what
-/// has expired. The tooltip has the whole text when the line is too short for it.
+/// has expired. Without room for both, a small sign takes the place of the word, or nothing does. The tooltip
+/// has what the line is too short for.
 /// </summary>
 internal sealed class TextCell : Panel
 {
@@ -19,6 +20,9 @@ internal sealed class TextCell : Panel
 
     /// <summary>No character that shows is narrower on average, as a part of the size of the text.</summary>
     private const double _narrowest = 0.2;
+
+    /// <summary>What the word for an expired entry leaves for the text, as a part of its size: about ten letters.</summary>
+    private const double _leastText = 5;
 
     /// <summary>The most pieces of other fonts and scripts that one line lays out.</summary>
     private const int _mostPieces = 32;
@@ -33,12 +37,14 @@ internal sealed class TextCell : Panel
     private readonly TextBlock _tip = new() { TextWrapping = TextWrapping.Wrap };
     private IconView? _sign;
     private Border? _badge;
+    private IconView? _shortBadge;
     private string? _full;
     private string? _marked;
     private bool _isHidden;
+    private bool _isExpired;
     private bool _keepsEnd;
 
-    /// <summary>What the line had room for when it was laid out.</summary>
+    /// <summary>The room when the line was laid out.</summary>
     private Size _room;
 
     /// <summary>For which length and size <see cref="_text"/> has the start of the text; 0 for none yet.</summary>
@@ -85,6 +91,7 @@ internal sealed class TextCell : Panel
         _text.TextTrimming = _keepsEnd
             ? TextTrimming.LeadingCharacterEllipsis
             : TextTrimming.CharacterEllipsis;
+        _isExpired = isExpired;
         InvalidateMeasure();
         if (_marked is not null && _sign is null)
         {
@@ -98,10 +105,13 @@ internal sealed class TextCell : Panel
                 Child = new TextBlock { Text = Messages.Get(UiText.EntryExpired) },
             };
             _badge.Classes.Add("badge");
-            Children.Add(_badge);
+            _shortBadge = new IconView(14, Signs.Expired);
+            _shortBadge.Classes.Add("expired");
+            Children.AddRange([_badge, _shortBadge]);
         }
         _sign?.IsVisible = _marked is not null;
         _badge?.IsVisible = isExpired;
+        _shortBadge?.IsVisible = false;
     }
 
     /// <summary>Drops the text, also from an open tooltip.</summary>
@@ -109,9 +119,10 @@ internal sealed class TextCell : Panel
     {
         CloseTip();
         (_text.Text, _full, _fitted, _room) = (null, null, default, default);
-        (_marked, _isHidden) = (null, false);
+        (_marked, _isHidden, _isExpired) = (null, false, false);
         _sign?.IsVisible = false;
         _badge?.IsVisible = false;
+        _shortBadge?.IsVisible = false;
     }
 
     /// <summary>The line about characters nobody can see, or null.</summary>
@@ -124,19 +135,20 @@ internal sealed class TextCell : Panel
     /// <inheritdoc/>
     protected override Size MeasureOverride(Size availableSize)
     {
-        var (rest, height) = (availableSize.Width, 0.0);
+        var isNew = availableSize != _room || !_text.IsMeasureValid;
+        // In a turn without time the line stays as it was, which is empty at first.
+        if (isNew && (_full is null || TextTurn.HasTime(this)))
+        {
+            ChooseBadge(availableSize);
+            var rest = Math.Max(0, Rest(availableSize));
+            _room = Fit(rest) ? availableSize : default;
+            _text.Measure(new Size(rest, availableSize.Height));
+        }
+        var height = 0.0;
         foreach (var extra in Extras())
         {
             extra.Measure(availableSize);
-            rest = Math.Max(0, rest - extra.DesiredSize.Width - _gap);
             height = Math.Max(height, extra.DesiredSize.Height);
-        }
-        var room = new Size(rest, availableSize.Height);
-        // In a turn without time the line stays as it was, which is empty at first.
-        if (_full is null || (room == _room && _text.IsMeasureValid) || TextTurn.HasTime(this))
-        {
-            _room = Fit(rest) ? room : default;
-            _text.Measure(room);
         }
         var width = _text.DesiredSize.Width + Extras().Sum(each => each.DesiredSize.Width + _gap);
         return new Size(width, Math.Max(height, _text.DesiredSize.Height));
@@ -164,6 +176,55 @@ internal sealed class TextCell : Panel
                     control.DesiredSize.Height
                 )
             );
+    }
+
+    /// <summary>Shows the word for what has expired, the sign for it, or none, so that the text keeps room.</summary>
+    private void ChooseBadge(Size room)
+    {
+        if (!_isExpired)
+        {
+            return;
+        }
+        (_badge!.IsVisible, _shortBadge!.IsVisible) = (false, false);
+        var widest = Math.Max(0, Rest(room));
+        var least = _text.FontSize * _leastText;
+        if (RestWith(_badge) >= least)
+        {
+            _badge.IsVisible = true;
+            return;
+        }
+        Fit(widest);
+        _text.Measure(new Size(widest, room.Height));
+        // A short text needs less.
+        least = Math.Min(least, _text.DesiredSize.Width);
+        foreach (var badge in new Control[] { _badge, _shortBadge })
+        {
+            if (RestWith(badge) >= least)
+            {
+                badge.IsVisible = true;
+                return;
+            }
+        }
+
+        double RestWith(Control badge)
+        {
+            badge.IsVisible = true;
+            var rest = Rest(room);
+            badge.IsVisible = false;
+            return rest;
+        }
+    }
+
+    /// <summary>What the signs that show leave for the text. Negative when they alone have no room.</summary>
+    private double Rest(Size room)
+    {
+        var rest = room.Width;
+        foreach (var extra in Extras())
+        {
+            extra.Measure(room);
+            rest -= extra.DesiredSize.Width + _gap;
+        }
+        return rest;
     }
 
     /// <summary>Gives the line the start of the text that can fill it, or the end.</summary>
@@ -196,7 +257,18 @@ internal sealed class TextCell : Panel
 
     private IEnumerable<Control> Extras() => Children.Skip(1).Where(child => child.IsVisible);
 
-    private string? TipText() =>
+    private string? TipText()
+    {
+        var text = TextTip();
+        if (!_isExpired || _badge!.IsVisible)
+        {
+            return text;
+        }
+        var word = Messages.Get(UiText.EntryExpired);
+        return text is null ? word : $"{word}. {text}";
+    }
+
+    private string? TextTip() =>
         MarkText()
         ?? (
             _full?.Length > _fitted.Length
@@ -219,10 +291,16 @@ internal sealed class TextCell : Panel
         _tip.Text = null;
     }
 
-    /// <summary>A text for a screen reader, which would read out the dots of a hidden value.</summary>
+    /// <summary>
+    /// A text for a screen reader, which would read out the dots of a hidden value. It has the word for what has
+    /// expired also where that has no room.
+    /// </summary>
     private sealed class Peer(TextCell owner) : ControlAutomationPeer(owner)
     {
-        protected override string? GetNameCore() => owner.Spoken;
+        protected override string? GetNameCore() =>
+            owner._isExpired
+                ? $"{owner.Spoken}, {Messages.Get(UiText.EntryExpired)}"
+                : owner.Spoken;
 
         protected override AutomationControlType GetAutomationControlTypeCore() =>
             AutomationControlType.Text;

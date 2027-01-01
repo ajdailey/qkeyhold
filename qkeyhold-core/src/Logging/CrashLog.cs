@@ -5,7 +5,7 @@ using QKeyhold.Core.Util.Os;
 
 namespace QKeyhold.Core.Logging;
 
-/// <summary>Writes the error that ends the program to its own file.</summary>
+/// <summary>Writes the error that ends the program to its own file, for <see cref="UnhandledErrors"/>.</summary>
 public static class CrashLog
 {
     /// <summary>The number of crash files kept.</summary>

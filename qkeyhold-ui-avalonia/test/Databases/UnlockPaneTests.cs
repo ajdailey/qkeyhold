@@ -85,6 +85,74 @@ public sealed class UnlockPaneTests : IDisposable
         }
     }
 
+    /// <summary>A lock can show the form, or a question come, while the key is down.</summary>
+    [AvaloniaTheory]
+    [InlineData(PhysicalKey.Enter)]
+    [InlineData(PhysicalKey.Escape)]
+    [InlineData(PhysicalKey.Space)]
+    public async Task A_key_held_since_before_a_question_does_not_answer(PhysicalKey key)
+    {
+        await Choose();
+        var answers = 0;
+        Down();
+        _fixture.Tab.Ask(new QuestionForm("mock", UiText.ButtonGoOn, UiText.ButtonCancel), _ =>
+            answers++
+        );
+        _fixture.Layout();
+        _fixture.Tab.Question!.First.Focus();
+
+        Down();
+        Up();
+        Assert.Equal(0, answers);
+        Down();
+        Up();
+
+        Assert.Equal(1, answers);
+
+        void Down() => _fixture.Window.KeyPressQwerty(key, RawInputModifiers.None);
+
+        void Up() => _fixture.Window.KeyReleaseQwerty(key, RawInputModifiers.None);
+    }
+
+    /// <summary>A dialog closes with the press, and the window behind it gets the repeats.</summary>
+    [AvaloniaFact]
+    public async Task An_Enter_held_since_a_dialog_does_not_send_the_form()
+    {
+        await Choose();
+        _fixture.Type("wrong");
+        _fixture.Run(CommandId.Preferences);
+        await Wait.Until(() => _fixture.Window.OwnedWindows is [{ IsActive: true }]);
+        var dialog = _fixture.Window.OwnedWindows[0];
+        dialog.FindControl<Button>("OkButton")!.Focus();
+        dialog.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        await Wait.Until(() => _fixture.Window is { OwnedWindows.Count: 0, IsActive: true });
+        Box.Focus();
+
+        _fixture.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        Assert.Equal(0, _requests);
+        _fixture.Window.KeyReleaseQwerty(PhysicalKey.Enter, RawInputModifiers.None);
+        _fixture.Press(PhysicalKey.Enter);
+
+        Assert.Equal(1, _requests);
+        await _fixture.Until(TabState.Locked);
+    }
+
+    /// <summary>macOS tells no release of a key while Cmd is down, so that of Cmd ends the press.</summary>
+    [AvaloniaFact]
+    public async Task A_release_behind_Cmd_leaves_the_next_press()
+    {
+        await Choose();
+        _fixture.Window.KeyPressQwerty(PhysicalKey.MetaLeft, RawInputModifiers.None);
+        _fixture.Window.KeyPressQwerty(PhysicalKey.Enter, RawInputModifiers.Meta);
+        _fixture.Window.KeyReleaseQwerty(PhysicalKey.MetaLeft, RawInputModifiers.None);
+        Assert.Equal(0, _requests);
+
+        _fixture.Press(PhysicalKey.Enter);
+
+        Assert.Equal(1, _requests);
+        await _fixture.Until(TabState.Locked);
+    }
+
     [AvaloniaFact]
     public async Task A_wrong_password_empties_the_field_and_says_what_to_do()
     {
